@@ -982,15 +982,12 @@ export interface GlobalConfigLoadedMessage {
 export interface NotificationSettingsLoadedMessage {
   type: "notificationSettingsLoaded"
   settings: {
-    notifyAgent: boolean
-    notifyPermissions: boolean
-    notifyQuestions: boolean
-    notifyErrors: boolean
-    notifySubagent: boolean
     notifyZhAnswer: boolean // testagent_change
-    soundAgent: string
-    soundPermissions: string
-    soundErrors: string
+    attentionEnabled: boolean
+    attentionNotifications: boolean
+    attentionOSNotifications: boolean
+    attentionSound: string
+    osNotificationsAvailable: boolean
   }
 }
 
@@ -1784,6 +1781,7 @@ export type ExtensionMessage =
   | GlobalConfigLoadedMessage
   | NotificationSettingsLoadedMessage
   | TimelineSettingLoadedMessage
+  | OsNotificationTestResultMessage
   | NotificationsLoadedMessage
   | AgentManagerSessionMetaMessage
   | AgentManagerRepoInfoMessage
@@ -2356,6 +2354,23 @@ export interface UpdateConfigMessage {
 export interface RequestNotificationSettingsMessage {
   type: "requestNotificationSettings"
 }
+
+// testagent_change start - attention settings: sound preview + OS notification test
+export interface TestNotificationSoundMessage {
+  type: "testNotification"
+  sound?: string
+}
+
+export interface RequestTestOSNotificationMessage {
+  type: "testOSNotification"
+}
+
+export interface OsNotificationTestResultMessage {
+  type: "osNotificationTestResult"
+  ok: boolean
+  error?: string
+}
+// testagent_change end
 
 export interface ResetAllSettingsRequest {
   type: "resetAllSettings"
@@ -3001,6 +3016,8 @@ export type WebviewMessage =
   | CheckGitInstalledMessage
   | UpdateConfigMessage
   | RequestNotificationSettingsMessage
+  | TestNotificationSoundMessage
+  | RequestTestOSNotificationMessage
   | ResetAllSettingsRequest
   | SettingsTabChangedMessage
   | SyncSessionRequest

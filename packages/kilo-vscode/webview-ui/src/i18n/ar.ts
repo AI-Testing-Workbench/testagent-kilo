@@ -689,13 +689,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "أخطاء",
   "settings.general.notifications.errors.description": "عرض إشعار النظام عند حدوث خطأ",
 
-  "settings.general.sounds.agent.title": "وكيل",
-  "settings.general.sounds.agent.description": "تشغيل صوت عندما يكتمل الوكيل أو يحتاج إلى اهتمام",
-  "settings.general.sounds.permissions.title": "أذونات",
-  "settings.general.sounds.permissions.description": "تشغيل صوت عند الحاجة إلى إذن",
-  "settings.general.sounds.errors.title": "أخطاء",
-  "settings.general.sounds.errors.description": "تشغيل صوت عند حدوث خطأ",
-
   "settings.shortcuts.title": "اختصارات لوحة المفاتيح",
   "settings.shortcuts.reset.button": "إعادة التعيين إلى الافتراضيات",
   "settings.shortcuts.reset.toast.title": "تم إعادة تعيين الاختصارات",
@@ -1065,21 +1058,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "استخدام اختصار ذكي لتشغيل المهام المضمّنة",
   "settings.autocomplete.chatAutocomplete.title": "تمكين الإكمال التلقائي للدردشة",
   "settings.autocomplete.chatAutocomplete.description": "عرض اقتراحات الإكمال التلقائي في مربع الدردشة",
-  "settings.notifications.agent.title": "إكمال الوكيل",
-  "settings.notifications.agent.description": "إظهار إشعار عند إكمال الوكيل لمهمة",
-  "settings.notifications.permissions.title": "طلبات الأذونات",
-  "settings.notifications.permissions.description": "إظهار إشعار عند طلبات الأذونات",
-  "settings.notifications.errors.title": "أخطاء",
-  "settings.notifications.errors.description": "إظهار إشعار عند الأخطاء",
   "settings.notifications.sounds": "أصوات",
-  "settings.notifications.agentSound.title": "صوت إكمال الوكيل",
-  "settings.notifications.agentSound.description": "الصوت عند إكمال الوكيل",
-  "settings.notifications.permSound.title": "صوت طلب الأذونات",
-  "settings.notifications.permSound.description": "الصوت عند طلبات الأذونات",
-  "settings.notifications.errorSound.title": "صوت الخطأ",
-  "settings.notifications.errorSound.description": "الصوت عند الأخطاء",
   "settings.notifications.sound.default": "افتراضي",
-  "settings.notifications.sound.none": "بدون",
   "settings.experimental.share.title": "وضع المشاركة",
   "settings.experimental.share.description": "سلوك مشاركة الجلسة",
   "settings.experimental.share.manual": "يدوي",
@@ -1410,4 +1390,22 @@ export const dict = {
   "notifications.action.close": "إغلاق",
   "notifications.action.tryModel": "جرّب {{model}}",
   "notifications.action.tryModelGeneric": "جرّب النموذج",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "تمكين الإشعارات الصوتية",
+  "settings.notifications.enable.description": "تشغيل أصوات عند اكتمال الجلسات أو حدوث خطأ أو الحاجة إلى ردّك",
+  "settings.notifications.workbench.title": "تفعيل إشعارات VS Code",
+  "settings.notifications.workbench.description": "عرض إشعارات VS Code عند اكتمال مهمة Kilo أو الحاجة إلى ردّك",
+  "settings.notifications.os.title": "تفعيل إشعارات نظام التشغيل",
+  "settings.notifications.os.description":
+    "عرض تنبيهات إشعارات نظام التشغيل الأصلية عند اكتمال مهمة Kilo أو الحاجة إلى ردّك بينما يكون VS Code غير نشط.",
+  "settings.notifications.testSound": "اختبار",
+  "settings.notifications.testOS": "اختبار",
+  "settings.notifications.testOS.testing": "جارٍ إرسال إشعار تجريبي…",
+  "settings.notifications.testOS.success": "تم إرسال إشعار الاختبار.",
+  "settings.notifications.testOS.error": "فشل إرسال إشعار الاختبار",
+  "settings.notifications.sound.system": "النظام",
+  "settings.notifications.sound.description":
+    "يستخدم الخيار الافتراضي أصواتًا مختلفة عند الاكتمال أو الحاجة إلى ردّك أو حدوث خطأ. تستخدم الخيارات الأخرى صوتًا واحدًا لجميع الأحداث.",
+  // testagent_change end
 }

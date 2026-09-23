@@ -38,7 +38,9 @@ function num(value: unknown): number | undefined {
 
 function child(part: Part): string | undefined {
   if (part.type !== "tool" || part.tool !== "task") return undefined
-  return str(rec(part.metadata)?.sessionId) ?? str(rec(part.state)?.metadata && rec(rec(part.state)?.metadata)?.sessionId)
+  return (
+    str(rec(part.metadata)?.sessionId) ?? str(rec(part.state)?.metadata && rec(rec(part.state)?.metadata)?.sessionId)
+  )
 }
 
 function stateTime(part: Part): { start?: number; end?: number; status?: string } {
@@ -115,7 +117,10 @@ function timing(
   return elapsed || llm + tool + wait
 }
 
-function tokenTotals(family: Set<string>, messages: Map<string, Msg[]>): {
+function tokenTotals(
+  family: Set<string>,
+  messages: Map<string, Msg[]>,
+): {
   input: number
   output: number
   total?: number
@@ -151,28 +156,33 @@ function normalize(value: unknown): Msg[] {
     if (!id || !role) return []
     const time = rec(info.time)
     const token = rec(info.tokens)
-    const tokens = token && num(token.input) !== undefined && num(token.output) !== undefined
-      ? {
-          input: num(token.input) ?? 0,
-          output: num(token.output) ?? 0,
-          reasoning: num(token.reasoning),
-          total: num(token.total),
-          cache: rec(token.cache)
-            ? { read: num(rec(token.cache)?.read), write: num(rec(token.cache)?.write) }
-            : undefined,
-        }
-      : undefined
-    const parts = Array.isArray(object.parts) ? object.parts.flatMap((part) => {
-      const item = rec(part)
-      return item ? [{ ...item, metadata: rec(item.metadata), state: rec(item.state) }] : []
-    }) : []
-    return [{
-      id,
-      role,
-      time: time ? { created: num(time.created), completed: num(time.completed), llm: num(time.llm) } : undefined,
-      tokens,
-      parts,
-    }]
+    const tokens =
+      token && num(token.input) !== undefined && num(token.output) !== undefined
+        ? {
+            input: num(token.input) ?? 0,
+            output: num(token.output) ?? 0,
+            reasoning: num(token.reasoning),
+            total: num(token.total),
+            cache: rec(token.cache)
+              ? { read: num(rec(token.cache)?.read), write: num(rec(token.cache)?.write) }
+              : undefined,
+          }
+        : undefined
+    const parts = Array.isArray(object.parts)
+      ? object.parts.flatMap((part) => {
+          const item = rec(part)
+          return item ? [{ ...item, metadata: rec(item.metadata), state: rec(item.state) }] : []
+        })
+      : []
+    return [
+      {
+        id,
+        role,
+        time: time ? { created: num(time.created), completed: num(time.completed), llm: num(time.llm) } : undefined,
+        tokens,
+        parts,
+      },
+    ]
   })
 }
 
@@ -184,7 +194,9 @@ export interface SessionEvaluationMetricsInput {
   hitlCounts?: Readonly<Record<string, number>>
 }
 
-export async function collectSessionEvaluationMetrics(input: SessionEvaluationMetricsInput): Promise<SkillEvaluationMetrics> {
+export async function collectSessionEvaluationMetrics(
+  input: SessionEvaluationMetricsInput,
+): Promise<SkillEvaluationMetrics> {
   const family = new Set<string>()
   const queue = [input.sessionId]
   const messages = new Map<string, Msg[]>()
@@ -238,14 +250,18 @@ export async function collectSessionEvaluationMetrics(input: SessionEvaluationMe
     ? [...family].reduce((sum, sid) => sum + (input.hitlCounts?.[sid] ?? 0), 0)
     : undefined
   const hitlCount = explicitHitl === undefined ? questionCount : explicitHitl
-  const totalTokens = totals.total ?? totals.input + totals.output + [...family].reduce((sum, sid) => {
-    for (const message of messages.get(sid) ?? []) {
-      if (message.role !== "assistant" || !message.tokens) continue
-      sum += message.tokens.cache?.read ?? 0
-      sum += message.tokens.cache?.write ?? 0
-    }
-    return sum
-  }, 0)
+  const totalTokens =
+    totals.total ??
+    totals.input +
+      totals.output +
+      [...family].reduce((sum, sid) => {
+        for (const message of messages.get(sid) ?? []) {
+          if (message.role !== "assistant" || !message.tokens) continue
+          sum += message.tokens.cache?.read ?? 0
+          sum += message.tokens.cache?.write ?? 0
+        }
+        return sum
+      }, 0)
   return {
     toolCalls,
     toolErrorCount,

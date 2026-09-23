@@ -1,6 +1,6 @@
 import type { KiloClient, GlobalEvent, Event } from "@kilocode/sdk/v2/client"
 
-export type SSEEventHandler = (event: Event) => void
+export type SSEEventHandler = (event: Event, directory?: string) => void
 export type SSEErrorHandler = (error: Error) => void
 export type SSEStateHandler = (state: "connecting" | "connected" | "disconnected") => void
 
@@ -193,7 +193,7 @@ export class SdkSSEAdapter {
           if (type !== "server.heartbeat" && type !== "message.part.delta") {
             // console.log("[TestAgent New] SSE: 📨 Event:", type, globalEvent.payload)
           }
-          this.notifyEvent(globalEvent.payload as Event)
+          this.notifyEvent(globalEvent.payload as Event, globalEvent.directory)
         }
 
         console.log("[TestAgent] SSE: 📭 Stream ended normally")
@@ -253,10 +253,10 @@ export class SdkSSEAdapter {
 
   // ── Notify helpers ─────────────────────────────────────────────────
 
-  private notifyEvent(event: Event): void {
+  private notifyEvent(event: Event, directory?: string): void {
     for (const handler of this.handlers) {
       try {
-        handler(event)
+        handler(event, directory)
       } catch (error) {
         console.error("[TestAgent] SSE: Error in event handler:", error)
       }

@@ -695,13 +695,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Fejl",
   "settings.general.notifications.errors.description": "Vis systemmeddelelse når der opstår en fejl",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Afspil lyd når agenten er færdig eller kræver opmærksomhed",
-  "settings.general.sounds.permissions.title": "Tilladelser",
-  "settings.general.sounds.permissions.description": "Afspil lyd når en tilladelse er påkrævet",
-  "settings.general.sounds.errors.title": "Fejl",
-  "settings.general.sounds.errors.description": "Afspil lyd når der opstår en fejl",
-
   "settings.shortcuts.title": "Tastaturgenveje",
   "settings.shortcuts.reset.button": "Nulstil til standard",
   "settings.shortcuts.reset.toast.title": "Genveje nulstillet",
@@ -1076,21 +1069,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "Brug en smart tastaturgenvej til at udløse inline-opgaver",
   "settings.autocomplete.chatAutocomplete.title": "Aktiver chat-autofuldførelse",
   "settings.autocomplete.chatAutocomplete.description": "Vis autofuldførelsesforslag i chatfeltet",
-  "settings.notifications.agent.title": "Agentafslutning",
-  "settings.notifications.agent.description": "Vis notifikation, når agenten fuldfører en opgave",
-  "settings.notifications.permissions.title": "Tilladelsesanmodninger",
-  "settings.notifications.permissions.description": "Vis notifikation ved tilladelsesanmodninger",
-  "settings.notifications.errors.title": "Fejl",
-  "settings.notifications.errors.description": "Vis notifikation ved fejl",
   "settings.notifications.sounds": "Lyde",
-  "settings.notifications.agentSound.title": "Agentafslutningslyd",
-  "settings.notifications.agentSound.description": "Lyd ved agentafslutning",
-  "settings.notifications.permSound.title": "Tilladelsesanmodningslyd",
-  "settings.notifications.permSound.description": "Lyd ved tilladelsesanmodninger",
-  "settings.notifications.errorSound.title": "Fejllyd",
-  "settings.notifications.errorSound.description": "Lyd ved fejl",
   "settings.notifications.sound.default": "Standard",
-  "settings.notifications.sound.none": "Ingen",
   "settings.experimental.share.title": "Delingstilstand",
   "settings.experimental.share.description": "Adfærd for sessionsdeling",
   "settings.experimental.share.manual": "Manuel",
@@ -1427,4 +1407,24 @@ export const dict = {
   "notifications.action.close": "Luk",
   "notifications.action.tryModel": "Prøv {{model}}",
   "notifications.action.tryModelGeneric": "Prøv model",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Aktivér lydnotifikationer",
+  "settings.notifications.enable.description":
+    "Afspil lyde, når sessioner fuldføres, der opstår en fejl, eller der er brug for input fra dig",
+  "settings.notifications.workbench.title": "Aktivér VS Code-notifikationer",
+  "settings.notifications.workbench.description":
+    "Vis VS Code-notifikationer, når Kilo fuldfører en opgave eller har brug for input fra dig",
+  "settings.notifications.os.title": "Aktivér OS-notifikationer",
+  "settings.notifications.os.description":
+    "Vis oprindelige OS-notifikationsadvarsler, når Kilo fuldfører en opgave eller har brug for input fra dig, mens VS Code ikke er aktiv.",
+  "settings.notifications.testSound": "Test",
+  "settings.notifications.testOS": "Test",
+  "settings.notifications.testOS.testing": "Sender testnotifikation…",
+  "settings.notifications.testOS.success": "Testnotifikation sendt.",
+  "settings.notifications.testOS.error": "Testnotifikation mislykkedes",
+  "settings.notifications.sound.system": "System",
+  "settings.notifications.sound.description":
+    "Standardindstillingen bruger forskellige lyde til afslutning, input og fejl. Andre valg bruger én lyd til alle hændelser.",
+  // testagent_change end
 }

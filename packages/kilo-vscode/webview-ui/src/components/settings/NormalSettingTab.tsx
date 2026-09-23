@@ -78,7 +78,6 @@ const NormalSetting: Component = () => {
     updateConfig({ shell: term.path })
   }
 
-
   const currentRuntime = (): SelectOption | undefined => {
     return RUNTIME_OPTIONS.find((opt) => opt.value === runtime())
   }
@@ -126,7 +125,7 @@ const NormalSetting: Component = () => {
         testagent_change end */}
 
         <SettingsRow title="终端 Shell" description="输入 agent 使用的默认终端路径，或点击下方列表中的项快速填入">
-          <div style={{ display: "flex", "flex-direction": "column", gap: "6px", "min-width": "360px", "width": "100%" }}>
+          <div style={{ display: "flex", "flex-direction": "column", gap: "6px", "min-width": "360px", width: "100%" }}>
             <input
               type="text"
               value={currentShell()}
@@ -143,19 +142,26 @@ const NormalSetting: Component = () => {
                 "box-sizing": "border-box",
               }}
             />
-
           </div>
         </SettingsRow>
         <Show when={availableTerminals().length > 0}>
-          <div style={{ "margin": "10px 10px" }}>
-            <div style={{ "font-size": "12px", color: "var(--vscode-descriptionForeground, #888)", "margin-bottom": "4px" }}>
+          <div style={{ margin: "10px 10px" }}>
+            <div
+              style={{
+                "font-size": "12px",
+                color: "var(--vscode-descriptionForeground, #888)",
+                "margin-bottom": "4px",
+              }}
+            >
               系统可用终端（点击行填入路径）:
             </div>
-            <div style={{
-              border: "1px solid var(--vscode-editorWidget-border, #ccc)",
-              "border-radius": "4px",
-              "overflow": "hidden",
-            }}>
+            <div
+              style={{
+                border: "1px solid var(--vscode-editorWidget-border, #ccc)",
+                "border-radius": "4px",
+                overflow: "hidden",
+              }}
+            >
               <For each={availableTerminals()}>
                 {(term, index) => (
                   <div
@@ -166,24 +172,26 @@ const NormalSetting: Component = () => {
                       padding: "6px 10px",
                       "font-size": "12px",
                       cursor: "pointer",
-                      background: index() % 2 === 0
-                        ? "var(--vscode-list-hoverBackground, transparent)"
-                        : "transparent",
-                      "border-bottom": index() < availableTerminals().length - 1
-                        ? "1px solid var(--vscode-editorWidget-border, #eee)"
-                        : "none",
+                      background: index() % 2 === 0 ? "var(--vscode-list-hoverBackground, transparent)" : "transparent",
+                      "border-bottom":
+                        index() < availableTerminals().length - 1
+                          ? "1px solid var(--vscode-editorWidget-border, #eee)"
+                          : "none",
                     }}
                     onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = "var(--vscode-list-hoverBackground, #e8e8e8)"
+                      ;(e.currentTarget as HTMLElement).style.background = "var(--vscode-list-hoverBackground, #e8e8e8)"
                     }}
                     onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = index() % 2 === 0
-                        ? "var(--vscode-list-hoverBackground, transparent)"
-                        : "transparent"
+                      ;(e.currentTarget as HTMLElement).style.background =
+                        index() % 2 === 0 ? "var(--vscode-list-hoverBackground, transparent)" : "transparent"
                     }}
                   >
-                    <span style={{ "font-weight": "600", "min-width": "80px", "margin-right": "8px" }}>{term.name}</span>
-                    <span style={{ color: "var(--vscode-textLink-foreground, #06c)", "word-break": "break-all" }}>{term.path}</span>
+                    <span style={{ "font-weight": "600", "min-width": "80px", "margin-right": "8px" }}>
+                      {term.name}
+                    </span>
+                    <span style={{ color: "var(--vscode-textLink-foreground, #06c)", "word-break": "break-all" }}>
+                      {term.path}
+                    </span>
                   </div>
                 )}
               </For>

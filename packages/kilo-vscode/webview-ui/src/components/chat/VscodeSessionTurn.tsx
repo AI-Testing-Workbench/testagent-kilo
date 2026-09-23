@@ -35,8 +35,6 @@ import { useSession } from "../../context/session"
 import { useLanguage } from "../../context/language"
 import type { Message as WebMessage } from "../../types/messages"
 
-
-
 function getDirectory(path: string): string {
   const sep = path.includes("/") ? "/" : "\\"
   const idx = path.lastIndexOf(sep)
@@ -87,7 +85,6 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
   const assistantMessages = createMemo(() => props.turn.assistant as SDKAssistantMessage[])
 
   const interrupted = createMemo(() => assistantMessages().some((m) => m.error?.name === "MessageAbortedError"))
-
 
   const diffs = createMemo(() => {
     const rawDiffs = (message() as unknown as { summary?: { diffs?: unknown[] } } | undefined)?.summary?.diffs
@@ -215,9 +212,9 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
               onRevert={
                 assistantMessages().length > 0 && !session.revert()
                   ? () => {
-                    if (session.status() !== "idle") return
-                    session.requestRevert(msg().id)
-                  }
+                      if (session.status() !== "idle") return
+                      session.requestRevert(msg().id)
+                    }
                   : undefined
               }
             />
@@ -271,9 +268,7 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
                       }}
                     >
                       <Tooltip placement="top-start" value={tipParts}>
-                        <span style={{ cursor: "pointer" }}>
-                          本轮对话耗时: {stats.duration ?? "未知"}
-                        </span>
+                        <span style={{ cursor: "pointer" }}>本轮对话耗时: {stats.duration ?? "未知"}</span>
                       </Tooltip>
                     </div>
                   )

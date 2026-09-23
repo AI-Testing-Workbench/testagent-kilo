@@ -698,13 +698,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Błędy",
   "settings.general.notifications.errors.description": "Pokaż powiadomienie systemowe, gdy wystąpi błąd",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Odtwórz dźwięk, gdy agent zakończy pracę lub wymaga uwagi",
-  "settings.general.sounds.permissions.title": "Uprawnienia",
-  "settings.general.sounds.permissions.description": "Odtwórz dźwięk, gdy wymagane jest uprawnienie",
-  "settings.general.sounds.errors.title": "Błędy",
-  "settings.general.sounds.errors.description": "Odtwórz dźwięk, gdy wystąpi błąd",
-
   "settings.shortcuts.title": "Skróty klawiszowe",
   "settings.shortcuts.reset.button": "Przywróć domyślne",
   "settings.shortcuts.reset.toast.title": "Zresetowano skróty",
@@ -1080,21 +1073,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "Użyj inteligentnego skrótu do wyzwalania zadań inline",
   "settings.autocomplete.chatAutocomplete.title": "Włącz autouzupełnianie czatu",
   "settings.autocomplete.chatAutocomplete.description": "Pokaż sugestie autouzupełniania w polu czatu",
-  "settings.notifications.agent.title": "Zakończenie agenta",
-  "settings.notifications.agent.description": "Pokaż powiadomienie po zakończeniu zadania przez agenta",
-  "settings.notifications.permissions.title": "Żądania uprawnień",
-  "settings.notifications.permissions.description": "Pokaż powiadomienie przy żądaniach uprawnień",
-  "settings.notifications.errors.title": "Błędy",
-  "settings.notifications.errors.description": "Pokaż powiadomienie przy błędach",
   "settings.notifications.sounds": "Dźwięki",
-  "settings.notifications.agentSound.title": "Dźwięk zakończenia agenta",
-  "settings.notifications.agentSound.description": "Dźwięk odtwarzany po zakończeniu agenta",
-  "settings.notifications.permSound.title": "Dźwięk żądania uprawnień",
-  "settings.notifications.permSound.description": "Dźwięk odtwarzany przy żądaniach uprawnień",
-  "settings.notifications.errorSound.title": "Dźwięk błędu",
-  "settings.notifications.errorSound.description": "Dźwięk odtwarzany przy błędach",
   "settings.notifications.sound.default": "Domyślny",
-  "settings.notifications.sound.none": "Brak",
   "settings.experimental.share.title": "Tryb udostępniania",
   "settings.experimental.share.description": "Zachowanie udostępniania sesji",
   "settings.experimental.share.manual": "Ręczny",
@@ -1435,4 +1415,24 @@ export const dict = {
   "notifications.action.close": "Zamknij",
   "notifications.action.tryModel": "Wypróbuj {{model}}",
   "notifications.action.tryModelGeneric": "Wypróbuj model",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Włącz powiadomienia dźwiękowe",
+  "settings.notifications.enable.description":
+    "Odtwarzaj dźwięki, gdy sesje się zakończą, wystąpi błąd lub będzie potrzebna Twoja reakcja",
+  "settings.notifications.workbench.title": "Włącz powiadomienia VS Code",
+  "settings.notifications.workbench.description":
+    "Pokazuj powiadomienia VS Code, gdy Kilo ukończy zadanie lub będzie potrzebna Twoja reakcja",
+  "settings.notifications.os.title": "Włącz powiadomienia systemu operacyjnego",
+  "settings.notifications.os.description":
+    "Pokazuj natywne alerty powiadomień systemu operacyjnego, gdy Kilo ukończy zadanie lub będzie potrzebna Twoja reakcja, a VS Code nie jest aktywny.",
+  "settings.notifications.testSound": "Testuj",
+  "settings.notifications.testOS": "Testuj",
+  "settings.notifications.testOS.testing": "Wysyłanie powiadomienia testowego…",
+  "settings.notifications.testOS.success": "Wysłano powiadomienie testowe.",
+  "settings.notifications.testOS.error": "Nie udało się wysłać powiadomienia testowego",
+  "settings.notifications.sound.system": "System",
+  "settings.notifications.sound.description":
+    "Opcja domyślna używa różnych dźwięków dla zakończenia, oczekiwania na reakcję i błędów. Pozostałe opcje używają jednego dźwięku dla wszystkich zdarzeń.",
+  // testagent_change end
 }

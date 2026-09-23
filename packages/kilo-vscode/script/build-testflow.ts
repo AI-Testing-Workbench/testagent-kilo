@@ -17,10 +17,12 @@ const targetPlatform = targetArg ? targetArg.split("=")[1] : undefined
 
 // testagent_change - support build mode argument (production or dev)
 const modeArg = process.argv.find((arg: string) => arg.startsWith("--env="))
-const buildEnv = modeArg ? (modeArg.split("=")[1] || "production") : "production"
+const buildEnv = modeArg ? modeArg.split("=")[1] || "production" : "production"
 
 if (!targetPlatform) {
-  throw new Error("--target= argument is required. Use: linux-x64, linux-arm64, alpine-x64, alpine-arm64, darwin-x64, darwin-arm64, win32-x64")
+  throw new Error(
+    "--target= argument is required. Use: linux-x64, linux-arm64, alpine-x64, alpine-arm64, darwin-x64, darwin-arm64, win32-x64",
+  )
 }
 
 if (!["production", "dev"].includes(buildEnv)) {
@@ -40,9 +42,7 @@ const targetMap: Record<string, { target: string; binaryName: string }> = {
 
 const config = targetMap[targetPlatform]
 if (!config) {
-  throw new Error(
-    `Unsupported target platform: ${targetPlatform}. Supported: ${Object.keys(targetMap).join(", ")}`
-  )
+  throw new Error(`Unsupported target platform: ${targetPlatform}. Supported: ${Object.keys(targetMap).join(", ")}`)
 }
 
 const target = config.target
@@ -69,13 +69,8 @@ mkdirSync(testflowResDir, { recursive: true })
 cpSync(join(testflowDir, "dist", "config"), join(testflowResDir, "config"), { recursive: true })
 cpSync(join(testflowDir, "dist", "templates"), join(testflowResDir, "templates"), { recursive: true })
 // 环境打包拷贝env文件
-const sourceEnvFile = buildEnv === "dev"
-  ? "env.dev.yaml"
-  : "env.production.yaml"
+const sourceEnvFile = buildEnv === "dev" ? "env.dev.yaml" : "env.production.yaml"
 
-cpSync(
-  join(testflowDir, "dist", sourceEnvFile),
-  join(testflowResDir, "env.yaml"),
-)
+cpSync(join(testflowDir, "dist", sourceEnvFile), join(testflowResDir, "env.yaml"))
 
 log(`✅ Done. Binary: ${testflowBin}`)

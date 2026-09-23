@@ -433,7 +433,12 @@ describe("buildFamilyTiming", () => {
 
   it("counts duplicate messages and tool parts once", () => {
     const message = { id: "a1", role: "assistant", time: { created: 1_000, completed: 2_000, llm: 600 } }
-    const part = { id: "p1", type: "tool", tool: "read", state: { status: "completed", time: { start: 1_200, end: 1_400 } } }
+    const part = {
+      id: "p1",
+      type: "tool",
+      tool: "read",
+      state: { status: "completed", time: { start: 1_200, end: 1_400 } },
+    }
     const result = buildFamilyTiming(new Set(["s1"]), { s1: [message, message] }, { a1: [part, part] })
 
     expect(result?.llm).toBe(600)
@@ -449,7 +454,15 @@ describe("buildFamilyTiming", () => {
         child: [{ id: "a2", role: "assistant", time: { created: 1_200, completed: 1_800, llm: 400 } }],
       },
       {
-        a1: [{ id: "p1", type: "tool", tool: "task", metadata: { sessionId: "child" }, state: { status: "completed", time: { start: 1_100, end: 1_900 } } }],
+        a1: [
+          {
+            id: "p1",
+            type: "tool",
+            tool: "task",
+            metadata: { sessionId: "child" },
+            state: { status: "completed", time: { start: 1_100, end: 1_900 } },
+          },
+        ],
       },
     )
 
@@ -466,8 +479,12 @@ describe("buildFamilyTiming", () => {
         c2: [{ id: "a3", role: "assistant", time: { created: 2_500, completed: 4_500, llm: 1_500 } }],
       },
       {
-        a2: [{ id: "p1", type: "tool", tool: "bash", state: { status: "completed", time: { start: 3_500, end: 4_000 } } }],
-        a3: [{ id: "p2", type: "tool", tool: "bash", state: { status: "completed", time: { start: 3_800, end: 4_300 } } }],
+        a2: [
+          { id: "p1", type: "tool", tool: "bash", state: { status: "completed", time: { start: 3_500, end: 4_000 } } },
+        ],
+        a3: [
+          { id: "p2", type: "tool", tool: "bash", state: { status: "completed", time: { start: 3_800, end: 4_300 } } },
+        ],
       },
     )
 

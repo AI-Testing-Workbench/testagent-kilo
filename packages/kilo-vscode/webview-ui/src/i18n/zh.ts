@@ -701,13 +701,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "错误",
   "settings.general.notifications.errors.description": "发生错误时显示系统通知",
 
-  "settings.general.sounds.agent.title": "智能体",
-  "settings.general.sounds.agent.description": "当智能体完成或需要注意时播放声音",
-  "settings.general.sounds.permissions.title": "权限",
-  "settings.general.sounds.permissions.description": "当需要权限时播放声音",
-  "settings.general.sounds.errors.title": "错误",
-  "settings.general.sounds.errors.description": "发生错误时播放声音",
-
   "settings.shortcuts.title": "键盘快捷键",
   "settings.shortcuts.reset.button": "重置为默认值",
   "settings.shortcuts.reset.toast.title": "快捷键已重置",
@@ -1069,11 +1062,9 @@ export const dict = {
   "settings.agentBehaviour.subtab.workflows": "工作流",
   "settings.agentBehaviour.subtab.skills": "技能",
 
-  "settings.browser.description":
-    "让TestAgent操作网页的方式：导航、点击、输入和截图。", // testagent_change
+  "settings.browser.description": "让TestAgent操作网页的方式：导航、点击、输入和截图。", // testagent_change
   "settings.browser.vscodeTools.title": "使用工作台内置浏览器", // testagent_change
-  "settings.browser.vscodeTools.description":
-    "让TestAgent在工作台内置的浏览器中操作，页面将在编辑器标签页中打开。", // testagent_change
+  "settings.browser.vscodeTools.description": "让TestAgent在工作台内置的浏览器中操作，页面将在编辑器标签页中打开。", // testagent_change
   "settings.browser.enable.title": "使用外部浏览器",
   "settings.browser.enable.description": "将 Playwright MCP 服务器注册到TestAgent。",
   "settings.browser.playwrightOptions.title": "Playwright 选项", // testagent_change
@@ -1095,27 +1086,10 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "使用智能快捷键触发内联任务",
   "settings.autocomplete.chatAutocomplete.title": "启用聊天文本框自动补全",
   "settings.autocomplete.chatAutocomplete.description": "在聊天文本框中显示自动补全建议",
-  "settings.notifications.agent.title": "智能体完成",
-  "settings.notifications.agent.description": "智能体完成任务时显示通知",
-  "settings.notifications.permissions.title": "权限请求",
-  "settings.notifications.permissions.description": "权限请求时显示通知",
-  "settings.notifications.questions.title": "需要选择",
-  "settings.notifications.questions.description": "智能体提问时显示通知",
-  "settings.notifications.errors.title": "错误",
-  "settings.notifications.errors.description": "发生错误时显示通知",
-  "settings.notifications.subagent.title": "子Agent通知",
-  "settings.notifications.subagent.description": "子Agent的权限、问答、错误也显示通知",
   "settings.notifications.zhAnswer.title": "招乎回答", // testagent_change
   "settings.notifications.zhAnswer.description": "任务权限/提问推送到招乎，手机端可回复", // testagent_change
   "settings.notifications.sounds": "声音",
-  "settings.notifications.agentSound.title": "智能体完成提示音",
-  "settings.notifications.agentSound.description": "智能体完成时播放的声音",
-  "settings.notifications.permSound.title": "权限请求提示音",
-  "settings.notifications.permSound.description": "权限请求时播放的声音",
-  "settings.notifications.errorSound.title": "错误提示音",
-  "settings.notifications.errorSound.description": "发生错误时播放的声音",
   "settings.notifications.sound.default": "默认",
-  "settings.notifications.sound.none": "无",
   "settings.experimental.share.title": "分享模式",
   "settings.experimental.share.description": "会话分享行为",
   "settings.experimental.share.manual": "手动",
@@ -1463,4 +1437,22 @@ export const dict = {
   "notifications.action.close": "关闭",
   "notifications.action.tryModel": "尝试 {{model}}",
   "notifications.action.tryModelGeneric": "尝试模型",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "启用声音通知",
+  "settings.notifications.enable.description": "在会话完成、遇到错误或需要你输入时播放声音",
+  "settings.notifications.workbench.title": "启用 工作台 通知",
+  "settings.notifications.workbench.description": "在 TestAgent 完成任务或需要你输入时显示工作台通知",
+  "settings.notifications.os.title": "启用操作系统通知",
+  "settings.notifications.os.description":
+    "在工作台未处于活动状态(前台)时，如果 TestAgent 完成任务或需要你输入，则显示原生操作系统通知提醒。",
+  "settings.notifications.testSound": "测试",
+  "settings.notifications.testOS": "测试",
+  "settings.notifications.testOS.testing": "正在发送测试通知…",
+  "settings.notifications.testOS.success": "测试通知已发送。",
+  "settings.notifications.testOS.error": "测试通知发送失败",
+  "settings.notifications.sound.system": "系统",
+  "settings.notifications.sound.description":
+    "默认选项为完成、输入和错误使用不同的声音。其他选项为所有事件使用同一种声音。",
+  // testagent_change end
 } satisfies Partial<Record<Keys, string>>

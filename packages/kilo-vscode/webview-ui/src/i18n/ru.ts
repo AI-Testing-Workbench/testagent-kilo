@@ -701,13 +701,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Ошибки",
   "settings.general.notifications.errors.description": "Показывать системное уведомление когда происходит ошибка",
 
-  "settings.general.sounds.agent.title": "Агент",
-  "settings.general.sounds.agent.description": "Воспроизводить звук когда агент завершён или требует внимания",
-  "settings.general.sounds.permissions.title": "Разрешения",
-  "settings.general.sounds.permissions.description": "Воспроизводить звук когда требуется разрешение",
-  "settings.general.sounds.errors.title": "Ошибки",
-  "settings.general.sounds.errors.description": "Воспроизводить звук когда происходит ошибка",
-
   "settings.shortcuts.title": "Горячие клавиши",
   "settings.shortcuts.reset.button": "Сбросить к умолчаниям",
   "settings.shortcuts.reset.toast.title": "Горячие клавиши сброшены",
@@ -1082,21 +1075,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "Использовать умную клавишу для запуска встроенных задач",
   "settings.autocomplete.chatAutocomplete.title": "Включить автодополнение чата",
   "settings.autocomplete.chatAutocomplete.description": "Показывать предложения автодополнения в поле чата",
-  "settings.notifications.agent.title": "Завершение агента",
-  "settings.notifications.agent.description": "Показать уведомление при завершении задачи агентом",
-  "settings.notifications.permissions.title": "Запросы разрешений",
-  "settings.notifications.permissions.description": "Показать уведомление при запросах разрешений",
-  "settings.notifications.errors.title": "Ошибки",
-  "settings.notifications.errors.description": "Показать уведомление при ошибках",
   "settings.notifications.sounds": "Звуки",
-  "settings.notifications.agentSound.title": "Звук завершения агента",
-  "settings.notifications.agentSound.description": "Звук при завершении агента",
-  "settings.notifications.permSound.title": "Звук запроса разрешений",
-  "settings.notifications.permSound.description": "Звук при запросах разрешений",
-  "settings.notifications.errorSound.title": "Звук ошибки",
-  "settings.notifications.errorSound.description": "Звук при ошибках",
   "settings.notifications.sound.default": "По умолчанию",
-  "settings.notifications.sound.none": "Нет",
   "settings.experimental.share.title": "Режим обмена",
   "settings.experimental.share.description": "Поведение обмена сессиями",
   "settings.experimental.share.manual": "Вручную",
@@ -1434,4 +1414,24 @@ export const dict = {
   "notifications.action.close": "Закрыть",
   "notifications.action.tryModel": "Попробовать {{model}}",
   "notifications.action.tryModelGeneric": "Попробовать модель",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Включить звуковые уведомления",
+  "settings.notifications.enable.description":
+    "Воспроизводить звуки при завершении сеансов, возникновении ошибки или необходимости вашего участия",
+  "settings.notifications.workbench.title": "Включить уведомления VS Code",
+  "settings.notifications.workbench.description":
+    "Показывать уведомления VS Code, когда Kilo завершает задачу или требуется ваше участие",
+  "settings.notifications.os.title": "Включить уведомления операционной системы",
+  "settings.notifications.os.description":
+    "Показывать нативные уведомления операционной системы, когда Kilo завершает задачу или требуется ваше участие, а VS Code неактивен.",
+  "settings.notifications.testSound": "Тест",
+  "settings.notifications.testOS": "Тест",
+  "settings.notifications.testOS.testing": "Отправка тестового уведомления…",
+  "settings.notifications.testOS.success": "Тестовое уведомление отправлено.",
+  "settings.notifications.testOS.error": "Не удалось отправить тестовое уведомление",
+  "settings.notifications.sound.system": "Системный",
+  "settings.notifications.sound.description":
+    "По умолчанию для завершения, запроса вашего участия и ошибок используются разные звуки. В остальных вариантах для всех событий используется один и тот же звук.",
+  // testagent_change end
 }

@@ -701,13 +701,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Hatalar",
   "settings.general.notifications.errors.description": "Hata oluştuğunda sistem bildirimi göster",
 
-  "settings.general.sounds.agent.title": "Ajan",
-  "settings.general.sounds.agent.description": "Ajan tamamlandığında veya dikkat gerektirdiğinde ses çal",
-  "settings.general.sounds.permissions.title": "İzinler",
-  "settings.general.sounds.permissions.description": "İzin gerektiğinde ses çal",
-  "settings.general.sounds.errors.title": "Hatalar",
-  "settings.general.sounds.errors.description": "Hata oluştuğunda ses çal",
-
   "settings.shortcuts.title": "Klavye kısayolları",
   "settings.shortcuts.reset.button": "Varsayılanlara sıfırla",
   "settings.shortcuts.reset.toast.title": "Kısayollar sıfırlandı",
@@ -1080,21 +1073,8 @@ export const dict = {
   "settings.autocomplete.chatAutocomplete.title": "Sohbet metin alanı otomatik tamamlamasını etkinleştir",
   "settings.autocomplete.chatAutocomplete.description": "Sohbet metin alanında otomatik tamamlama önerileri göster",
 
-  "settings.notifications.agent.title": "Ajan Tamamlanması",
-  "settings.notifications.agent.description": "Ajan bir görevi tamamladığında bildirim göster",
-  "settings.notifications.permissions.title": "İzin İstekleri",
-  "settings.notifications.permissions.description": "İzin isteklerinde bildirim göster",
-  "settings.notifications.errors.title": "Hatalar",
-  "settings.notifications.errors.description": "Hata oluştuğunda bildirim göster",
   "settings.notifications.sounds": "Sesler",
-  "settings.notifications.agentSound.title": "Ajan Tamamlanma Sesi",
-  "settings.notifications.agentSound.description": "Ajan tamamlandığında çalınacak ses",
-  "settings.notifications.permSound.title": "İzin İsteği Sesi",
-  "settings.notifications.permSound.description": "İzin isteklerinde çalınacak ses",
-  "settings.notifications.errorSound.title": "Hata Sesi",
-  "settings.notifications.errorSound.description": "Hata oluştuğunda çalınacak ses",
   "settings.notifications.sound.default": "Varsayılan",
-  "settings.notifications.sound.none": "Yok",
 
   "settings.experimental.share.title": "Paylaşım Modu",
   "settings.experimental.share.description": "Oturum paylaşımının nasıl davranacağı",
@@ -1451,4 +1431,24 @@ export const dict = {
   "settings.agentBehaviour.permissions.hint":
     "Kurallar sırayla değerlendirilir — son eşleşen kural kazanır. Bu, CLI arka ucundan çözümlenen kural kümesidir.",
   "settings.agentBehaviour.editMode.save": "Tamam",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Sesli bildirimleri etkinleştir",
+  "settings.notifications.enable.description":
+    "Oturumlar tamamlandığında, bir hatayla karşılaşıldığında veya sizden giriş beklendiğinde ses çal",
+  "settings.notifications.workbench.title": "VS Code bildirimlerini etkinleştir",
+  "settings.notifications.workbench.description":
+    "Kilo bir görevi tamamladığında veya sizden giriş beklendiğinde VS Code bildirimlerini göster",
+  "settings.notifications.os.title": "İşletim sistemi bildirimlerini etkinleştir",
+  "settings.notifications.os.description":
+    "VS Code etkin değilken Kilo bir görevi tamamladığında veya sizden giriş beklendiğinde yerel işletim sistemi bildirim uyarılarını göster.",
+  "settings.notifications.testSound": "Test et",
+  "settings.notifications.testOS": "Test et",
+  "settings.notifications.testOS.testing": "Test bildirimi gönderiliyor…",
+  "settings.notifications.testOS.success": "Test bildirimi gönderildi.",
+  "settings.notifications.testOS.error": "Test bildirimi gönderilemedi",
+  "settings.notifications.sound.system": "Sistem",
+  "settings.notifications.sound.description":
+    "Varsayılan seçenekte tamamlanma, giriş ve hatalar için farklı sesler kullanılır. Diğer seçeneklerde tüm etkinlikler için tek bir ses kullanılır.",
+  // testagent_change end
 }

@@ -31,7 +31,7 @@ const statusLabel = (status: SdtProgressState["status"]) => {
 export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
   const [expanded, setExpanded] = createSignal(false)
   const [exiting, setExiting] = createSignal(false)
-  
+
   const handleDismiss = () => {
     setExiting(true)
     setTimeout(() => {
@@ -39,7 +39,7 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
       setExiting(false)
     }, 500)
   }
-  
+
   const currentStage = createMemo(() => {
     const byID = props.progress.currentStageID
       ? props.progress.stages.find((stage) => stage.stage_id === props.progress.currentStageID)
@@ -70,7 +70,11 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
   const stageCount = () => {
     const completed = props.progress.completedCount
     // 优先判断任务状态：如果任务已经终止（completed/failed/aborted），直接返回已完成数
-    if (props.progress.status === "completed" || props.progress.status === "failed" || props.progress.status === "aborted") {
+    if (
+      props.progress.status === "completed" ||
+      props.progress.status === "failed" ||
+      props.progress.status === "aborted"
+    ) {
       return completed
     }
     // 如果有正在执行的阶段（currentStageIndex 有值），说明当前有 1 个阶段在执行
@@ -133,7 +137,7 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
               handleDismiss()
             }}
           >
-            <Icon name="close" style={{ width: '14px', height: '14px' }} />
+            <Icon name="close" style={{ width: "14px", height: "14px" }} />
           </button>
         </Show>
         <span class="sdt-progress-card__stage-summary">{currentStageLabel()}</span>

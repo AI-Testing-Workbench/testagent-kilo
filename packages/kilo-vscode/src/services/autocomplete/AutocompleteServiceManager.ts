@@ -295,11 +295,7 @@ export class AutocompleteServiceManager {
   }
 
   private async updateGlobalContext() {
-    await vscode.commands.executeCommand(
-      "setContext",
-      "kilocode.autocomplete.enableSmartInlineTaskKeybinding",
-      false,
-    )
+    await vscode.commands.executeCommand("setContext", "kilocode.autocomplete.enableSmartInlineTaskKeybinding", false)
   }
 
   private initializeStatusBar() {

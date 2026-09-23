@@ -101,22 +101,23 @@ function TestflowToolCard(props: { part: ToolPart }) {
 
   // testflow-progress
   if (props.part.tool === "testflow-progress") {
-    const progInput = () => input() as {
-      taskName: string
-      stages: {
-        stage_id: string
-        stage_name: string
-        status: string
-        execute_end_time: string | null
-        status_icon: string
-        status_text: string
-      }[]
-      completedCount: number
-      totalCount: number
-      percent: number
-      nextHint: string
-      exceptionHint: string | null
-    }
+    const progInput = () =>
+      input() as {
+        taskName: string
+        stages: {
+          stage_id: string
+          stage_name: string
+          status: string
+          execute_end_time: string | null
+          status_icon: string
+          status_text: string
+        }[]
+        completedCount: number
+        totalCount: number
+        percent: number
+        nextHint: string
+        exceptionHint: string | null
+      }
 
     const statusIcon = (s: string) => {
       if (s === "completed") return "✓"
@@ -199,9 +200,7 @@ function buildResultMarkdown(kind: string, payload: Record<string, unknown>): st
     const baseDir = String(payload.baseDir ?? "")
     const nextStep = String(payload.nextStep ?? "")
     const created = Array.isArray(payload.createdDirs) ? (payload.createdDirs as string[]) : []
-    const tree = created.length
-      ? created.map((line) => `  ${line}`).join("\n")
-      : "  (无)"
+    const tree = created.length ? created.map((line) => `  ${line}`).join("\n") : "  (无)"
     return [
       `📂 **基目录** \`${baseDir}\``,
       "",
@@ -227,7 +226,9 @@ function buildResultMarkdown(kind: string, payload: Record<string, unknown>): st
     ].join("\n")
   }
   if (kind === "list") {
-    const tasks = Array.isArray(payload.tasks) ? (payload.tasks as Array<{ sdtTaskId: string; taskId: string | null }>) : []
+    const tasks = Array.isArray(payload.tasks)
+      ? (payload.tasks as Array<{ sdtTaskId: string; taskId: string | null }>)
+      : []
     if (tasks.length === 0) return "_当前没有任务_"
     const lines = tasks.map((t, i) => {
       const id = t.taskId ? ` _(TMS: ${t.taskId})_` : ""
@@ -244,16 +245,9 @@ function buildResultMarkdown(kind: string, payload: Record<string, unknown>): st
     const configFile = payload.configFile ? String(payload.configFile) : ""
     const errors = Array.isArray(payload.errors) ? (payload.errors as string[]) : []
     if (passed) {
-      return [
-        `任务 \`${taskName}\` 的流程配置校验通过。`,
-        configFile ? `\n**配置**: \`${configFile}\`` : "",
-      ].join("")
+      return [`任务 \`${taskName}\` 的流程配置校验通过。`, configFile ? `\n**配置**: \`${configFile}\`` : ""].join("")
     }
-    return [
-      `任务 \`${taskName}\` 的流程配置校验失败：`,
-      "",
-      errors.map((e) => `- ${e}`).join("\n"),
-    ].join("\n")
+    return [`任务 \`${taskName}\` 的流程配置校验失败：`, "", errors.map((e) => `- ${e}`).join("\n")].join("\n")
   }
   if (kind === "config-update") {
     const report = String(payload.report ?? "")
@@ -283,19 +277,29 @@ function buildResultStatusClass(kind: string): string {
 
 const TestflowResultCard: Component<{ input: TestflowResultInput; output: string }> = (props) => {
   const kind = () => props.input.kind
-  const title = () => (() => {
-    switch (kind()) {
-      case "init": return "初始化 SDT 框架"
-      case "new": return "创建测试任务"
-      case "list": return "任务列表"
-      case "switch": return "切换默认任务"
-      case "validate": return "校验流程配置"
-      case "config-update": return "更新项目配置"
-      case "error": return "命令执行失败"
-      case "help": return "命令帮助"
-      default: return "命令结果"
-    }
-  })()
+  const title = () =>
+    (() => {
+      switch (kind()) {
+        case "init":
+          return "初始化 SDT 框架"
+        case "new":
+          return "创建测试任务"
+        case "list":
+          return "任务列表"
+        case "switch":
+          return "切换默认任务"
+        case "validate":
+          return "校验流程配置"
+        case "config-update":
+          return "更新项目配置"
+        case "error":
+          return "命令执行失败"
+        case "help":
+          return "命令帮助"
+        default:
+          return "命令结果"
+      }
+    })()
   const body = () => buildResultMarkdown(kind(), props.input as Record<string, unknown>)
 
   return (
@@ -334,8 +338,7 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
       <For each={parts()}>
         {(part) => {
           // testagent_change start - testflow tools bypass ToolPartDisplay entirely
-          const isTestflow =
-            part.type === "tool" && TESTFLOW_TOOLS.has((part as SDKPart & { tool: string }).tool)
+          const isTestflow = part.type === "tool" && TESTFLOW_TOOLS.has((part as SDKPart & { tool: string }).tool)
           const isTestflowLog = checkTestflowLog(part)
           // testagent_change end
 
@@ -357,66 +360,79 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
           })
 
           return (
-            <Show when={isTestflow || isTestflowLog || isUpstreamSuppressed || activeQuestion() || activeSuggestion() || PART_MAPPING[part.type]}>
+            <Show
+              when={
+                isTestflow ||
+                isTestflowLog ||
+                isUpstreamSuppressed ||
+                activeQuestion() ||
+                activeSuggestion() ||
+                PART_MAPPING[part.type]
+              }
+            >
               {/* testagent_change start - testflow tools render outside tool-part-wrapper */}
-              <Show when={isTestflowLog} fallback={
-                <Show when={isTestflow} fallback={
+              <Show
+                when={isTestflowLog}
+                fallback={
                   <Show
-                    when={activeQuestion()}
+                    when={isTestflow}
                     fallback={
-                      <div
-                        data-component="tool-part-wrapper"
-                        data-part-type={part.type}
-                        data-tool={part.type === "tool" ? (part as unknown as ToolPart).tool : undefined}
-                        data-running={
-                          part.type === "tool" &&
-                          ["pending", "running"].includes(
-                            (part as unknown as ToolPart).state?.status ?? "",
-                          )
-                            ? "true"
-                            : undefined
-                        }
-                        data-variant={
-                          (part as unknown as ToolPart).state?.status === "error"
-                            ? "error"
-                            : isTimedOut()
-                              ? "timeout"
-                              : undefined
-                        }
-                      >
-                        <Show
-                          when={activeSuggestion()}
-                          fallback={
+                      <Show
+                        when={activeQuestion()}
+                        fallback={
+                          <div
+                            data-component="tool-part-wrapper"
+                            data-part-type={part.type}
+                            data-tool={part.type === "tool" ? (part as unknown as ToolPart).tool : undefined}
+                            data-running={
+                              part.type === "tool" &&
+                              ["pending", "running"].includes((part as unknown as ToolPart).state?.status ?? "")
+                                ? "true"
+                                : undefined
+                            }
+                            data-variant={
+                              (part as unknown as ToolPart).state?.status === "error"
+                                ? "error"
+                                : isTimedOut()
+                                  ? "timeout"
+                                  : undefined
+                            }
+                          >
                             <Show
-                              when={isUpstreamSuppressed}
+                              when={activeSuggestion()}
                               fallback={
-                                <Part
-                                  part={part}
-                                  message={props.message as SDKMessage}
-                                  showAssistantCopyPartID={props.showAssistantCopyPartID}
-                                  animate={
-                                    part.type === "tool" &&
-                                    ((part as unknown as ToolPart).state?.status === "pending" ||
-                                      (part as unknown as ToolPart).state?.status === "running")
+                                <Show
+                                  when={isUpstreamSuppressed}
+                                  fallback={
+                                    <Part
+                                      part={part}
+                                      message={props.message as SDKMessage}
+                                      showAssistantCopyPartID={props.showAssistantCopyPartID}
+                                      animate={
+                                        part.type === "tool" &&
+                                        ((part as unknown as ToolPart).state?.status === "pending" ||
+                                          (part as unknown as ToolPart).state?.status === "running")
+                                      }
+                                    />
                                   }
-                                />
+                                >
+                                  <TodoToolCard part={part as unknown as ToolPart} />
+                                </Show>
                               }
                             >
-                              <TodoToolCard part={part as unknown as ToolPart} />
+                              {(req) => <SuggestBar request={req()} />}
                             </Show>
-                          }
-                        >
-                          {(req) => <SuggestBar request={req()} />}
-                        </Show>
-                      </div>
+                          </div>
+                        }
+                      >
+                        {(req) => <QuestionDock request={req()} />}
+                      </Show>
                     }
                   >
-                    {(req) => <QuestionDock request={req()} />}
+                    <TestflowToolCard part={part as unknown as ToolPart} />
                   </Show>
-                }>
-                  <TestflowToolCard part={part as unknown as ToolPart} />
-                </Show>
-              }>
+                }
+              >
                 <pre class="testflow-log">{(part as SDKPart & { text: string }).text}</pre>
               </Show>
               {/* testagent_change end */}

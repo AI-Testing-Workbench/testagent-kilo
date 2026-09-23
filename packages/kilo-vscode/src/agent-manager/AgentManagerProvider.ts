@@ -43,7 +43,6 @@ import { SkillEvaluationStore, type SkillEvaluationResult } from "./SkillEvaluat
 import { collectSessionEvaluationMetrics } from "./SessionEvaluationMetrics"
 import { fetchSessionEvaluationMetrics } from "./SkillEvaluationMetricsClient"
 
-
 type SkillEvaluationResource = {
   worktreeId?: string
   worktreeExists: boolean
@@ -1447,7 +1446,11 @@ export class AgentManagerProvider implements Disposable {
     return root && !path.isAbsolute(value) ? path.join(root, value) : value
   }
   private getExistingWorktrees() {
-    return this.getStateManager()?.getWorktrees().filter((item) => fs.existsSync(this.worktreePath(item.path))) ?? []
+    return (
+      this.getStateManager()
+        ?.getWorktrees()
+        .filter((item) => fs.existsSync(this.worktreePath(item.path))) ?? []
+    )
   }
 
   private async evaluationState(): Promise<{
@@ -1637,8 +1640,7 @@ export class AgentManagerProvider implements Disposable {
   }> {
     const info = await this.evaluationState()
     const hasWorktrees = info.worktrees.length > 0
-    const running =
-      hasWorktrees || this.evaluationRuns > 0 || this.evaluations.length > 0 || this.evaluationPreparing
+    const running = hasWorktrees || this.evaluationRuns > 0 || this.evaluations.length > 0 || this.evaluationPreparing
     const base = {
       success: true,
       running,
@@ -1706,7 +1708,10 @@ export class AgentManagerProvider implements Disposable {
     if (!info.allIdle) {
       return {
         success: false,
-        error: { code: "evaluation_in_progress", message: "当前项目存在正在运行的 Agent Manager 会话，无法删除 worktree。" },
+        error: {
+          code: "evaluation_in_progress",
+          message: "当前项目存在正在运行的 Agent Manager 会话，无法删除 worktree。",
+        },
       }
     }
 
@@ -1720,7 +1725,10 @@ export class AgentManagerProvider implements Disposable {
     if (event.type === "permission.asked") {
       const id = event.properties.id
       this.evaluationPermissionStarts.set(id, { sessionId: event.properties.sessionID, startedAt: Date.now() })
-      this.evaluationHitl.set(event.properties.sessionID, (this.evaluationHitl.get(event.properties.sessionID) ?? 0) + 1)
+      this.evaluationHitl.set(
+        event.properties.sessionID,
+        (this.evaluationHitl.get(event.properties.sessionID) ?? 0) + 1,
+      )
       return
     }
     if (event.type === "permission.replied") {
@@ -1840,25 +1848,24 @@ export class AgentManagerProvider implements Disposable {
     const response = await client.provider.list({ directory }, { throwOnError: true })
     const defaults = response.data.default ?? {}
     const seen = new Set<string>()
-    const models = response.data.all
-      .flatMap((provider) =>
-        Object.values(provider.models).flatMap((model) => {
-          const providerID = model.providerID || provider.id
-          const modelID = model.id
-          const key = `${providerID}/${modelID}`
-          if (seen.has(key)) return []
-          seen.add(key)
-          return [
-            {
-              providerID,
-              modelID,
-              name: model.name || modelID,
-              providerName: provider.name || providerID,
-              isDefault: defaults[providerID] === modelID,
-            },
-          ]
-        }),
-      )
+    const models = response.data.all.flatMap((provider) =>
+      Object.values(provider.models).flatMap((model) => {
+        const providerID = model.providerID || provider.id
+        const modelID = model.id
+        const key = `${providerID}/${modelID}`
+        if (seen.has(key)) return []
+        seen.add(key)
+        return [
+          {
+            providerID,
+            modelID,
+            name: model.name || modelID,
+            providerName: provider.name || providerID,
+            isDefault: defaults[providerID] === modelID,
+          },
+        ]
+      }),
+    )
     for (const [providerID, modelID] of Object.entries(defaults)) {
       const key = `${providerID}/${modelID}`
       if (seen.has(key)) continue

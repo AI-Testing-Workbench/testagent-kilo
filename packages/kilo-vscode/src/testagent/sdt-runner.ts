@@ -37,23 +37,33 @@ export class SdtRunner {
   private note: string | undefined
 
   run(opts: SdtRunnerOpts): void {
-    console.log('[TestAgent] SdtRunner.run called:', { cmd: opts.cmd, args: opts.args, cwd: opts.cwd, sessionID: opts.sessionID })
+    console.log("[TestAgent] SdtRunner.run called:", {
+      cmd: opts.cmd,
+      args: opts.args,
+      cwd: opts.cwd,
+      sessionID: opts.sessionID,
+    })
 
     if (this.running) {
-      console.log('[TestAgent] SdtRunner already running, aborting')
+      console.log("[TestAgent] SdtRunner already running, aborting")
       return
     }
 
-    console.log('[TestAgent] Starting testflow process...')
+    console.log("[TestAgent] Starting testflow process...")
     this.running = true
     this.note = undefined
-    this.bridge.start({ sessionID: opts.sessionID, userText: opts.userText, userMessageID: opts.userMessageID, post: opts.post })
+    this.bridge.start({
+      sessionID: opts.sessionID,
+      userText: opts.userText,
+      userMessageID: opts.userMessageID,
+      post: opts.post,
+    })
 
     // Use bundled testflow binary from extension's bin/ directory
-    const extDir = path.resolve(__dirname, '..')
-    const testflowBin = path.join(extDir, 'bin', process.platform === 'win32' ? 'testflow.exe' : 'testflow')
+    const extDir = path.resolve(__dirname, "..")
+    const testflowBin = path.join(extDir, "bin", process.platform === "win32" ? "testflow.exe" : "testflow")
 
-    const testflowResDir = path.join(extDir, 'bin', 'testflow-res')
+    const testflowResDir = path.join(extDir, "bin", "testflow-res")
     this.proc = spawn(testflowBin, [opts.cmd, ...opts.args], {
       cwd: opts.cwd,
       env: { ...process.env, ...opts.env, KILO_INTEGRATION: "1", _TESTFLOW_RESOURCES_DIR: testflowResDir },
@@ -70,7 +80,7 @@ export class SdtRunner {
       } catch {
         // 一锤子命令的实时日志丢进卡片反而是噪声，忽略；其他命令照旧回流到 chat
         if (!isOneShot) {
-          console.log('[TestAgent] testflow non-JSON output:', line)
+          console.log("[TestAgent] testflow non-JSON output:", line)
           this.bridge.onText(stripAnsi(line))
         }
       }
@@ -79,21 +89,21 @@ export class SdtRunner {
     this.proc.stderr?.on("data", (chunk: Buffer) => {
       const text = stripAnsi(chunk.toString().trim())
       if (isOneShot) {
-        if (text) console.log('[TestAgent] testflow stderr (one-shot):', text)
+        if (text) console.log("[TestAgent] testflow stderr (one-shot):", text)
         return
       }
-      console.log('[TestAgent] testflow stderr:', text)
+      console.log("[TestAgent] testflow stderr:", text)
       if (text) this.bridge.onLog("error", text)
     })
 
     this.proc.on("close", (code) => {
-      console.log('[TestAgent] testflow process closed:', code)
+      console.log("[TestAgent] testflow process closed:", code)
       this.bridge.onDone(code ?? 0, this.note)
       this.cleanup()
     })
 
     this.proc.on("error", (err) => {
-      console.log('[TestAgent] testflow process error:', err.message)
+      console.log("[TestAgent] testflow process error:", err.message)
       this.bridge.onError(err.message)
       this.bridge.onDone(1)
       this.cleanup()
@@ -108,9 +118,9 @@ export class SdtRunner {
    * 适用于在交互式流程中先查询再执行的多步场景。
    */
   async queryOnce(opts: SdtRunnerOpts): Promise<Record<string, unknown>> {
-    const extDir = path.resolve(__dirname, '..')
-    const testflowBin = path.join(extDir, 'bin', process.platform === 'win32' ? 'testflow.exe' : 'testflow')
-    const testflowResDir = path.join(extDir, 'bin', 'testflow-res')
+    const extDir = path.resolve(__dirname, "..")
+    const testflowBin = path.join(extDir, "bin", process.platform === "win32" ? "testflow.exe" : "testflow")
+    const testflowResDir = path.join(extDir, "bin", "testflow-res")
 
     return new Promise((resolve, reject) => {
       const proc = spawn(testflowBin, [opts.cmd, ...opts.args], {
@@ -203,12 +213,12 @@ export class SdtRunner {
         this.bridge.onText(event.text as string)
         break
       case "log":
-        if (event.level === 'info') {
-          console.info('[TestAgent] testflow info:', event.msg as string)
-        } else if (event.level === 'warn') {
-          console.warn('[TestAgent] testflow warn:', event.msg as string)
-        } else if (event.level === 'error') {
-          console.error('[TestAgent] testflow error:', event.msg as string)
+        if (event.level === "info") {
+          console.info("[TestAgent] testflow info:", event.msg as string)
+        } else if (event.level === "warn") {
+          console.warn("[TestAgent] testflow warn:", event.msg as string)
+        } else if (event.level === "error") {
+          console.error("[TestAgent] testflow error:", event.msg as string)
         }
         break
       case "error":

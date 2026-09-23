@@ -256,7 +256,10 @@ export class RunStore {
       }
       for (const [runId, values] of Object.entries(data.events ?? {})) {
         if (!this.runs.has(runId) || !Array.isArray(values)) continue
-        const list = values.filter(validEvent).map((event) => clone(event)).sort((a, b) => a.seq - b.seq)
+        const list = values
+          .filter(validEvent)
+          .map((event) => clone(event))
+          .sort((a, b) => a.seq - b.seq)
         this.events.set(runId, list.slice(-this.max))
       }
       for (const [runId, value] of Object.entries(data.next ?? {})) {
@@ -378,7 +381,8 @@ export class RunStore {
       if (!blocked.has(key)) (run as Record<string, unknown>)[key] = value
     }
     if (patch.variants) run.variants = patch.variants.map((variant) => ({ ...variant }))
-    run.updatedAt = typeof patch.updatedAt === "string" && patch.updatedAt.length > 0 ? patch.updatedAt : this.now().toISOString()
+    run.updatedAt =
+      typeof patch.updatedAt === "string" && patch.updatedAt.length > 0 ? patch.updatedAt : this.now().toISOString()
     void this.save()
     return clone(run)
   }
@@ -405,7 +409,10 @@ export class RunStore {
   listEvents(runId: string, afterSeq = 0): RunEvent[] {
     const values = this.events.get(runId)
     if (!values) return []
-    return values.filter((event) => event.seq > afterSeq).sort((a, b) => a.seq - b.seq).map((event) => clone(event))
+    return values
+      .filter((event) => event.seq > afterSeq)
+      .sort((a, b) => a.seq - b.seq)
+      .map((event) => clone(event))
   }
 
   /** Cancel a run. Repeated cancellation of a terminal run is a no-op. */
@@ -448,7 +455,8 @@ export class RunStore {
 
   private addEvent(runId: string, input: RunEventInput): RunEvent {
     const next = this.next.get(runId) ?? 1
-    const supplied = typeof input.seq === "number" && Number.isInteger(input.seq) && input.seq === next ? input.seq : undefined
+    const supplied =
+      typeof input.seq === "number" && Number.isInteger(input.seq) && input.seq === next ? input.seq : undefined
     const seq = supplied ?? next
     const at = typeof input.at === "string" && input.at.length > 0 ? input.at : this.now().toISOString()
     const event = {
@@ -484,7 +492,9 @@ export class RunStore {
     const data: DiskData = {
       version: VERSION,
       runs: Object.fromEntries([...this.runs].map(([runId, run]) => [runId, clone(run)])),
-      events: Object.fromEntries([...this.events].map(([runId, events]) => [runId, events.map((event) => clone(event))])),
+      events: Object.fromEntries(
+        [...this.events].map(([runId, events]) => [runId, events.map((event) => clone(event))]),
+      ),
       next: Object.fromEntries(this.next),
     }
     const dir = path.dirname(this.file)
@@ -517,5 +527,3 @@ function terminalVariant(state: VariantState): boolean {
 }
 
 export const RUN_STORE_FILE = FILE
-
-

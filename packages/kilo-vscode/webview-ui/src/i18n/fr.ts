@@ -705,13 +705,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Erreurs",
   "settings.general.notifications.errors.description": "Afficher une notification système lorsqu'une erreur se produit",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Jouer un son lorsque l'agent a terminé ou nécessite une attention",
-  "settings.general.sounds.permissions.title": "Autorisations",
-  "settings.general.sounds.permissions.description": "Jouer un son lorsqu'une permission est requise",
-  "settings.general.sounds.errors.title": "Erreurs",
-  "settings.general.sounds.errors.description": "Jouer un son lorsqu'une erreur se produit",
-
   "settings.shortcuts.title": "Raccourcis clavier",
   "settings.shortcuts.reset.button": "Rétablir les défauts",
   "settings.shortcuts.reset.toast.title": "Raccourcis réinitialisés",
@@ -1096,21 +1089,8 @@ export const dict = {
     "Utiliser un raccourci intelligent pour déclencher les tâches en ligne",
   "settings.autocomplete.chatAutocomplete.title": "Activer l'autocomplétion du chat",
   "settings.autocomplete.chatAutocomplete.description": "Afficher les suggestions d'autocomplétion dans le chat",
-  "settings.notifications.agent.title": "Achèvement de l'agent",
-  "settings.notifications.agent.description": "Afficher une notification lorsque l'agent termine une tâche",
-  "settings.notifications.permissions.title": "Demandes d'autorisation",
-  "settings.notifications.permissions.description": "Afficher une notification lors des demandes d'autorisation",
-  "settings.notifications.errors.title": "Erreurs",
-  "settings.notifications.errors.description": "Afficher une notification en cas d'erreur",
   "settings.notifications.sounds": "Sons",
-  "settings.notifications.agentSound.title": "Son d'achèvement de l'agent",
-  "settings.notifications.agentSound.description": "Son à jouer lorsque l'agent termine",
-  "settings.notifications.permSound.title": "Son de demande d'autorisation",
-  "settings.notifications.permSound.description": "Son à jouer lors des demandes d'autorisation",
-  "settings.notifications.errorSound.title": "Son d'erreur",
-  "settings.notifications.errorSound.description": "Son à jouer en cas d'erreur",
   "settings.notifications.sound.default": "Par défaut",
-  "settings.notifications.sound.none": "Aucun",
   "settings.experimental.share.title": "Mode de partage",
   "settings.experimental.share.description": "Comportement du partage de session",
   "settings.experimental.share.manual": "Manuel",
@@ -1459,4 +1439,24 @@ export const dict = {
   "notifications.action.close": "Fermer",
   "notifications.action.tryModel": "Essayer {{model}}",
   "notifications.action.tryModelGeneric": "Essayer le modèle",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Activer les notifications sonores",
+  "settings.notifications.enable.description":
+    "Lire des sons lorsque les sessions se terminent, rencontrent une erreur ou nécessitent votre intervention",
+  "settings.notifications.workbench.title": "Activer les notifications VS Code",
+  "settings.notifications.workbench.description":
+    "Afficher des notifications VS Code lorsque Kilo termine une tâche ou nécessite votre intervention",
+  "settings.notifications.os.title": "Activer les notifications du système d'exploitation",
+  "settings.notifications.os.description":
+    "Afficher des alertes de notification natives du système d'exploitation lorsque Kilo termine une tâche ou nécessite votre intervention alors que VS Code n'est pas actif.",
+  "settings.notifications.testSound": "Tester",
+  "settings.notifications.testOS": "Tester",
+  "settings.notifications.testOS.testing": "Envoi de la notification de test…",
+  "settings.notifications.testOS.success": "Notification de test envoyée.",
+  "settings.notifications.testOS.error": "Échec de l'envoi de la notification de test",
+  "settings.notifications.sound.system": "Système",
+  "settings.notifications.sound.description":
+    "L’option par défaut utilise des sons différents pour la fin des sessions, les demandes d’intervention et les erreurs. Les autres options utilisent un même son pour tous les événements.",
+  // testagent_change end
 }

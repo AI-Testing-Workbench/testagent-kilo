@@ -2,7 +2,11 @@ import * as path from "node:path"
 import * as fsp from "node:fs/promises"
 import { randomUUID } from "node:crypto"
 import type { RepositoryProbeResult } from "./GitRepositoryProbe"
-import type { RunRecord as StoredRunRecord, RunUpdate as StoredRunUpdate, RunEventInput as StoredRunEventInput } from "./RunStore"
+import type {
+  RunRecord as StoredRunRecord,
+  RunUpdate as StoredRunUpdate,
+  RunEventInput as StoredRunEventInput,
+} from "./RunStore"
 
 /** Version of the public Agent Manager command protocol implemented here. */
 export const AGENT_MANAGER_API_VERSION = 1 as const
@@ -312,12 +316,21 @@ export interface RunOrchestratorOptions {
   createSession?: (input: SessionCreateInput) => Promise<SessionCreateResult>
   promptAsync?: (input: PromptInput) => Promise<unknown>
   abortSession?: (input: { sessionId: string; directory: string; runId: string; variantId: string }) => Promise<unknown>
-  removeWorktree?: (input: { worktree: RunWorktree; keep: boolean; runId: string; variantId: string }) => Promise<unknown>
+  removeWorktree?: (input: {
+    worktree: RunWorktree
+    keep: boolean
+    runId: string
+    variantId: string
+  }) => Promise<unknown>
   materializeSkill?: (input: SkillMaterializeInput) => Promise<SkillMaterializeResult | undefined>
   validateSkill?: (input: SkillValidateInput) => Promise<unknown>
   /** Probe and, when requested, initialize the repository before worktrees. */
   probeRepository?: (root: string) => Promise<RepositoryProbeResult>
-  bootstrapRepository?: (input: { root: string; runId: string; request: AgentManagerRunRequest }) => Promise<RepositoryProbeResult>
+  bootstrapRepository?: (input: {
+    root: string
+    runId: string
+    request: AgentManagerRunRequest
+  }) => Promise<RepositoryProbeResult>
 
   /** Existing Agent Manager objects can be supplied instead of each adapter. */
   worktreeManager?: {
@@ -333,7 +346,7 @@ export interface RunOrchestratorOptions {
   }
 
   /** Subscribe to backend SSE events. */
-  onEvent?: (listener: (event: SessionEvent) => void) => (() => void)
+  onEvent?: (listener: (event: SessionEvent) => void) => () => void
   emit?: (event: RunEvent) => void
   store?: RunStoreLike
 }
@@ -455,7 +468,7 @@ export class RunOrchestrator {
   private readonly log: (message: string) => void
   private unsubscribe: (() => void) | undefined
   private readonly ready: Promise<void>
-  private readonly pending = new Map<string, Promise<AgentManagerRunResponse>>
+  private readonly pending = new Map<string, Promise<AgentManagerRunResponse>>()
 
   constructor(options: RunOrchestratorOptions = {}) {
     this.opts = options
@@ -502,10 +515,13 @@ export class RunOrchestrator {
     if (existing) return this.response(existing)
 
     const resolved = await this.resolveRoot(request.workspace)
-    if (!resolved.root) return { accepted: false, error: resolved.error ?? this.failure("no_workspace", "No workspace folder is open") }
+    if (!resolved.root)
+      return { accepted: false, error: resolved.error ?? this.failure("no_workspace", "No workspace folder is open") }
     const root = resolved.root
-    if (!this.isTrusted()) return { accepted: false, error: this.failure("workspace_untrusted", "Workspace is not trusted") }
-    if (!this.isEnabled()) return { accepted: false, error: this.failure("agent_manager_disabled", "Agent Manager is disabled") }
+    if (!this.isTrusted())
+      return { accepted: false, error: this.failure("workspace_untrusted", "Workspace is not trusted") }
+    if (!this.isEnabled())
+      return { accepted: false, error: this.failure("agent_manager_disabled", "Agent Manager is disabled") }
 
     const stamp = this.now().toISOString()
     const runId = `run-${this.makeId()}`
@@ -713,7 +729,13 @@ export class RunOrchestrator {
         }
         if (probe.kind === "no-repo" || probe.kind === "unborn-repo") {
           if (request.worktree.gitPolicy !== "init-if-needed") {
-            this.failRun(run, this.failure(probe.kind === "unborn-repo" ? "no_initial_commit" : "not_git_repo", "A prepared Git repository is required"))
+            this.failRun(
+              run,
+              this.failure(
+                probe.kind === "unborn-repo" ? "no_initial_commit" : "not_git_repo",
+                "A prepared Git repository is required",
+              ),
+            )
             return
           }
           if (!this.opts.bootstrapRepository) {
@@ -726,7 +748,11 @@ export class RunOrchestrator {
           try {
             const initialized = await this.opts.bootstrapRepository({ root, runId: run.runId, request })
             if (initialized && initialized.kind !== "ready" && initialized.kind !== "dirty-repo") {
-              this.failRun(run, initialized.error ?? this.failure("git_init_failed", "Git initialization did not produce a ready repository", true))
+              this.failRun(
+                run,
+                initialized.error ??
+                  this.failure("git_init_failed", "Git initialization did not produce a ready repository", true),
+              )
               return
             }
             this.push(run, { type: "repo.init.completed", detail: initialized })
@@ -759,7 +785,8 @@ export class RunOrchestrator {
         if (run.cancelled) return
         const rootPath = await realPath(root)
         const worktreePath = await realPath(created.path)
-        if (!inside(rootPath, worktreePath)) throw this.failure("path_outside_workspace", "Worktree path is outside workspace")
+        if (!inside(rootPath, worktreePath))
+          throw this.failure("path_outside_workspace", "Worktree path is outside workspace")
         const worktree: RunWorktree = {
           id: created.id ?? created.worktreeId ?? `wt-${this.makeId()}`,
           path: worktreePath,
@@ -788,7 +815,8 @@ export class RunOrchestrator {
         const staged = await this.materialize(run, request, directory)
         if (staged?.root) {
           const skillRoot = await realPath(staged.root)
-          if (!inside(await realPath(directory), skillRoot)) throw this.failure("path_outside_workspace", "Skill root is outside worktree")
+          if (!inside(await realPath(directory), skillRoot))
+            throw this.failure("path_outside_workspace", "Skill root is outside worktree")
           variant.skillRoot = skillRoot
         }
         this.touch(run)
@@ -838,25 +866,38 @@ export class RunOrchestrator {
         this.push(run, { type: "task.progress", variantId: variant.id, progress: 0 })
       }
     } catch (cause) {
-      const fallback = stage === "worktree" ? "worktree_create_failed" : stage === "skill" ? "skill_artifact_invalid" : stage === "session" ? "session_create_failed" : "prompt_failed"
+      const fallback =
+        stage === "worktree"
+          ? "worktree_create_failed"
+          : stage === "skill"
+            ? "skill_artifact_invalid"
+            : stage === "session"
+              ? "session_create_failed"
+              : "prompt_failed"
       const issue = this.asRunError(cause, fallback, true)
       if (stage === "skill" && variant.sessionId) {
-        await this.abort(run, variant).catch((error) => this.log("Failed to abort invalid Skill session: " + text(error)))
+        await this.abort(run, variant).catch((error) =>
+          this.log("Failed to abort invalid Skill session: " + text(error)),
+        )
       }
       this.finishVariant(run, variant, issue.code === "cancelled" ? "cancelled" : "failed", issue)
     }
   }
 
-  private async createWorktree(run: InternalRun, request: RunVariantRequest, root: string): Promise<WorktreeCreateResult> {
+  private async createWorktree(
+    run: InternalRun,
+    request: RunVariantRequest,
+    root: string,
+  ): Promise<WorktreeCreateResult> {
     if (this.opts.createWorktree) {
       try {
         return await this.opts.createWorktree({
-        runId: run.runId,
-        variantId: request.id,
-        workspace: root,
-        prompt: run.request?.prompt ?? "",
-        baseBranch: run.request?.worktree.baseBranch,
-        localOnly: run.request?.worktree.localOnly,
+          runId: run.runId,
+          variantId: request.id,
+          workspace: root,
+          prompt: run.request?.prompt ?? "",
+          baseBranch: run.request?.worktree.baseBranch,
+          localOnly: run.request?.worktree.localOnly,
         })
       } catch (cause) {
         throw errorOf(cause, "worktree_create_failed", true)
@@ -884,7 +925,8 @@ export class RunOrchestrator {
   ): Promise<SkillMaterializeResult | undefined> {
     const skill = request.skill
     if (!skill) return undefined
-    if (!skill.digest || !skill.artifactPath) throw this.failure("skill_artifact_invalid", "Skill artifact is incomplete")
+    if (!skill.digest || !skill.artifactPath)
+      throw this.failure("skill_artifact_invalid", "Skill artifact is incomplete")
     if (this.opts.materializeSkill) {
       return this.opts.materializeSkill({
         runId: run.runId,
@@ -991,15 +1033,18 @@ export class RunOrchestrator {
         .map(async (variant) => {
           const worktree = variant.worktree!
           if (this.opts.removeWorktree) {
-            await this.opts.removeWorktree({ worktree, keep: false, runId: run.runId, variantId: variant.id }).catch((error) => {
-              this.log("Failed to remove worktree " + worktree.path + ": " + text(error))
-            })
+            await this.opts
+              .removeWorktree({ worktree, keep: false, runId: run.runId, variantId: variant.id })
+              .catch((error) => {
+                this.log("Failed to remove worktree " + worktree.path + ": " + text(error))
+              })
             return
           }
           const remove = this.opts.worktreeManager?.removeWorktree
-          if (remove) await remove(worktree.path, worktree.branch).catch((error) => {
-            this.log("Failed to remove worktree " + worktree.path + ": " + text(error))
-          })
+          if (remove)
+            await remove(worktree.path, worktree.branch).catch((error) => {
+              this.log("Failed to remove worktree " + worktree.path + ": " + text(error))
+            })
         }),
     )
   }
@@ -1038,7 +1083,13 @@ export class RunOrchestrator {
     else return
     this.touch(run)
     const type: RunEventType =
-      run.status === "completed" ? "run.completed" : run.status === "partial" ? "run.partial" : run.status === "cancelled" ? "run.cancelled" : "run.failed"
+      run.status === "completed"
+        ? "run.completed"
+        : run.status === "partial"
+          ? "run.partial"
+          : run.status === "cancelled"
+            ? "run.cancelled"
+            : "run.failed"
     this.push(run, { type, status: run.status, progress: 1 })
     void this.cleanup(run)
   }
@@ -1054,7 +1105,11 @@ export class RunOrchestrator {
       variant.finishedAt = this.now().toISOString()
     })
     this.touch(run)
-    this.push(run, { type: run.status === "cancelled" ? "run.cancelled" : "run.failed", status: run.status, error: issue })
+    this.push(run, {
+      type: run.status === "cancelled" ? "run.cancelled" : "run.failed",
+      status: run.status,
+      error: issue,
+    })
     void this.cleanup(run)
   }
 
@@ -1270,11 +1325,7 @@ export class RunOrchestrator {
     }
     const put = store.put
     const create = store.create
-    const result = put
-      ? put.call(store, record)
-      : create
-        ? create.call(store, record)
-        : undefined
+    const result = put ? put.call(store, record) : create ? create.call(store, record) : undefined
     await Promise.resolve(result).catch((error) => {
       this.log("Failed to persist run: " + text(error))
     })
@@ -1293,13 +1344,15 @@ export class RunOrchestrator {
     const store = this.opts.store
     const update = store?.update
     if (!update) return
-    await Promise.resolve(update.call(store, run.runId, {
-      status: run.status,
-      variants: run.variants as unknown as StoredRunRecord["variants"],
-      metrics: run.metrics,
-      error: run.error,
-      updatedAt: run.updatedAt,
-    })).catch((error) => {
+    await Promise.resolve(
+      update.call(store, run.runId, {
+        status: run.status,
+        variants: run.variants as unknown as StoredRunRecord["variants"],
+        metrics: run.metrics,
+        error: run.error,
+        updatedAt: run.updatedAt,
+      }),
+    ).catch((error) => {
       this.log("Failed to persist run update: " + text(error))
     })
   }
@@ -1316,12 +1369,15 @@ export class RunOrchestrator {
       !Array.isArray(candidate.variants) ||
       typeof candidate.createdAt !== "string" ||
       typeof candidate.updatedAt !== "string"
-    ) return undefined
-    const variants = candidate.variants.filter((variant): variant is RunVariantStatus => {
-      if (!variant || typeof variant !== "object") return false
-      const item = variant as Record<string, unknown>
-      return typeof item.id === "string" && typeof item.status === "string"
-    }).map((variant) => ({ ...variant }))
+    )
+      return undefined
+    const variants = candidate.variants
+      .filter((variant): variant is RunVariantStatus => {
+        if (!variant || typeof variant !== "object") return false
+        const item = variant as Record<string, unknown>
+        return typeof item.id === "string" && typeof item.status === "string"
+      })
+      .map((variant) => ({ ...variant }))
     return {
       apiVersion: AGENT_MANAGER_API_VERSION,
       runId: candidate.runId,
@@ -1329,10 +1385,10 @@ export class RunOrchestrator {
       status: candidate.status as RunState,
       workspace: typeof candidate.workspace === "string" ? candidate.workspace : undefined,
       variants,
-      metrics: candidate.metrics && typeof candidate.metrics === "object" ? candidate.metrics as RunMetrics : {},
+      metrics: candidate.metrics && typeof candidate.metrics === "object" ? (candidate.metrics as RunMetrics) : {},
       createdAt: candidate.createdAt,
       updatedAt: candidate.updatedAt,
-      error: candidate.error && typeof candidate.error === "object" ? candidate.error as RunError : undefined,
+      error: candidate.error && typeof candidate.error === "object" ? (candidate.error as RunError) : undefined,
     }
   }
 
@@ -1342,7 +1398,12 @@ export class RunOrchestrator {
     const request = value.request
     if (!request || typeof request !== "object") return undefined
     const item = request as Record<string, unknown>
-    if (item.apiVersion !== AGENT_MANAGER_API_VERSION || typeof item.requestId !== "string" || typeof item.prompt !== "string") return undefined
+    if (
+      item.apiVersion !== AGENT_MANAGER_API_VERSION ||
+      typeof item.requestId !== "string" ||
+      typeof item.prompt !== "string"
+    )
+      return undefined
     if (!Array.isArray(item.variants) || !item.worktree || typeof item.worktree !== "object") return undefined
     return item as unknown as AgentManagerRunRequest
   }
@@ -1350,15 +1411,17 @@ export class RunOrchestrator {
   private asEvents(input: unknown): RunEvent[] {
     if (!Array.isArray(input)) return []
     return input
-      .filter((event): event is RunEvent => Boolean(
-        event &&
-        typeof event === "object" &&
-        typeof (event as Record<string, unknown>).runId === "string" &&
-        typeof (event as Record<string, unknown>).seq === "number" &&
-        Number.isInteger((event as Record<string, unknown>).seq) &&
-        typeof (event as Record<string, unknown>).at === "string" &&
-        typeof (event as Record<string, unknown>).type === "string",
-      ))
+      .filter((event): event is RunEvent =>
+        Boolean(
+          event &&
+            typeof event === "object" &&
+            typeof (event as Record<string, unknown>).runId === "string" &&
+            typeof (event as Record<string, unknown>).seq === "number" &&
+            Number.isInteger((event as Record<string, unknown>).seq) &&
+            typeof (event as Record<string, unknown>).at === "string" &&
+            typeof (event as Record<string, unknown>).type === "string",
+        ),
+      )
       .sort((a, b) => a.seq - b.seq)
   }
 }

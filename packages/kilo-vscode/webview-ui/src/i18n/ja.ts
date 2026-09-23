@@ -694,13 +694,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "エラー",
   "settings.general.notifications.errors.description": "エラーが発生した場合にシステム通知を表示します",
 
-  "settings.general.sounds.agent.title": "エージェント",
-  "settings.general.sounds.agent.description": "エージェントが完了したか、注意が必要な場合に音を再生します",
-  "settings.general.sounds.permissions.title": "権限",
-  "settings.general.sounds.permissions.description": "権限が必要な場合に音を再生します",
-  "settings.general.sounds.errors.title": "エラー",
-  "settings.general.sounds.errors.description": "エラーが発生した場合に音を再生します",
-
   "settings.shortcuts.title": "キーボードショートカット",
   "settings.shortcuts.reset.button": "デフォルトにリセット",
   "settings.shortcuts.reset.toast.title": "ショートカットをリセットしました",
@@ -1075,21 +1068,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "インラインタスクをトリガーするスマートキーバインドを使用",
   "settings.autocomplete.chatAutocomplete.title": "チャットの自動補完を有効にする",
   "settings.autocomplete.chatAutocomplete.description": "チャットテキストエリアに自動補完の提案を表示",
-  "settings.notifications.agent.title": "エージェント完了",
-  "settings.notifications.agent.description": "エージェントがタスクを完了したら通知を表示",
-  "settings.notifications.permissions.title": "権限リクエスト",
-  "settings.notifications.permissions.description": "権限リクエスト時に通知を表示",
-  "settings.notifications.errors.title": "エラー",
-  "settings.notifications.errors.description": "エラー発生時に通知を表示",
   "settings.notifications.sounds": "サウンド",
-  "settings.notifications.agentSound.title": "エージェント完了サウンド",
-  "settings.notifications.agentSound.description": "エージェント完了時に再生するサウンド",
-  "settings.notifications.permSound.title": "権限リクエストサウンド",
-  "settings.notifications.permSound.description": "権限リクエスト時に再生するサウンド",
-  "settings.notifications.errorSound.title": "エラーサウンド",
-  "settings.notifications.errorSound.description": "エラー発生時に再生するサウンド",
   "settings.notifications.sound.default": "デフォルト",
-  "settings.notifications.sound.none": "なし",
   "settings.experimental.share.title": "共有モード",
   "settings.experimental.share.description": "セッション共有の動作",
   "settings.experimental.share.manual": "手動",
@@ -1425,4 +1405,24 @@ export const dict = {
   "notifications.action.close": "閉じる",
   "notifications.action.tryModel": "{{model}}を試す",
   "notifications.action.tryModelGeneric": "モデルを試す",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "サウンド通知を有効にする",
+  "settings.notifications.enable.description":
+    "セッションの完了時、エラーの発生時、またはユーザー入力が必要なときにサウンドを再生します",
+  "settings.notifications.workbench.title": "VS Code 通知を有効にする",
+  "settings.notifications.workbench.description":
+    "Kilo がタスクを完了したとき、またはユーザー入力が必要なときに VS Code の通知を表示します",
+  "settings.notifications.os.title": "OS 通知を有効にする",
+  "settings.notifications.os.description":
+    "VS Code が非アクティブのときに Kilo がタスクを完了した場合、またはユーザー入力が必要な場合にネイティブ OS 通知を表示します。",
+  "settings.notifications.testSound": "テスト",
+  "settings.notifications.testOS": "テスト",
+  "settings.notifications.testOS.testing": "テスト通知を送信しています…",
+  "settings.notifications.testOS.success": "テスト通知を送信しました。",
+  "settings.notifications.testOS.error": "テスト通知の送信に失敗しました",
+  "settings.notifications.sound.system": "システム",
+  "settings.notifications.sound.description":
+    "デフォルトでは、完了、入力、エラーにそれぞれ異なるサウンドが使用されます。その他の選択肢では、すべてのイベントに同じサウンドが使用されます。",
+  // testagent_change end
 }

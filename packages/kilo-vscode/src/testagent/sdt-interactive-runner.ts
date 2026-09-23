@@ -52,8 +52,8 @@ export async function handleInteractiveRun(
   let taskName: string
   try {
     const result = await ctx.sdtRunner.queryOnce({
-      cmd: 'stages',
-      args: ['--dir', resolved.dir],
+      cmd: "stages",
+      args: ["--dir", resolved.dir],
       cwd: resolved.dir,
       env: {
         OPENCODE_SERVER_URL: serverConfig.baseUrl,
@@ -61,7 +61,7 @@ export async function handleInteractiveRun(
         OPENCODE_SESSION_ID: resolved.sid,
       },
       sessionID: resolved.sid,
-      userText: '/sdt-stages',
+      userText: "/sdt-stages",
       post: () => {},
     })
     taskName = (result as any).taskName as string
@@ -72,22 +72,22 @@ export async function handleInteractiveRun(
   }
 
   if (!stages || stages.length === 0) {
-    ctx.showErrorMessage(`任务「${taskName || '当前任务'}」没有可执行的阶段`)
+    ctx.showErrorMessage(`任务「${taskName || "当前任务"}」没有可执行的阶段`)
     return
   }
 
   // 2. 只有一个阶段 → 直接执行，跳过选择
   if (stages.length === 1) {
     ctx.sdtRunner.run({
-      cmd: 'run',
+      cmd: "run",
       args: [stages[0].stage_id],
       cwd: resolved.dir,
       env: {
         OPENCODE_SERVER_URL: serverConfig.baseUrl,
         OPENCODE_SERVER_PASSWORD: serverConfig.password,
         OPENCODE_SESSION_ID: resolved.sid,
-        OPENCODE_PROVIDER_ID: meta.providerID || '',
-        OPENCODE_MODEL_ID: meta.modelID || '',
+        OPENCODE_PROVIDER_ID: meta.providerID || "",
+        OPENCODE_MODEL_ID: meta.modelID || "",
         OPENCODE_AGENT: meta.agent,
         SDT_USER_TEXT: `/sdt-run ${stages[0].stage_id}`,
       },
@@ -100,7 +100,7 @@ export async function handleInteractiveRun(
   }
 
   // 3. 多个阶段 → 发送 QuestionRequest 到 webview，让用户选择
-  const requestID = 'sdt-local:' + crypto.randomUUID()
+  const requestID = "sdt-local:" + crypto.randomUUID()
 
   // 创建 Deferred Promise（用于等待用户选择）
   let resolveDeferred: (value: string) => void = () => {}
@@ -111,10 +111,13 @@ export async function handleInteractiveRun(
   })
 
   // 5 分钟超时自动取消
-  const timeout = setTimeout(() => {
-    ctx.localQuestionMap.delete(requestID)
-    rejectDeferred(new Error('阶段选择超时'))
-  }, 5 * 60 * 1000)
+  const timeout = setTimeout(
+    () => {
+      ctx.localQuestionMap.delete(requestID)
+      rejectDeferred(new Error("阶段选择超时"))
+    },
+    5 * 60 * 1000,
+  )
 
   ctx.localQuestionMap.set(requestID, {
     deferred: { resolve: resolveDeferred, reject: rejectDeferred },
@@ -124,17 +127,17 @@ export async function handleInteractiveRun(
   // 先创建用户消息（新会话中 webview 不会创建乐观消息）
   const userMsgID = meta.messageID || crypto.randomUUID()
   const userTextPart = {
-    type: 'text' as const,
+    type: "text" as const,
     id: crypto.randomUUID(),
     messageID: userMsgID,
     text: `/sdt-run`,
   }
   ctx.postMessage({
-    type: 'messageCreated',
+    type: "messageCreated",
     message: {
       id: userMsgID,
       sessionID: resolved.sid,
-      role: 'user',
+      role: "user",
       createdAt: new Date().toISOString(),
       time: { created: Date.now() },
       parts: [userTextPart],
@@ -142,19 +145,21 @@ export async function handleInteractiveRun(
   })
 
   ctx.postMessage({
-    type: 'questionRequest',
+    type: "questionRequest",
     question: {
       id: requestID,
       sessionID: resolved.sid,
-      questions: [{
-        header: '选择执行阶段',
-        question: `任务「${taskName}」的阶段列表：`,
-        options: stages.map(s => ({
-          label: s.stage_name,
-          description: s.description || s.stage_id,
-        })),
-        custom: true,
-      }],
+      questions: [
+        {
+          header: "选择执行阶段",
+          question: `任务「${taskName}」的阶段列表：`,
+          options: stages.map((s) => ({
+            label: s.stage_name,
+            description: s.description || s.stage_id,
+          })),
+          custom: true,
+        },
+      ],
     },
   })
 
@@ -162,11 +167,11 @@ export async function handleInteractiveRun(
   let selectedStageId: string
   try {
     const selectedLabel = await deferred
-    const selected = stages.find(s => s.stage_name === selectedLabel)
+    const selected = stages.find((s) => s.stage_name === selectedLabel)
     selectedStageId = selected?.stage_id ?? selectedLabel
   } catch {
     // 用户取消选择或超时
-    ctx.postMessage({ type: 'questionResolved', requestID })
+    ctx.postMessage({ type: "questionResolved", requestID })
     return
   } finally {
     clearTimeout(timeout)
@@ -174,19 +179,19 @@ export async function handleInteractiveRun(
   }
 
   // 5. 告知 webview 该 question 已处理
-  ctx.postMessage({ type: 'questionResolved', requestID })
+  ctx.postMessage({ type: "questionResolved", requestID })
 
   // 6. 执行选中的阶段
   ctx.sdtRunner.run({
-    cmd: 'run',
+    cmd: "run",
     args: [selectedStageId],
     cwd: resolved.dir,
     env: {
       OPENCODE_SERVER_URL: serverConfig.baseUrl,
       OPENCODE_SERVER_PASSWORD: serverConfig.password,
       OPENCODE_SESSION_ID: resolved.sid,
-      OPENCODE_PROVIDER_ID: meta.providerID || '',
-      OPENCODE_MODEL_ID: meta.modelID || '',
+      OPENCODE_PROVIDER_ID: meta.providerID || "",
+      OPENCODE_MODEL_ID: meta.modelID || "",
       OPENCODE_AGENT: meta.agent,
       SDT_USER_TEXT: `/sdt-run ${selectedStageId}`,
     },

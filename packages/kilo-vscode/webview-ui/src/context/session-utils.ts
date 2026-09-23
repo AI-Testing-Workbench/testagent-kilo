@@ -137,9 +137,9 @@ export interface FamilyTokens {
 }
 
 /**
-* Accumulate tokens across all assistant messages in a session family.
-* Pure function — no store dependency.
-*/
+ * Accumulate tokens across all assistant messages in a session family.
+ * Pure function — no store dependency.
+ */
 export function buildFamilyTokens(
   family: Set<string>,
   messages: Record<string, Array<{ role: string; tokens?: TokenUsage }>>,
@@ -255,13 +255,13 @@ export function collapseCostBreakdown(
 const WAIT_TOOLS = new Set(["question", "invalid"])
 
 export interface TimingInfo {
-  total: number  // 总耗时 (ms)
-  llm: number    // LLM 总耗时 (ms)
-  wait: number   // 等待用户耗时 (ms)
+  total: number // 总耗时 (ms)
+  llm: number // LLM 总耗时 (ms)
+  wait: number // 等待用户耗时 (ms)
   actual: number // 实际执行耗时 = total - wait (ms)
-  tool: number   // 工具执行耗时 (ms)
+  tool: number // 工具执行耗时 (ms)
   permissionWait: number // 权限等待耗时 (ms)
-  questionWait: number   // 问题等待耗时 (ms)
+  questionWait: number // 问题等待耗时 (ms)
   toolBreakdown?: Record<string, number> // 各工具名称的耗时明细
 }
 
@@ -337,9 +337,7 @@ export function buildFamilyTiming(
         const child = childID(p)
         if (p.tool === "task" && child && family.has(child)) continue
         if (p.type === "tool" && p.state?.time?.start) {
-          const dur = p.state.time.end
-            ? p.state.time.end - p.state.time.start
-            : Date.now() - p.state.time.start // 运行中的工具实时估算
+          const dur = p.state.time.end ? p.state.time.end - p.state.time.start : Date.now() - p.state.time.start // 运行中的工具实时估算
           if (p.tool && WAIT_TOOLS.has(p.tool)) {
             wait += dur // question/invalid 只算等待，不算工具执行
             if (p.tool === "question") {
@@ -395,10 +393,38 @@ export function buildTimingSegments(info: Pick<TimingInfo, "total" | "llm" | "to
   const pct = (v: number) => (info.total > 0 ? (v / info.total) * 100 : 0)
   const overhead = Math.max(0, info.total - info.llm - info.tool - info.wait)
   return [
-    { key: "llm", label: "LLM", duration: info.llm, percent: pct(info.llm), width: pct(info.llm), color: "var(--syntax-property)" },
-    { key: "tool", label: "工具执行", duration: info.tool, percent: pct(info.tool), width: pct(info.tool), color: "var(--syntax-info)" },
-    { key: "wait", label: "等待用户", duration: info.wait, percent: pct(info.wait), width: pct(info.wait), color: "var(--syntax-warning, #d2a106)" },
-    { key: "overhead", label: "其他开销", duration: overhead, percent: pct(overhead), width: pct(overhead), color: "var(--syntax-muted, #888)" },
+    {
+      key: "llm",
+      label: "LLM",
+      duration: info.llm,
+      percent: pct(info.llm),
+      width: pct(info.llm),
+      color: "var(--syntax-property)",
+    },
+    {
+      key: "tool",
+      label: "工具执行",
+      duration: info.tool,
+      percent: pct(info.tool),
+      width: pct(info.tool),
+      color: "var(--syntax-info)",
+    },
+    {
+      key: "wait",
+      label: "等待用户",
+      duration: info.wait,
+      percent: pct(info.wait),
+      width: pct(info.wait),
+      color: "var(--syntax-warning, #d2a106)",
+    },
+    {
+      key: "overhead",
+      label: "其他开销",
+      duration: overhead,
+      percent: pct(overhead),
+      width: pct(overhead),
+      color: "var(--syntax-muted, #888)",
+    },
   ].filter((s) => s.duration > 0)
 }
 

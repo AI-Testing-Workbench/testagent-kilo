@@ -67,6 +67,11 @@ const mockVscode = {
   window: {
     activeTextEditor: undefined,
     visibleTextEditors: [],
+    state: { focused: true },
+    showInformationMessage: async () => undefined as unknown,
+    showWarningMessage: async () => undefined as unknown,
+    showErrorMessage: async () => undefined as unknown,
+    setStatusBarMessage: () => ({ dispose: noop }),
     tabGroups: { all: [] },
     showTextDocument: async () => {},
     showWarningMessage: async () => undefined,

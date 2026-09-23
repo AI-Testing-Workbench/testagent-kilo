@@ -59,7 +59,11 @@ export class SkillEvaluationStore {
     })
   }
 
-  finish(sessionId: string, metrics?: SkillEvaluationMetrics, metricsError?: string): Promise<SkillEvaluationResult | undefined> {
+  finish(
+    sessionId: string,
+    metrics?: SkillEvaluationMetrics,
+    metricsError?: string,
+  ): Promise<SkillEvaluationResult | undefined> {
     return this.serial(async () => {
       const state = await this.load()
       const item = state.pending.find((entry) => entry.sessionId === sessionId)

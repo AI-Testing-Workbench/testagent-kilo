@@ -116,9 +116,8 @@ export class NodeServerManager {
       // testagent_change start - 按 action id 分发（保留 enable-auto-compaction）
       const actions: Array<{ id?: string; label: string }> = (
         Array.isArray(notification.actions) ? notification.actions : []
-      ).filter(
-        (item: unknown): item is { id?: string; label: string } =>
-          Boolean(item && typeof item === "object" && typeof (item as { label?: unknown }).label === "string"),
+      ).filter((item: unknown): item is { id?: string; label: string } =>
+        Boolean(item && typeof item === "object" && typeof (item as { label?: unknown }).label === "string"),
       )
       const labels = actions.map((item) => item.label)
       const show =

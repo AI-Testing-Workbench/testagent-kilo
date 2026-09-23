@@ -700,13 +700,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Fouten",
   "settings.general.notifications.errors.description": "Toon systeemmelding wanneer er een fout optreedt",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Speel geluid af wanneer de agent klaar is of aandacht nodig heeft",
-  "settings.general.sounds.permissions.title": "Toestemmingen",
-  "settings.general.sounds.permissions.description": "Speel geluid af wanneer een toestemming vereist is",
-  "settings.general.sounds.errors.title": "Fouten",
-  "settings.general.sounds.errors.description": "Speel geluid af wanneer er een fout optreedt",
-
   "settings.shortcuts.title": "Sneltoetsen",
   "settings.shortcuts.reset.button": "Reset naar standaard",
   "settings.shortcuts.reset.toast.title": "Sneltoetsen gereset",
@@ -1083,21 +1076,8 @@ export const dict = {
   "settings.autocomplete.chatAutocomplete.description":
     "Toon suggesties voor automatisch aanvullen in het chat tekstveld",
 
-  "settings.notifications.agent.title": "Agent Voltooiing",
-  "settings.notifications.agent.description": "Toon melding wanneer agent een taak voltooit",
-  "settings.notifications.permissions.title": "Toestemmingsverzoeken",
-  "settings.notifications.permissions.description": "Toon melding bij toestemmingsverzoeken",
-  "settings.notifications.errors.title": "Fouten",
-  "settings.notifications.errors.description": "Toon melding bij fouten",
   "settings.notifications.sounds": "Geluiden",
-  "settings.notifications.agentSound.title": "Agent Voltooiingsgeluid",
-  "settings.notifications.agentSound.description": "Geluid om af te spelen wanneer agent voltooit",
-  "settings.notifications.permSound.title": "Toestemmingsverzoek Geluid",
-  "settings.notifications.permSound.description": "Geluid om af te spelen bij toestemmingsverzoeken",
-  "settings.notifications.errorSound.title": "Fout Geluid",
-  "settings.notifications.errorSound.description": "Geluid om af te spelen bij fouten",
   "settings.notifications.sound.default": "Standaard",
-  "settings.notifications.sound.none": "Geen",
 
   "settings.experimental.share.title": "Deelmodus",
   "settings.experimental.share.description": "Hoe sessiedelen zich gedraagt",
@@ -1458,4 +1438,24 @@ export const dict = {
   "settings.agentBehaviour.permissions.hint":
     "Regels worden op volgorde geëvalueerd — de laatst overeenkomende regel wint. Dit is de opgeloste regelset van de CLI backend.",
   "settings.agentBehaviour.editMode.save": "Klaar",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Geluidsmeldingen inschakelen",
+  "settings.notifications.enable.description":
+    "Geluiden afspelen wanneer sessies worden voltooid, er een fout optreedt of uw invoer vereist is",
+  "settings.notifications.workbench.title": "VS Code-meldingen inschakelen",
+  "settings.notifications.workbench.description":
+    "VS Code-meldingen tonen wanneer Kilo een taak voltooit of uw invoer vereist",
+  "settings.notifications.os.title": "Besturingssysteemmeldingen inschakelen",
+  "settings.notifications.os.description":
+    "Systeemeigen meldingswaarschuwingen tonen wanneer Kilo een taak voltooit of uw invoer vereist terwijl VS Code niet actief is.",
+  "settings.notifications.testSound": "Testen",
+  "settings.notifications.testOS": "Testen",
+  "settings.notifications.testOS.testing": "Testmelding wordt verzonden…",
+  "settings.notifications.testOS.success": "Testmelding verzonden.",
+  "settings.notifications.testOS.error": "Testmelding mislukt",
+  "settings.notifications.sound.system": "Systeem",
+  "settings.notifications.sound.description":
+    "Standaard worden verschillende geluiden gebruikt voor voltooiing, invoer en fouten. Andere keuzes gebruiken voor elke gebeurtenis hetzelfde geluid.",
+  // testagent_change end
 }

@@ -16,9 +16,16 @@ export const ConfigWarningsBanner: Component = () => {
   return (
     <Show when={server.configWarningsTitle()}>
       <div class="config-error-banner">
-        <div class="config-error-header" onClick={() => setExpanded((v) => !v)} role="button" aria-expanded={expanded()}>
+        <div
+          class="config-error-header"
+          onClick={() => setExpanded((v) => !v)}
+          role="button"
+          aria-expanded={expanded()}
+        >
           <span class={`config-error-chevron${expanded() ? " config-error-chevron-expanded" : ""}`}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M6 4l4 4-4 4" /></svg>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M6 4l4 4-4 4" />
+            </svg>
           </span>
           <span class="config-error-title">
             <span class="config-error-firstline">{server.configWarningsTitle()}</span>
@@ -52,12 +59,11 @@ export const ConfigWarningsBanner: Component = () => {
               <path d="M2 2l10 10M12 2l-10 10" />
             </svg>
           </button>
-
         </div>
         <Show when={expanded()}>
           <pre class="config-error-details">{server.configWarningsDetail()}</pre>
         </Show>
       </div>
-    </Show >
+    </Show>
   )
 }

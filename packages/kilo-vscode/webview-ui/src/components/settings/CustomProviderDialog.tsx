@@ -75,17 +75,31 @@ const CustomProviderDialog = (props: CustomProviderDialogProps) => {
   function listModality(raw: unknown): Modality[] | undefined {
     if (!Array.isArray(raw)) return undefined
     const result: string[] = []
-    raw.forEach((item) => { if (typeof item === "string" && MODES.has(item)) result.push(item) })
-    return result.length > 0 ? result as any[] : undefined
+    raw.forEach((item) => {
+      if (typeof item === "string" && MODES.has(item)) result.push(item)
+    })
+    return result.length > 0 ? (result as any[]) : undefined
   }
 
   function initModels(): ModelEntry[] {
     const cfg = props.existing?.config
-    if (!cfg?.models || typeof cfg.models !== "object") return [{ id: "", name: "", reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined }]
+    if (!cfg?.models || typeof cfg.models !== "object")
+      return [
+        { id: "", name: "", reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined },
+      ]
     const entries = Object.entries(cfg.models)
-    if (entries.length === 0) return [{ id: "", name: "", reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined }]
+    if (entries.length === 0)
+      return [
+        { id: "", name: "", reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined },
+      ]
     return entries.map(([id, m]) => {
-      const raw = m as { name?: string; reasoning?: boolean; modalities?: { input?: unknown; output?: unknown }; variants?: Record<string, Record<string, unknown>>; limit?: { context?: number } }
+      const raw = m as {
+        name?: string
+        reasoning?: boolean
+        modalities?: { input?: unknown; output?: unknown }
+        variants?: Record<string, Record<string, unknown>>
+        limit?: { context?: number }
+      }
       const modalities: Modalities = {}
       const input = listModality(raw.modalities?.input)
       const output = listModality(raw.modalities?.output)
@@ -323,7 +337,14 @@ const CustomProviderDialog = (props: CustomProviderDialogProps) => {
     // Replace the single empty row or append
     const row = form.models[0]
     const empty = form.models.length === 1 && !!row && !row.id.trim() && !row.name.trim()
-    const defaults = (m: FetchedModel): ModelEntry => ({ ...m, reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined })
+    const defaults = (m: FetchedModel): ModelEntry => ({
+      ...m,
+      reasoning: false,
+      supportsImages: false,
+      modalities: {},
+      variants: [],
+      limit: undefined,
+    })
     const merged = empty ? picked.map(defaults) : [...form.models, ...picked.map(defaults)]
 
     setForm("models", merged)
@@ -352,7 +373,10 @@ const CustomProviderDialog = (props: CustomProviderDialogProps) => {
   }
 
   function addModel() {
-    setForm("models", (v) => [...v, { id: "", name: "", reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined }])
+    setForm("models", (v) => [
+      ...v,
+      { id: "", name: "", reasoning: false, supportsImages: false, modalities: {}, variants: [], limit: undefined },
+    ])
     setErrors("models", (v) => [...v, { variants: [] }])
   }
 
@@ -618,9 +642,7 @@ const CustomProviderDialog = (props: CustomProviderDialogProps) => {
                   onChangeVariantReasoningEffort={(vi, val) =>
                     setForm("models", i(), "variants", vi, "reasoningEffort", val)
                   }
-                  onChangeVariantOutputEffort={(vi, val) =>
-                    setForm("models", i(), "variants", vi, "outputEffort", val)
-                  }
+                  onChangeVariantOutputEffort={(vi, val) => setForm("models", i(), "variants", vi, "outputEffort", val)}
                   onChangeVariantChatTemplateArgs={(vi, val) =>
                     setForm("models", i(), "variants", vi, "chatTemplateArgs", val)
                   }

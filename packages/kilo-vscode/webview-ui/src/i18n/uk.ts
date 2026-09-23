@@ -702,13 +702,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Помилки",
   "settings.general.notifications.errors.description": "Показувати системне сповіщення при виникненні помилки",
 
-  "settings.general.sounds.agent.title": "Агент",
-  "settings.general.sounds.agent.description": "Відтворювати звук, коли агент завершив роботу або потребує уваги",
-  "settings.general.sounds.permissions.title": "Дозволи",
-  "settings.general.sounds.permissions.description": "Відтворювати звук при запиті дозволу",
-  "settings.general.sounds.errors.title": "Помилки",
-  "settings.general.sounds.errors.description": "Відтворювати звук при виникненні помилки",
-
   "settings.shortcuts.title": "Клавіатурні скорочення",
   "settings.shortcuts.reset.button": "Скинути до стандартних",
   "settings.shortcuts.reset.toast.title": "Скорочення скинуто",
@@ -1083,21 +1076,8 @@ export const dict = {
   "settings.autocomplete.chatAutocomplete.title": "Увімкнути автодоповнення в полі чату",
   "settings.autocomplete.chatAutocomplete.description": "Показувати підказки автодоповнення в полі введення чату",
 
-  "settings.notifications.agent.title": "Завершення агента",
-  "settings.notifications.agent.description": "Показувати сповіщення, коли агент завершить завдання",
-  "settings.notifications.permissions.title": "Запити дозволів",
-  "settings.notifications.permissions.description": "Показувати сповіщення при запитах дозволів",
-  "settings.notifications.errors.title": "Помилки",
-  "settings.notifications.errors.description": "Показувати сповіщення при виникненні помилок",
   "settings.notifications.sounds": "Звуки",
-  "settings.notifications.agentSound.title": "Звук завершення агента",
-  "settings.notifications.agentSound.description": "Звук, що відтворюється після завершення агента",
-  "settings.notifications.permSound.title": "Звук запиту дозволу",
-  "settings.notifications.permSound.description": "Звук, що відтворюється при запитах дозволів",
-  "settings.notifications.errorSound.title": "Звук помилки",
-  "settings.notifications.errorSound.description": "Звук, що відтворюється при виникненні помилок",
   "settings.notifications.sound.default": "За замовчуванням",
-  "settings.notifications.sound.none": "Немає",
 
   "settings.experimental.share.title": "Режим публікації",
   "settings.experimental.share.description": "Як поводиться публікація сесій",
@@ -1453,4 +1433,24 @@ export const dict = {
   "settings.agentBehaviour.permissions.hint":
     "Правила оцінюються по порядку — останнє відповідне правило має пріоритет. Це розрахований набір правил з CLI бекенду.",
   "settings.agentBehaviour.editMode.save": "Готово",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Увімкнути звукові сповіщення",
+  "settings.notifications.enable.description":
+    "Відтворювати звуки, коли сеанси завершуються, виникає помилка або потрібна ваша відповідь",
+  "settings.notifications.workbench.title": "Увімкнути сповіщення VS Code",
+  "settings.notifications.workbench.description":
+    "Показувати сповіщення VS Code, коли Kilo завершує завдання або потрібна ваша відповідь",
+  "settings.notifications.os.title": "Увімкнути сповіщення операційної системи",
+  "settings.notifications.os.description":
+    "Показувати нативні сповіщення операційної системи, коли Kilo завершує завдання або потрібна ваша відповідь, а VS Code неактивний.",
+  "settings.notifications.testSound": "Тест",
+  "settings.notifications.testOS": "Тест",
+  "settings.notifications.testOS.testing": "Надсилання тестового сповіщення…",
+  "settings.notifications.testOS.success": "Тестове сповіщення надіслано.",
+  "settings.notifications.testOS.error": "Не вдалося надіслати тестове сповіщення",
+  "settings.notifications.sound.system": "Системний",
+  "settings.notifications.sound.description":
+    "За замовчуванням для завершення, запиту на введення та помилок використовуються різні звуки. В інших варіантах для всіх подій використовується один і той самий звук.",
+  // testagent_change end
 }

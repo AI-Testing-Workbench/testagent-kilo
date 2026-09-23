@@ -26,10 +26,10 @@ export class PythonInterpreterService {
    */
   async start() {
     console.log("[TestAgent][PythonInterpreter] Service starting...")
-    
+
     // 尝试获取 Python 扩展
     const pythonExtension = vscode.extensions.getExtension("ms-python.python")
-    
+
     if (!pythonExtension) {
       console.log("[TestAgent][PythonInterpreter] Python extension not found, skipping Python interpreter monitoring")
       return
@@ -66,40 +66,38 @@ export class PythonInterpreterService {
     // Python 扩展提供了 onDidChangeInterpreter 事件
     try {
       const api = pythonExtension.exports
-      
+
       if (api && typeof api.environments?.onDidChangeActiveEnvironmentPath === "function") {
         // 使用新的 API (Python extension v2023.x+)
         this.disposables.push(
-          api.environments.onDidChangeActiveEnvironmentPath(
-            (e: any) => {
-              console.log("[TestAgent][PythonInterpreter] Python interpreter changed (new API):", e)
-              
-              // 安全提取事件参数
-              let resource: vscode.Uri | undefined
-              let interpreterPath: string | undefined
-              
-              try {
-                // 新版 API 可能返回不同结构
-                if (typeof e === "object" && e !== null) {
-                  resource = e.resource || e.uri
-                  interpreterPath = e.path || e.id
-                } else if (typeof e === "string") {
-                  interpreterPath = e
-                }
-                
-                if (!interpreterPath) {
-                  console.warn("[TestAgent][PythonInterpreter] No interpreter path in event, skipping")
-                  return
-                }
-                
-                this.handleInterpreterChange(resource, interpreterPath).catch((error) => {
-                  console.error("[TestAgent][PythonInterpreter] Error handling interpreter change:", error)
-                })
-              } catch (error) {
-                console.error("[TestAgent][PythonInterpreter] Error processing interpreter change event:", error)
+          api.environments.onDidChangeActiveEnvironmentPath((e: any) => {
+            console.log("[TestAgent][PythonInterpreter] Python interpreter changed (new API):", e)
+
+            // 安全提取事件参数
+            let resource: vscode.Uri | undefined
+            let interpreterPath: string | undefined
+
+            try {
+              // 新版 API 可能返回不同结构
+              if (typeof e === "object" && e !== null) {
+                resource = e.resource || e.uri
+                interpreterPath = e.path || e.id
+              } else if (typeof e === "string") {
+                interpreterPath = e
               }
-            },
-          ),
+
+              if (!interpreterPath) {
+                console.warn("[TestAgent][PythonInterpreter] No interpreter path in event, skipping")
+                return
+              }
+
+              this.handleInterpreterChange(resource, interpreterPath).catch((error) => {
+                console.error("[TestAgent][PythonInterpreter] Error handling interpreter change:", error)
+              })
+            } catch (error) {
+              console.error("[TestAgent][PythonInterpreter] Error processing interpreter change event:", error)
+            }
+          }),
         )
         console.log("[TestAgent][PythonInterpreter] Python interpreter change listener registered (new API)")
       } else if (api && typeof api.onDidChangePythonInterpreter === "function") {
@@ -119,7 +117,7 @@ export class PythonInterpreterService {
     } catch (error) {
       console.error("[TestAgent][PythonInterpreter] Failed to register Python interpreter listener:", error)
     }
-    
+
     console.log("[TestAgent][PythonInterpreter] Service started successfully")
   }
 
@@ -140,16 +138,23 @@ export class PythonInterpreterService {
     }
 
     // 只处理第一个（唯一的）工作区
-    console.log(`[TestAgent][PythonInterpreter] Refreshing Python interpreter for workspace: "${workspaceFolders[0].name}"`)
+    console.log(
+      `[TestAgent][PythonInterpreter] Refreshing Python interpreter for workspace: "${workspaceFolders[0].name}"`,
+    )
     await this.updateInterpreterInfoForWorkspace(workspaceFolders[0].uri)
   }
 
   /**
    * 处理 Python 解释器变更事件
    */
-  private async handleInterpreterChange(resource: vscode.Uri | vscode.WorkspaceFolder | undefined, interpreterPath: string) {
-    console.log(`[TestAgent][PythonInterpreter] handleInterpreterChange called with interpreterPath="${interpreterPath}"`)
-    
+  private async handleInterpreterChange(
+    resource: vscode.Uri | vscode.WorkspaceFolder | undefined,
+    interpreterPath: string,
+  ) {
+    console.log(
+      `[TestAgent][PythonInterpreter] handleInterpreterChange called with interpreterPath="${interpreterPath}"`,
+    )
+
     try {
       // 检查是否为多根工作区
       const workspaceFolders = vscode.workspace.workspaceFolders
@@ -166,13 +171,15 @@ export class PythonInterpreterService {
         if ("uri" in resource && "name" in resource && "index" in resource) {
           workspaceFolder = resource
           console.log(`[TestAgent][PythonInterpreter] Using provided WorkspaceFolder: "${workspaceFolder.name}"`)
-        } 
+        }
         // Uri 需要查找对应的 WorkspaceFolder
         else if ("fsPath" in resource) {
           workspaceFolder = vscode.workspace.getWorkspaceFolder(resource as vscode.Uri)
-          console.log(workspaceFolder 
-            ? `[TestAgent][PythonInterpreter] Found WorkspaceFolder for Uri: "${workspaceFolder.name}"`
-            : `[TestAgent][PythonInterpreter] No WorkspaceFolder found for provided Uri`)
+          console.log(
+            workspaceFolder
+              ? `[TestAgent][PythonInterpreter] Found WorkspaceFolder for Uri: "${workspaceFolder.name}"`
+              : `[TestAgent][PythonInterpreter] No WorkspaceFolder found for provided Uri`,
+          )
         }
       }
 
@@ -192,7 +199,9 @@ export class PythonInterpreterService {
       // 更新解释器配置
       console.log(`[TestAgent][PythonInterpreter] Updating interpreter for workspace "${workspaceFolder.name}"`)
       await this.updateInterpreterInfoForWorkspace(workspaceFolder.uri, interpreterPath)
-      console.log(`[TestAgent][PythonInterpreter] Successfully updated interpreter for workspace "${workspaceFolder.name}"`)
+      console.log(
+        `[TestAgent][PythonInterpreter] Successfully updated interpreter for workspace "${workspaceFolder.name}"`,
+      )
     } catch (error) {
       console.error("[TestAgent][PythonInterpreter] Error in handleInterpreterChange:", error)
     }
@@ -203,7 +212,7 @@ export class PythonInterpreterService {
    */
   private async updateInterpreterInfoForWorkspace(workspaceUri: vscode.Uri, interpreterPath?: string) {
     console.log("[TestAgent][PythonInterpreter] Updating interpreter info for workspace:", workspaceUri.fsPath)
-    
+
     try {
       const pythonExtension = vscode.extensions.getExtension("ms-python.python")
       if (!pythonExtension?.isActive) {
@@ -222,7 +231,7 @@ export class PythonInterpreterService {
       // 如果没有提供 interpreterPath，尝试获取当前激活的解释器
       if (!pythonPath) {
         console.log("[TestAgent][PythonInterpreter] No interpreter path provided, querying from Python extension...")
-        
+
         if (api.environments?.getActiveEnvironmentPath) {
           // 新 API
           const activeEnv = api.environments.getActiveEnvironmentPath(workspaceUri)
@@ -257,9 +266,10 @@ export class PythonInterpreterService {
           if (envDetails) {
             interpreterInfo = {
               path: envDetails.path || pythonPath,
-              version: envDetails.version?.major && envDetails.version?.minor
-                ? `${envDetails.version.major}.${envDetails.version.minor}.${envDetails.version.micro || 0}`
-                : undefined,
+              version:
+                envDetails.version?.major && envDetails.version?.minor
+                  ? `${envDetails.version.major}.${envDetails.version.minor}.${envDetails.version.micro || 0}`
+                  : undefined,
               envName: envDetails.environment?.name,
               envPath: envDetails.environment?.folderUri?.fsPath,
               timestamp: Date.now(),
@@ -278,7 +288,7 @@ export class PythonInterpreterService {
       // 检查是否有变化
       const workspacePath = workspaceUri.fsPath
       const lastInfo = this.lastInterpreterInfo.get(workspacePath)
-      
+
       if (lastInfo && lastInfo.path === interpreterInfo.path) {
         console.log("[TestAgent][PythonInterpreter] Interpreter path unchanged, skipping update")
         return
@@ -288,10 +298,10 @@ export class PythonInterpreterService {
 
       // 保存到 .testagent 目录
       await this.saveInterpreterInfo(workspacePath, interpreterInfo)
-      
+
       // 更新缓存
       this.lastInterpreterInfo.set(workspacePath, interpreterInfo)
-      
+
       console.log("[TestAgent][PythonInterpreter] Python interpreter info updated successfully")
     } catch (error) {
       console.error("[TestAgent][PythonInterpreter] Failed to update Python interpreter info:", error)
@@ -316,7 +326,7 @@ export class PythonInterpreterService {
 
       // 写入配置文件
       fs.writeFileSync(configPath, JSON.stringify(info, null, 2), "utf-8")
-      
+
       console.log("[TestAgent][PythonInterpreter] Python interpreter info saved successfully:", {
         path: info.path,
         version: info.version,

@@ -63,10 +63,12 @@ export const ContextProgress: Component<ContextProgressProps> = (props) => {
           <Tooltip value={tip()} placement="bottom">
             <span
               class="context-progress-inline"
-              style={{
-                "--ctx-bar-color": level(),
-                "--ctx-bar-pct": `${d().pctUsed}%`,
-              } as JSX.CSSProperties}
+              style={
+                {
+                  "--ctx-bar-color": level(),
+                  "--ctx-bar-pct": `${d().pctUsed}%`,
+                } as JSX.CSSProperties
+              }
             >
               {fmt(d().used)}/{fmt(d().limit)}
             </span>

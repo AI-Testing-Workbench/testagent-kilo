@@ -179,9 +179,7 @@ const EnvVarsTab: Component = () => {
 
       <div>
         <h4 style={{ margin: "0 0 4px" }}>已配置环境变量</h4>
-        <p style={{ margin: 0, color: "var(--text-muted)" }}>
-          包括系统环境变量和自定义环境变量。
-        </p>
+        <p style={{ margin: 0, color: "var(--text-muted)" }}>包括系统环境变量和自定义环境变量。</p>
       </div>
 
       <Card data-variant="wide-input" data-env-vars="system">
@@ -267,17 +265,12 @@ const EnvVarsTab: Component = () => {
                     >
                       {v.value}
                     </div>
-                    <Button 
-                      variant="ghost" 
-                      size="small" 
-                      onClick={() => startEdit(v)}
-                      style={{ "flex-shrink": 0 }}
-                    >
+                    <Button variant="ghost" size="small" onClick={() => startEdit(v)} style={{ "flex-shrink": 0 }}>
                       编辑
                     </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="small" 
+                    <Button
+                      variant="ghost"
+                      size="small"
                       onClick={() => handleDelete(v.key)}
                       style={{ "flex-shrink": 0 }}
                     >
@@ -288,11 +281,13 @@ const EnvVarsTab: Component = () => {
               >
                 <div style={{ display: "flex", "flex-direction": "column", gap: "12px", width: "100%" }}>
                   <div>
-                    <label style={{ display: "block", "margin-bottom": "4px", "font-size": "12px", "font-weight": 500 }}>
+                    <label
+                      style={{ display: "block", "margin-bottom": "4px", "font-size": "12px", "font-weight": 500 }}
+                    >
                       Value (变量值)
                     </label>
-                    <TextField 
-                      value={editValue()} 
+                    <TextField
+                      value={editValue()}
                       onChange={(value) => {
                         setEditValue(value)
                         setEditValueError("")

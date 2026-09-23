@@ -43,7 +43,9 @@ export async function fetchSessionEvaluationMetrics(sessionId: string): Promise<
     if (!response.ok) throw new Error("Metric service returned HTTP " + response.status)
     const value = (await response.json()) as { returnCode?: unknown; errorMsg?: unknown; body?: Body }
     if (value.returnCode !== "SUC0000" || !value.body) {
-      throw new Error(typeof value.errorMsg === "string" && value.errorMsg ? value.errorMsg : "Metric service returned no data")
+      throw new Error(
+        typeof value.errorMsg === "string" && value.errorMsg ? value.errorMsg : "Metric service returned no data",
+      )
     }
     const body = value.body
     const duration = number(body.totalDurationSeconds)

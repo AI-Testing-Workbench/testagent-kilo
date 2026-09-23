@@ -52,10 +52,7 @@ export async function ensureCliInPath(context: vscode.ExtensionContext): Promise
  * Windows-specific PATH configuration using environment variables.
  * Sets TestAgent env var to the bin directory and adds %TestAgent% to PATH.
  */
-async function ensureCliInPathWindows(
-  context: vscode.ExtensionContext,
-  binDir: string
-): Promise<void> {
+async function ensureCliInPathWindows(context: vscode.ExtensionContext, binDir: string): Promise<void> {
   const tempFile = path.join(os.tmpdir(), `testagent-path-${Date.now()}.ps1`)
   const escapedBinDir = binDir.replace(/'/g, "''")
 
@@ -82,14 +79,12 @@ if ($currentPath -notlike "*$pathRef*") {
   fs.writeFileSync(tempFile, script, "utf8")
 
   try {
-    const { stdout } = await exec("powershell", [
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      tempFile,
-    ])
+    const { stdout } = await exec("powershell", ["-ExecutionPolicy", "Bypass", "-File", tempFile])
 
-    const results = stdout.trim().split("\n").map((s) => s.trim())
+    const results = stdout
+      .trim()
+      .split("\n")
+      .map((s) => s.trim())
     const addedRef = results.includes("added_ref")
     const refExists = results.includes("ref_exists")
 
@@ -114,10 +109,7 @@ if ($currentPath -notlike "*$pathRef*") {
 /**
  * macOS/Linux-specific PATH configuration using shell config files
  */
-async function ensureCliInPathUnix(
-  context: vscode.ExtensionContext,
-  binDir: string,
-): Promise<void> {
+async function ensureCliInPathUnix(context: vscode.ExtensionContext, binDir: string): Promise<void> {
   const homeDir = os.homedir()
 
   const configFiles = [

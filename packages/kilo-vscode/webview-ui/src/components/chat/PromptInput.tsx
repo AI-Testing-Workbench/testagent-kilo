@@ -44,7 +44,7 @@ import { formatReviewCommentsMarkdown } from "../../utils/review-comment-markdow
 import { pendingDraftKey, scopeDraftKey, sessionDraftKey } from "../../utils/prompt-drafts"
 import { ContextRing, SessionInfoContent } from "./SessionInfo"
 import { GoalDialog } from "./GoalDialog"
-import { GoalAbortDialog } from "./GoalAbortDialog"  // testagent_change
+import { GoalAbortDialog } from "./GoalAbortDialog" // testagent_change
 
 // Per-session input text storage (module-level so it survives remounts)
 const drafts = new Map<string, string>()
@@ -88,15 +88,9 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
   const vscode = useVSCode()
   const worktree = useWorktreeMode()
   const dialog = useDialog()
-  const mention = useFileMention(
-    vscode,
-    () => session.currentSessionID() ?? pending() ?? session.draftSessionID(),
-  )
+  const mention = useFileMention(vscode, () => session.currentSessionID() ?? pending() ?? session.draftSessionID())
   // testagent_change start - /sdt-run 阶段选择下拉框
-  const sdtStages = useSdtStages(
-    vscode,
-    () => session.currentSessionID() ?? pending() ?? session.draftSessionID(),
-  )
+  const sdtStages = useSdtStages(vscode, () => session.currentSessionID() ?? pending() ?? session.draftSessionID())
   // testagent_change end
   // testagent_change start - YOLO 模式开关
   const yolo = useYolo(vscode, session)
@@ -128,9 +122,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
 
   const boxKey = () => props.boxId ?? "prompt:default"
   const rawKey = () =>
-    sessionDraftKey(session.currentSessionID()) ??
-    pendingDraftKey(pending() ?? session.draftSessionID()) ??
-    "new"
+    sessionDraftKey(session.currentSessionID()) ?? pendingDraftKey(pending() ?? session.draftSessionID()) ?? "new"
   const draftKey = () => scopeDraftKey(boxKey(), rawKey())
   const saveDraft = (
     key: string,
@@ -360,7 +352,8 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     reviewComments().length > 0
   const clean = () =>
     !text().trim() && codeContexts().length === 0 && reviewComments().length === 0 && imageAttach.images().length === 0
-  const canSend = () => hasInput() && !isDisabled() && !terminal.pending() && !props.blocked?.() && provider.models().length > 0
+  const canSend = () =>
+    hasInput() && !isDisabled() && !terminal.pending() && !props.blocked?.() && provider.models().length > 0
   const showStop = () => isBusy() && !hasInput()
   const isAtEnd = () =>
     textareaRef ? atEnd(textareaRef.selectionStart, textareaRef.selectionEnd, textareaRef.value.length) : false
@@ -714,7 +707,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
           sessionID={sid}
           onClose={() => dialog.close()}
           onConfirm={() => {
-            const queuedMessageIDs = []  // TODO: get from session state if needed
+            const queuedMessageIDs = [] // TODO: get from session state if needed
             vscode.postMessage({
               type: "abort",
               sessionID: sid,
@@ -767,7 +760,14 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
     const ctx = code.length > 0 ? code.map(formatCodeContext).join("\n\n") : ""
     const review = comments.length > 0 ? formatReviewCommentsMarkdown(comments) : ""
     const message = [ctx, review, draft].filter(Boolean).join("\n\n")
-    if ((!message && imgs.length === 0) || isDisabled() || terminal.pending() || props.blocked?.() || provider.models().length === 0) return
+    if (
+      (!message && imgs.length === 0) ||
+      isDisabled() ||
+      terminal.pending() ||
+      props.blocked?.() ||
+      provider.models().length === 0
+    )
+      return
 
     const mentionFiles = mention.parseFileAttachments(draft)
     const imgFiles = imgs.map((img) => ({ mime: img.mime, url: img.dataUrl, filename: img.filename }))
@@ -952,7 +952,7 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
           </Show>
         </div>
       </Show>
-      { /* testagent_change start - /sdt-run 阶段选择下拉框 */}
+      {/* testagent_change start - /sdt-run 阶段选择下拉框 */}
       <Show when={sdtStages.showStages()}>
         <div class="stages-dropdown">
           <Show when={sdtStages.error()}>
@@ -1036,7 +1036,10 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                             if (textareaRef) {
                               slash.select(cmd, textareaRef, setText, adjustHeight)
                               // testagent_change - /sdt-run 阶段选择触发
-                              sdtStages.onInput(textareaRef.value, textareaRef.selectionStart ?? textareaRef.value.length)
+                              sdtStages.onInput(
+                                textareaRef.value,
+                                textareaRef.selectionStart ?? textareaRef.value.length,
+                              )
                               // testagent_change end
                             }
                           }}
@@ -1065,7 +1068,10 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
                             if (textareaRef) {
                               slash.select(cmd, textareaRef, setText, adjustHeight)
                               // testagent_change - /sdt-run 阶段选择触发
-                              sdtStages.onInput(textareaRef.value, textareaRef.selectionStart ?? textareaRef.value.length)
+                              sdtStages.onInput(
+                                textareaRef.value,
+                                textareaRef.selectionStart ?? textareaRef.value.length,
+                              )
                               // testagent_change end
                             }
                           }}

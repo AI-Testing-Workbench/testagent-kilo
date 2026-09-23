@@ -125,9 +125,7 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
               {description() ? " " : ""}({childToolParts().length})
             </Show>
             <Show when={childModel()}>
-              <span style={{ "margin-left": "8px", opacity: 0.55, "font-size": "11px" }}>
-                {childModel()}
-              </span>
+              <span style={{ "margin-left": "8px", opacity: 0.55, "font-size": "11px" }}>{childModel()}</span>
             </Show>
           </span>
         </Show>

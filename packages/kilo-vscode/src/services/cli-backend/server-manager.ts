@@ -117,9 +117,8 @@ export class ServerManager {
       // testagent_change start - 按 action id 分发（保留 enable-auto-compaction）
       const actions: Array<{ id?: string; label: string }> = (
         Array.isArray(notification.actions) ? notification.actions : []
-      ).filter(
-        (item: unknown): item is { id?: string; label: string } =>
-          Boolean(item && typeof item === "object" && typeof (item as { label?: unknown }).label === "string"),
+      ).filter((item: unknown): item is { id?: string; label: string } =>
+        Boolean(item && typeof item === "object" && typeof (item as { label?: unknown }).label === "string"),
       )
       const labels = actions.map((item) => item.label)
       const show =
@@ -377,25 +376,28 @@ export class ServerManager {
    * so it survives the extension host. We wait for it to answer a health probe
    * and persist the connection info to server.json for adoption on next launch.
    */
-  private runCloudServer(input: {
-    cliPath: string
-    password: string
-    spawnCwd: string
-    args: string[]
-    claudeCompat: boolean
-    port: number
-    cloud: boolean
-    meta:
-      | {
-          userId?: string
-          userName?: string
-          sapId?: string
-          openId?: string
-          originPathId?: string
-          pathName?: string
-        }
-      | undefined
-  }, env: Record<string, string | undefined>): Promise<ServerInstance> {
+  private runCloudServer(
+    input: {
+      cliPath: string
+      password: string
+      spawnCwd: string
+      args: string[]
+      claudeCompat: boolean
+      port: number
+      cloud: boolean
+      meta:
+        | {
+            userId?: string
+            userName?: string
+            sapId?: string
+            openId?: string
+            originPathId?: string
+            pathName?: string
+          }
+        | undefined
+    },
+    env: Record<string, string | undefined>,
+  ): Promise<ServerInstance> {
     const { port } = input
 
     const logDir = getServerDataDir()
@@ -409,7 +411,12 @@ export class ServerManager {
       detached: true,
     })
     serverProcess.unref()
-    console.log("[TestAgent] ServerManager: ☁️ Cloud daemon spawned (PID:", serverProcess.pid, "), logging to:", logFile)
+    console.log(
+      "[TestAgent] ServerManager: ☁️ Cloud daemon spawned (PID:",
+      serverProcess.pid,
+      "), logging to:",
+      logFile,
+    )
 
     return (async () => {
       const state: ServerState = {

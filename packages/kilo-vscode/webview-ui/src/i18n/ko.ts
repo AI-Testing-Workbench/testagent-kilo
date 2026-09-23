@@ -695,13 +695,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "오류",
   "settings.general.notifications.errors.description": "오류가 발생했을 때 시스템 알림 표시",
 
-  "settings.general.sounds.agent.title": "에이전트",
-  "settings.general.sounds.agent.description": "에이전트가 완료되거나 주의가 필요할 때 소리 재생",
-  "settings.general.sounds.permissions.title": "권한",
-  "settings.general.sounds.permissions.description": "권한이 필요할 때 소리 재생",
-  "settings.general.sounds.errors.title": "오류",
-  "settings.general.sounds.errors.description": "오류가 발생했을 때 소리 재생",
-
   "settings.shortcuts.title": "키보드 단축키",
   "settings.shortcuts.reset.button": "기본값으로 초기화",
   "settings.shortcuts.reset.toast.title": "단축키 초기화됨",
@@ -1072,21 +1065,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "인라인 작업을 트리거하는 스마트 키바인딩 사용",
   "settings.autocomplete.chatAutocomplete.title": "채팅 텍스트 영역 자동완성 활성화",
   "settings.autocomplete.chatAutocomplete.description": "채팅 텍스트 영역에서 자동완성 제안 표시",
-  "settings.notifications.agent.title": "에이전트 완료",
-  "settings.notifications.agent.description": "에이전트가 작업을 완료하면 알림 표시",
-  "settings.notifications.permissions.title": "권한 요청",
-  "settings.notifications.permissions.description": "권한 요청 시 알림 표시",
-  "settings.notifications.errors.title": "오류",
-  "settings.notifications.errors.description": "오류 발생 시 알림 표시",
   "settings.notifications.sounds": "소리",
-  "settings.notifications.agentSound.title": "에이전트 완료 소리",
-  "settings.notifications.agentSound.description": "에이전트 완료 시 재생할 소리",
-  "settings.notifications.permSound.title": "권한 요청 소리",
-  "settings.notifications.permSound.description": "권한 요청 시 재생할 소리",
-  "settings.notifications.errorSound.title": "오류 소리",
-  "settings.notifications.errorSound.description": "오류 발생 시 재생할 소리",
   "settings.notifications.sound.default": "기본값",
-  "settings.notifications.sound.none": "없음",
   "settings.experimental.share.title": "공유 모드",
   "settings.experimental.share.description": "세션 공유 동작 방식",
   "settings.experimental.share.manual": "수동",
@@ -1413,4 +1393,24 @@ export const dict = {
   "notifications.action.close": "닫기",
   "notifications.action.tryModel": "{{model}} 시도",
   "notifications.action.tryModelGeneric": "모델 시도",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "소리 알림 활성화",
+  "settings.notifications.enable.description":
+    "세션이 완료되거나 오류가 발생하거나 사용자 입력이 필요할 때 소리를 재생합니다",
+  "settings.notifications.workbench.title": "VS Code 알림 활성화",
+  "settings.notifications.workbench.description":
+    "Kilo가 작업을 완료하거나 사용자 입력이 필요할 때 VS Code 알림을 표시합니다",
+  "settings.notifications.os.title": "OS 알림 활성화",
+  "settings.notifications.os.description":
+    "VS Code가 활성화되어 있지 않을 때 Kilo가 작업을 완료하거나 사용자 입력이 필요하면 기본 운영 체제 알림을 표시합니다.",
+  "settings.notifications.testSound": "테스트",
+  "settings.notifications.testOS": "테스트",
+  "settings.notifications.testOS.testing": "테스트 알림을 보내는 중…",
+  "settings.notifications.testOS.success": "테스트 알림을 보냈습니다.",
+  "settings.notifications.testOS.error": "테스트 알림을 보내지 못했습니다",
+  "settings.notifications.sound.system": "시스템",
+  "settings.notifications.sound.description":
+    "기본값은 완료, 입력, 오류에 서로 다른 소리를 사용합니다. 다른 옵션에서는 모든 이벤트에 동일한 소리를 사용합니다.",
+  // testagent_change end
 }

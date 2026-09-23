@@ -251,7 +251,7 @@ export class TestflowMessageBridge {
     void sessionID
     void messageID
     // Check if this is a task tool part - trigger child session sync if so
-    if (part.type === 'tool' && part.tool === 'task') {
+    if (part.type === "tool" && part.tool === "task") {
       const childSessionId = part.state?.metadata?.sessionId
       if (childSessionId) {
         this.post?.({

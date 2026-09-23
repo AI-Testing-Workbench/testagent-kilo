@@ -743,7 +743,7 @@ const AgentBehaviourTab: Component = () => {
               padding: "6px 10px",
               "border-radius": "4px",
               "background-color": "var(--vscode-editorWarning-background, rgba(255, 152, 0, 0.1))",
-              "border": "1px solid var(--vscode-editorWarning-foreground, #ff9800)",
+              border: "1px solid var(--vscode-editorWarning-foreground, #ff9800)",
             }}
           >
             {language.t("settings.saveBar.warning.one")}
@@ -1164,7 +1164,7 @@ const AgentBehaviourTab: Component = () => {
             padding: "6px 10px",
             "border-radius": "4px",
             "background-color": "color-mix(in srgb, var(--vscode-testing-iconPassed, #4caf50) 15%, transparent)",
-            "border": "1px solid var(--vscode-testing-iconPassed, #4caf50)",
+            border: "1px solid var(--vscode-testing-iconPassed, #4caf50)",
           }}
         >
           已加载插件
@@ -1227,7 +1227,7 @@ const AgentBehaviourTab: Component = () => {
               padding: "6px 10px",
               "border-radius": "4px",
               "background-color": "color-mix(in srgb, var(--vscode-testing-iconFailed, #f44336) 15%, transparent)",
-              "border": "1px solid var(--vscode-testing-iconFailed, #f44336)",
+              border: "1px solid var(--vscode-testing-iconFailed, #f44336)",
               display: "flex",
               "align-items": "center",
               "justify-content": "space-between",

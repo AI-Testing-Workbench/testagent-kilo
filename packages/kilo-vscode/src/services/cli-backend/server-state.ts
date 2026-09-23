@@ -88,11 +88,7 @@ export async function probeServer(state: ServerState, timeoutMs = 3000): Promise
 /**
  * Wait until the server daemon answers a health probe, or timeout.
  */
-export async function waitForServer(
-  state: ServerState,
-  timeoutMs = 30_000,
-  intervalMs = 500,
-): Promise<boolean> {
+export async function waitForServer(state: ServerState, timeoutMs = 30_000, intervalMs = 500): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     if (await probeServer(state)) return true
@@ -100,4 +96,3 @@ export async function waitForServer(
   }
   return false
 }
-

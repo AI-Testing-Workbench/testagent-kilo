@@ -9,7 +9,7 @@ import { resolveEventSessionId as resolveEventSessionIdPure } from "./connection
 import { handleClearRemoteEnvVars, handleEnsureRemoteEnvVars } from "../../kilo-provider/handlers/env-vars" // testagent_change
 
 export type ConnectionState = "connecting" | "connected" | "disconnected" | "error"
-type SSEEventListener = (event: Event) => void
+type SSEEventListener = (event: Event, directory?: string) => void
 type StateListener = (state: ConnectionState) => void
 type SSEEventFilter = (event: Event) => boolean
 type NotificationDismissListener = (notificationId: string) => void
@@ -140,9 +140,7 @@ export class KiloConnectionService {
     context.subscriptions.push(
       vscode.workspace.onDidChangeConfiguration(async (e) => {
         if (!e.affectsConfiguration("testagent.new.notifications.zhAnswer")) return
-        const enabled = vscode.workspace
-          .getConfiguration("testagent.new.notifications")
-          .get<boolean>("zhAnswer", false)
+        const enabled = vscode.workspace.getConfiguration("testagent.new.notifications").get<boolean>("zhAnswer", false)
         console.log(`[TestAgent] 招乎回答设置变更: ${enabled}`)
         try {
           await this.serverManager.setZhAnswerEnabled(enabled)
@@ -261,11 +259,11 @@ export class KiloConnectionService {
    * Subscribe to SSE events with a filter. The filter runs for every incoming SSE event.
    */
   onEventFiltered(filter: SSEEventFilter, listener: SSEEventListener): () => void {
-    const wrapped: SSEEventListener = (event) => {
+    const wrapped: SSEEventListener = (event, directory) => {
       if (!filter(event)) {
         return
       }
-      listener(event)
+      listener(event, directory)
     }
     return this.onEvent(wrapped)
   }
@@ -569,6 +567,18 @@ export class KiloConnectionService {
     this.flushViewed()
   }
 
+  /**
+   * Whether any surface of this window currently displays this session
+   * (focused view or open background tab).
+   */
+  isVisible(sessionID: string): boolean {
+    if ([...this.focused.values()].includes(sessionID)) return true
+    for (const ids of this.opened.values()) {
+      if (ids.includes(sessionID)) return true
+    }
+    return false
+  }
+
   /** Debounced: send the aggregated focused + open session IDs to the server. */
   flushViewed(): void {
     if (!this.isRemoteEnabled()) return
@@ -652,7 +662,7 @@ export class KiloConnectionService {
     if (!this.client) return
     try {
       // 通知监听器（KiloProvider），走统一 abort 流程（cancelRetry + handleAbort）
-       this.autoCompactionListeners.forEach((fn) => fn())
+      this.autoCompactionListeners.forEach((fn) => fn())
 
       // 清理后端实例缓存，停止正在进行的 retry
       const workspaceFolders = vscode.workspace.workspaceFolders
@@ -816,9 +826,9 @@ export class KiloConnectionService {
     let didConnect = false
 
     // Wire SSE events → broadcast to all registered listeners
-    this.sseClient.onEvent((event) => {
+    this.sseClient.onEvent((event, directory) => {
       for (const listener of this.eventListeners) {
-        listener(event)
+        listener(event, directory)
       }
     })
 

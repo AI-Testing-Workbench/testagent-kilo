@@ -190,12 +190,12 @@ const ModeEditView: Component<Props> = (props) => {
               color: "var(--vscode-descriptionForeground)",
               "margin-top": "6px",
               "line-height": "1.4",
-              "align-self": 'end'
+              "align-self": "end",
             }}
           >
             {
               modeDescriptions[
-              (modes as readonly string[]).includes(cfg().mode ?? "") ? (cfg().mode as Mode) : "primary"
+                (modes as readonly string[]).includes(cfg().mode ?? "") ? (cfg().mode as Mode) : "primary"
               ]
             }
           </div>
@@ -322,7 +322,8 @@ const ModeEditView: Component<Props> = (props) => {
             // testagent_change start - 显示默认值提示
             (() => {
               const baseDesc = language.t("settings.agentBehaviour.thinking.description")
-              const enableThinking = (cfg().options as Record<string, any> | undefined)?.chat_template_kwargs?.enable_thinking
+              const enableThinking = (cfg().options as Record<string, any> | undefined)?.chat_template_kwargs
+                ?.enable_thinking
               if (enableThinking === undefined) {
                 return `${baseDesc}（当前agent未配置思考）`
               }

@@ -714,13 +714,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Errors",
   "settings.general.notifications.errors.description": "Show system notification when an error occurs",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Play sound when the agent is complete or needs attention",
-  "settings.general.sounds.permissions.title": "Permissions",
-  "settings.general.sounds.permissions.description": "Play sound when a permission is required",
-  "settings.general.sounds.errors.title": "Errors",
-  "settings.general.sounds.errors.description": "Play sound when an error occurs",
-
   "settings.shortcuts.title": "Keyboard shortcuts",
   "settings.shortcuts.reset.button": "Reset to defaults",
   "settings.shortcuts.reset.toast.title": "Shortcuts reset",
@@ -1112,27 +1105,10 @@ export const dict = {
   "settings.autocomplete.chatAutocomplete.title": "Enable chat textarea autocomplete",
   "settings.autocomplete.chatAutocomplete.description": "Show autocomplete suggestions in the chat textarea",
 
-  "settings.notifications.agent.title": "Agent Completion",
-  "settings.notifications.agent.description": "Show notification when agent completes a task",
-  "settings.notifications.permissions.title": "Permission Requests",
-  "settings.notifications.permissions.description": "Show notification on permission requests",
-  "settings.notifications.questions.title": "Questions",
-  "settings.notifications.questions.description": "Show notification when the agent asks a question",
-  "settings.notifications.errors.title": "Errors",
-  "settings.notifications.errors.description": "Show notification on errors",
-  "settings.notifications.subagent.title": "Sub-tasks",
-  "settings.notifications.subagent.description": "Show notifications for sub-agent tasks",
   "settings.notifications.zhAnswer.title": "ZH Answer", // testagent_change
   "settings.notifications.zhAnswer.description": "Push permission/question asks to ZH so you can reply from your phone", // testagent_change
   "settings.notifications.sounds": "Sounds",
-  "settings.notifications.agentSound.title": "Agent Completion Sound",
-  "settings.notifications.agentSound.description": "Sound to play when agent completes",
-  "settings.notifications.permSound.title": "Permission Request Sound",
-  "settings.notifications.permSound.description": "Sound to play on permission requests",
-  "settings.notifications.errorSound.title": "Error Sound",
-  "settings.notifications.errorSound.description": "Sound to play on errors",
   "settings.notifications.sound.default": "Default",
-  "settings.notifications.sound.none": "None",
 
   "settings.experimental.share.title": "Share Mode",
   "settings.experimental.share.description": "How session sharing behaves",
@@ -1518,4 +1494,24 @@ export const dict = {
   "notifications.action.close": "Close",
   "notifications.action.tryModel": "Try {{model}}",
   "notifications.action.tryModelGeneric": "Try Model",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Enable Sound Notifications",
+  "settings.notifications.enable.description":
+    "Play sounds when sessions complete, encounter an error, or need your input",
+  "settings.notifications.workbench.title": "Enable VS Code Notifications",
+  "settings.notifications.workbench.description":
+    "Show VS Code notifications when Kilo completes a task or needs your input",
+  "settings.notifications.os.title": "Enable OS Notifications",
+  "settings.notifications.os.description":
+    "Show native OS notification alerts when Kilo completes a task or needs your input while VS Code is not active.",
+  "settings.notifications.testSound": "Test",
+  "settings.notifications.testOS": "Test",
+  "settings.notifications.testOS.testing": "Sending test notification…",
+  "settings.notifications.testOS.success": "Test notification sent.",
+  "settings.notifications.testOS.error": "Test notification failed",
+  "settings.notifications.sound.system": "System",
+  "settings.notifications.sound.description":
+    "Default uses different sounds for completion, input, and errors. Other choices use one sound for every event.",
+  // testagent_change end
 }

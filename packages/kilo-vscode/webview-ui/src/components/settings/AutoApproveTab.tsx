@@ -297,7 +297,9 @@ const SimpleToolRow: Component<{
       }}
     >
       <div style={{ flex: 1, "min-width": 0 }}>
-        <div style={{ "font-size": "13px", color: "var(--text-strong, var(--vscode-foreground))" }}>{toolTitle(props.id)}</div>
+        <div style={{ "font-size": "13px", color: "var(--text-strong, var(--vscode-foreground))" }}>
+          {toolTitle(props.id)}
+        </div>
         <div
           style={{
             "font-size": "12px",
@@ -352,7 +354,9 @@ const GranularToolRow: Component<{
       {/* Tool header with name and description */}
       <div style={{ display: "flex", gap: "24px", "align-items": "flex-start", "justify-content": "space-between" }}>
         <div style={{ flex: 1, "min-width": 0 }}>
-          <div style={{ "font-size": "13px", color: "var(--text-strong, var(--vscode-foreground))" }}>{toolTitle(props.tool.id)}</div>
+          <div style={{ "font-size": "13px", color: "var(--text-strong, var(--vscode-foreground))" }}>
+            {toolTitle(props.tool.id)}
+          </div>
           <div
             style={{
               "font-size": "12px",
@@ -375,9 +379,7 @@ const GranularToolRow: Component<{
         }}
       >
         <div style={{ flex: 1, "min-width": 0 }}>
-          <div style={{ "font-size": "12px" }}>
-            {language.t(props.tool.granular.wildcardKey)}
-          </div>
+          <div style={{ "font-size": "12px" }}>{language.t(props.tool.granular.wildcardKey)}</div>
         </div>
         <ActionSelect level={level()} onChange={props.onWildcardChange} />
       </div>
@@ -440,7 +442,7 @@ const GranularToolRow: Component<{
       <Show
         when={adding()}
         fallback={
-          <div style={{ display: 'flex', "align-items": "baseline" }}>
+          <div style={{ display: "flex", "align-items": "baseline" }}>
             <button
               style={{
                 display: "flex",
@@ -460,7 +462,15 @@ const GranularToolRow: Component<{
               <span style={{ "font-size": "14px" }}>+</span>
               {language.t(props.tool.granular.addKey)}
             </button>
-            <span style={{ "margin-left": "4px", "font-size": "11px", "color": "var(--text-weak-base, var(--vscode-descriptionForeground))" }}>回车后点击保存</span>
+            <span
+              style={{
+                "margin-left": "4px",
+                "font-size": "11px",
+                color: "var(--text-weak-base, var(--vscode-descriptionForeground))",
+              }}
+            >
+              回车后点击保存
+            </span>
           </div>
         }
       >

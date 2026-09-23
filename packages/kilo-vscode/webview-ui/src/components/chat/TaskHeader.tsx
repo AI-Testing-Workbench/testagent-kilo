@@ -183,10 +183,7 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
 
         <div data-slot="task-header-stats">
           <Show when={hasMessages() && session.currentSessionID()}>
-            <Tooltip
-              value={copied() ? "已复制" : session.currentSessionID() ?? ""}
-              placement="bottom"
-            >
+            <Tooltip value={copied() ? "已复制" : (session.currentSessionID() ?? "")} placement="bottom">
               <button
                 data-slot="task-header-sessionid"
                 onClick={() => {
@@ -229,7 +226,9 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
           <Show when={tokens()}>
             {(tk) => (
               <div class="task-header-tokens">
-                <span class="task-header-tokens-label" style={{ "margin-right": '10px' }}>任务累计消耗tokens</span>
+                <span class="task-header-tokens-label" style={{ "margin-right": "10px" }}>
+                  任务累计消耗tokens
+                </span>
                 <Show when={tk().input > 0}>
                   <Tooltip
                     value={
@@ -237,10 +236,17 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                         {(br) => (
                           <div style={{ "text-align": "left", "white-space": "nowrap" }}>
                             <div>系统提示词: {fmtNum(br().system)}</div>
-                            <div>对话历史:   {fmtNum(br().messages)}</div>
-                            <div>工具定义:   {fmtNum(br().tools)}</div>
-                            <hr style={{ margin: "2px 0", border: "none", "border-top": "1px solid currentColor", opacity: 0.3 }} />
-                            <div>合计:       {fmtNum(tk().input)}</div>
+                            <div>对话历史: {fmtNum(br().messages)}</div>
+                            <div>工具定义: {fmtNum(br().tools)}</div>
+                            <hr
+                              style={{
+                                margin: "2px 0",
+                                border: "none",
+                                "border-top": "1px solid currentColor",
+                                opacity: 0.3,
+                              }}
+                            />
+                            <div>合计: {fmtNum(tk().input)}</div>
                           </div>
                         )}
                       </Show>
@@ -275,7 +281,8 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                 </Show>
                 <span style={{ "margin-left": "4px", opacity: 0.5 }}>|</span>
                 <span class="task-header-tokens-value" style={{ "font-weight": 600 }}>
-                  总计: {fmtNum(tk().total ?? (tk().input + tk().output + (tk().cache?.read ?? 0) + (tk().cache?.write ?? 0)))}
+                  总计:{" "}
+                  {fmtNum(tk().total ?? tk().input + tk().output + (tk().cache?.read ?? 0) + (tk().cache?.write ?? 0))}
                 </span>
                 <Show when={liveTiming()}>
                   <button
@@ -294,7 +301,7 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
           <Show when={timingOpen() ? liveTiming() : undefined}>
             {(t) => {
               const segments = () => buildTimingSegments(t())
-              const pct = (v: number) => t().total > 0 ? `(${((v / t().total) * 100).toFixed(1)}%)` : ""
+              const pct = (v: number) => (t().total > 0 ? `(${((v / t().total) * 100).toFixed(1)}%)` : "")
               const copyTiming = () => {
                 const info = t()
                 const overhead = info.total - info.llm - info.tool - info.wait
@@ -311,8 +318,10 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                     `等待用户: ${fmtDuration(info.wait)} ${pct(info.wait)}`,
                     "累计所有需要用户回答或因输入无效而暂停的等待时间，并加上权限确认的等待时长",
                   )
-                  if (info.permissionWait > 0) lines.push(`权限等待: ${fmtDuration(info.permissionWait)} ${pct(info.permissionWait)}`)
-                  if (info.questionWait > 0) lines.push(`问题等待: ${fmtDuration(info.questionWait)} ${pct(info.questionWait)}`)
+                  if (info.permissionWait > 0)
+                    lines.push(`权限等待: ${fmtDuration(info.permissionWait)} ${pct(info.permissionWait)}`)
+                  if (info.questionWait > 0)
+                    lines.push(`问题等待: ${fmtDuration(info.questionWait)} ${pct(info.questionWait)}`)
                 }
                 if (overhead > 0) {
                   lines.push(
@@ -320,15 +329,23 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                     "通常包含网络延迟、消息存储、session 管理等其他未单独统计的开销",
                   )
                 }
-                lines.push("LLM、工具和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮")
+                lines.push(
+                  "LLM、工具和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮",
+                )
                 navigator.clipboard.writeText(lines.join("\n"))
                 setTimingCopied(true)
                 setTimeout(() => setTimingCopied(false), 2000)
               }
               return (
-                <div id="task-header-timing" class="task-header-tokens" style={{ "margin-top": "6px", "line-height": "1.4" }}>
+                <div
+                  id="task-header-timing"
+                  class="task-header-tokens"
+                  style={{ "margin-top": "6px", "line-height": "1.4" }}
+                >
                   <div style={{ display: "flex", "align-items": "center", gap: "4px", "flex-wrap": "wrap" }}>
-                    <span class="task-header-tokens-label" style={{ "margin-right": '10px' }}>累计执行耗时统计</span>
+                    <span class="task-header-tokens-label" style={{ "margin-right": "10px" }}>
+                      累计执行耗时统计
+                    </span>
                     <For each={segments()}>
                       {(seg, index) => {
                         const isTool = seg.key === "tool"
@@ -340,18 +357,28 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                         return (
                           <>
                             {index() !== 0 && <span style={{ opacity: 0.4 }}>|</span>}
-                            <Show when={isTool && toolEntries.length > 0} fallback={
-                              <span style={{ color: seg.color, "font-size": "11px" }}>
-                                {seg.label}: {fmtDuration(seg.duration)}
-                              </span>
-                            }>
-                              <Tooltip value={
-                                <div style={{ "text-align": "left", "white-space": "nowrap" }}>
-                                  <For each={toolEntries}>
-                                    {(entry) => <div>{entry[0]}: {fmtDuration(entry[1])}</div>}
-                                  </For>
-                                </div>
-                              } placement="bottom">
+                            <Show
+                              when={isTool && toolEntries.length > 0}
+                              fallback={
+                                <span style={{ color: seg.color, "font-size": "11px" }}>
+                                  {seg.label}: {fmtDuration(seg.duration)}
+                                </span>
+                              }
+                            >
+                              <Tooltip
+                                value={
+                                  <div style={{ "text-align": "left", "white-space": "nowrap" }}>
+                                    <For each={toolEntries}>
+                                      {(entry) => (
+                                        <div>
+                                          {entry[0]}: {fmtDuration(entry[1])}
+                                        </div>
+                                      )}
+                                    </For>
+                                  </div>
+                                }
+                                placement="bottom"
+                              >
                                 <span style={{ color: seg.color, "font-size": "11px" }}>
                                   {seg.label}: {fmtDuration(seg.duration)}
                                 </span>
@@ -364,49 +391,91 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                     <span style={{ opacity: 0.4 }}>|</span>
                     <Tooltip
                       contentStyle={{ "max-width": "440px" }}
-                      value={timingCopied() ? "已复制" :
-                        <div style={{ "text-align": "left" }}>
-                          <div>累计耗时统计:     {fmtDuration(t().total)}</div>
-                          <div style={{ "font-size": "10px", opacity: 0.6, "margin-top": "4px", }}>累计各轮实际执行时间，不包含轮次间等待；重叠的父子会话时间只计一次</div>
-                          <hr style={{ margin: "2px 0", border: "none", "border-top": "1px solid currentColor", opacity: 0.3 }} />
+                      value={
+                        timingCopied() ? (
+                          "已复制"
+                        ) : (
+                          <div style={{ "text-align": "left" }}>
+                            <div>累计耗时统计: {fmtDuration(t().total)}</div>
+                            <div style={{ "font-size": "10px", opacity: 0.6, "margin-top": "4px" }}>
+                              累计各轮实际执行时间，不包含轮次间等待；重叠的父子会话时间只计一次
+                            </div>
+                            <hr
+                              style={{
+                                margin: "2px 0",
+                                border: "none",
+                                "border-top": "1px solid currentColor",
+                                opacity: 0.3,
+                              }}
+                            />
 
-                          <div>● 实际执行:   {fmtDuration(t().actual)} {pct(t().actual)}</div>
-                          <div>● 工具执行:   {fmtDuration(t().tool)} {pct(t().tool)}
-                            <div>● LLM 耗时:   {fmtDuration(t().llm)} {pct(t().llm)}
-                              <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
-                                累计所有模型回复消息的模型处理时长，即模型开始生成到生成完成所用的时间
-                              </span>
+                            <div>
+                              ● 实际执行: {fmtDuration(t().actual)} {pct(t().actual)}
+                            </div>
+                            <div>
+                              ● 工具执行: {fmtDuration(t().tool)} {pct(t().tool)}
+                              <div>
+                                ● LLM 耗时: {fmtDuration(t().llm)} {pct(t().llm)}
+                                <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px" }}>
+                                  累计所有模型回复消息的模型处理时长，即模型开始生成到生成完成所用的时间
+                                </span>
+                              </div>
+                            </div>
+                            <Show when={t().wait > 0}>
+                              <div>
+                                ● 等待用户: {fmtDuration(t().wait)} {pct(t().wait)}{" "}
+                                <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px" }}>
+                                  累计所有需要用户回答或因输入无效而暂停的等待时间，并加上权限确认的等待时长
+                                </span>
+                              </div>
+                              <Show when={t().permissionWait > 0}>
+                                <div style={{ "margin-left": "12px" }}>
+                                  权限等待: {fmtDuration(t().permissionWait)} {pct(t().permissionWait)}
+                                </div>
+                              </Show>
+                              <Show when={t().questionWait > 0}>
+                                <div style={{ "margin-left": "12px" }}>
+                                  问题等待: {fmtDuration(t().questionWait)} {pct(t().questionWait)}
+                                </div>
+                              </Show>
+                            </Show>
+                            <Show when={t().total > t().llm + t().tool + t().wait}>
+                              <div>
+                                ● 其他开销: {fmtDuration(t().total - t().llm - t().tool - t().wait)}{" "}
+                                {pct(t().total - t().llm - t().tool - t().wait)}
+                                <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px" }}>
+                                  通常包含网络延迟、消息存储、session 管理等其他未单独统计的开销
+                                </span>
+                              </div>
+                            </Show>
+                            <hr
+                              style={{
+                                margin: "4px 0",
+                                border: "none",
+                                "border-top": "1px solid currentColor",
+                                opacity: 0.3,
+                              }}
+                            />
+                            <div
+                              style={{ "font-size": "10px", opacity: 0.6, "margin-top": "4px", "text-wrap": "wrap" }}
+                            >
+                              LLM、工具和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮
                             </div>
                           </div>
-                          <Show when={t().wait > 0}>
-                            <div>● 等待用户:   {fmtDuration(t().wait)} {pct(t().wait)}  <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
-                              累计所有需要用户回答或因输入无效而暂停的等待时间，并加上权限确认的等待时长
-                            </span></div>
-                            <Show when={t().permissionWait > 0}>
-                              <div style={{ "margin-left": "12px" }}>权限等待: {fmtDuration(t().permissionWait)} {pct(t().permissionWait)}</div>
-                            </Show>
-                            <Show when={t().questionWait > 0}>
-                              <div style={{ "margin-left": "12px" }}>问题等待: {fmtDuration(t().questionWait)} {pct(t().questionWait)}</div>
-                            </Show>
-                          </Show>
-                          <Show when={t().total > t().llm + t().tool + t().wait}>
-                            <div>● 其他开销:   {fmtDuration(t().total - t().llm - t().tool - t().wait)} {pct(t().total - t().llm - t().tool - t().wait)}
-                              <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
-                                通常包含网络延迟、消息存储、session 管理等其他未单独统计的开销
-                              </span>
-                            </div>
-                          </Show>
-                          <hr style={{ margin: "4px 0", border: "none", "border-top": "1px solid currentColor", opacity: 0.3 }} />
-                          <div style={{ "font-size": "10px", opacity: 0.6, "margin-top": "4px", "text-wrap": "wrap" }}>
-                            LLM、工具和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮
-                          </div>
-                        </div>
+                        )
                       }
                       placement="bottom"
                     >
                       <button
                         class="task-header-tokens-value"
-                        style={{ "font-weight": 600, color: "inherit", background: "none", border: "none", padding: 0, cursor: "pointer" }}
+                        style={{
+                          "font-weight": 600,
+                          color: "inherit",
+                          background: "none",
+                          border: "none",
+                          padding: 0,
+                          cursor: "pointer",
+                        }}
                         aria-label="复制累计耗时统计"
                         onClick={copyTiming}
                       >
@@ -422,11 +491,7 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
             <div class="skill-banner">
               <Icon name="warning" size="small" />
               <span class="skill-banner-text">当前已加载{session.skills().length}个技能，请注意技能数量</span>
-              <button
-                class="skill-banner-close"
-                onClick={() => setDismissed(true)}
-                aria-label="关闭提示"
-              >
+              <button class="skill-banner-close" onClick={() => setDismissed(true)} aria-label="关闭提示">
                 <Icon name="close" size="small" />
               </button>
             </div>

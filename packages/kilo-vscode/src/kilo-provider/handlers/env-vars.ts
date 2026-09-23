@@ -4,15 +4,15 @@ import * as vscode from "vscode"
 import { getErrorMessage } from "../../kilo-provider-utils"
 
 const formatEnvVarsLoadError = (error: unknown) =>
-  getErrorMessage(error).replace(/^Error:\s*/, "").split(/\n\s*at\s+/)[0].trim()
+  getErrorMessage(error)
+    .replace(/^Error:\s*/, "")
+    .split(/\n\s*at\s+/)[0]
+    .trim()
 
 /**
  * Fetch environment variables from backend and send to webview
  */
-export async function handleRequestEnvVars(
-  client: KiloClient,
-  webview: vscode.Webview | null,
-): Promise<void> {
+export async function handleRequestEnvVars(client: KiloClient, webview: vscode.Webview | null): Promise<void> {
   if (!webview) return
 
   try {
@@ -41,7 +41,7 @@ export async function handleCreateEnvVar(
   try {
     const response = await client.testagent.customEnvVars.batchCreate({ body: [{ key, value }] })
     const result = response.data
-    
+
     if (!result) {
       webview?.postMessage({
         type: "envVarSetError",
@@ -50,7 +50,7 @@ export async function handleCreateEnvVar(
       })
       return
     }
-    
+
     if (result.failedKeys.includes(key)) {
       webview?.postMessage({
         type: "envVarSetError",
@@ -59,7 +59,7 @@ export async function handleCreateEnvVar(
       })
       return
     }
-    
+
     // Refresh the list after successful create
     await handleRequestEnvVars(client, webview)
   } catch (error) {
@@ -84,7 +84,7 @@ export async function handleUpdateEnvVar(
   try {
     const response = await client.testagent.customEnvVars.batchUpdate({ body: [{ key, value }] })
     const result = response.data
-    
+
     if (!result) {
       webview?.postMessage({
         type: "envVarSetError",
@@ -93,7 +93,7 @@ export async function handleUpdateEnvVar(
       })
       return
     }
-    
+
     if (result.failedKeys.includes(key)) {
       webview?.postMessage({
         type: "envVarSetError",
@@ -102,7 +102,7 @@ export async function handleUpdateEnvVar(
       })
       return
     }
-    
+
     // Refresh the list after successful update
     await handleRequestEnvVars(client, webview)
   } catch (error) {

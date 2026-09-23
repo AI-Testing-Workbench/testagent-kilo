@@ -729,11 +729,7 @@ async function migrateAutocomplete(): Promise<MigrationResultItem> {
   try {
     const config = vscode.workspace.getConfiguration("testagent.new.autocomplete")
     await config.update("enableAutoTrigger", false, vscode.ConfigurationTarget.Global)
-    await config.update(
-      "enableSmartInlineTaskKeybinding",
-      false,
-      vscode.ConfigurationTarget.Global,
-    )
+    await config.update("enableSmartInlineTaskKeybinding", false, vscode.ConfigurationTarget.Global)
     await config.update("enableChatAutocomplete", false, vscode.ConfigurationTarget.Global)
     return { item: "Autocomplete settings", category: "settings", status: "success" }
   } catch (err) {

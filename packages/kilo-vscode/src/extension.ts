@@ -14,6 +14,7 @@ import { SettingsEditorProvider } from "./SettingsEditorProvider"
 import { SubAgentViewerProvider } from "./SubAgentViewerProvider"
 import { EXTENSION_DISPLAY_NAME } from "./constants"
 import { KiloConnectionService } from "./services/cli-backend"
+import { AttentionService, showOSNotification } from "./services/attention" // testagent_change
 import { formatWebUiLink, sessionPath } from "./services/cli-backend/share-link" // testagent_change - copy web UI share link
 import { registerAutocompleteProvider } from "./services/autocomplete"
 import { ensureBackendForAutocomplete } from "./services/autocomplete/ensure-backend"
@@ -174,6 +175,32 @@ export function activate(context: vscode.ExtensionContext) {
     connectionService,
     context.globalStorageUri.fsPath,
   )
+  // testagent_change start - native attention notifications (sound + OS toast + "Show"
+  // action). Subscribes to the shared SSE stream once, so all provider instances are
+  // covered and cross-instance dedup is unnecessary.
+  const attention = new AttentionService(connectionService, {
+    details: async (sessionID, directory) => {
+      const dir = directory ?? (await provider.resolveSessionDirectory(sessionID))
+      const workspace = dir
+        ? (vscode.workspace.getWorkspaceFolder(vscode.Uri.file(dir))?.name ?? path.basename(dir))
+        : (vscode.workspace.name ?? undefined)
+      const config = connectionService.getServerConfig()
+      if (!config) return { workspace }
+      const session = await connectionService
+        .getClient()
+        .session.get({ sessionID, ...(dir ? { directory: dir } : {}) })
+        .catch(() => undefined)
+      const title = session?.data?.title
+      return { workspace, session: title || undefined }
+    },
+    focused: () => vscode.window.state.focused,
+    visible: (sessionID) => connectionService.isVisible(sessionID),
+    os: showOSNotification,
+    show: async () => {
+      await vscode.commands.executeCommand("testagent.new.focus")
+    },
+  })
+  context.subscriptions.push(attention)
   context.subscriptions.push(agentManagerProvider)
 
   // Wire "Continue in Worktree" from sidebar → Agent Manager

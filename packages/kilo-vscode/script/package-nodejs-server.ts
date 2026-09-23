@@ -245,10 +245,8 @@ if (!skipVsix) {
   // Step 5: Package VSIX
   console.log("Step 5: Packaging VSIX...")
   // testagent_change - support target platform for VSIX naming
-  const vsixName = targetPlatform
-    ? `testagent-nodejs-tscode-${targetPlatform}.vsix`
-    : "testagent-nodejs-tscode.vsix"
-  
+  const vsixName = targetPlatform ? `testagent-nodejs-tscode-${targetPlatform}.vsix` : "testagent-nodejs-tscode.vsix"
+
   // Build vsce command with proper argument handling
   if (targetPlatform) {
     await $`cd ${ROOT} && npx @vscode/vsce package --no-dependencies --target ${targetPlatform} -o ${vsixName}`
@@ -260,8 +258,6 @@ if (!skipVsix) {
 console.log("\n✅ Node.js Server VSIX build complete!")
 console.log(`   Server dir: ${TARGET}`)
 if (!skipVsix) {
-  const vsixName = targetPlatform
-    ? `testagent-nodejs-tscode-${targetPlatform}.vsix`
-    : "testagent-nodejs-tscode.vsix"
+  const vsixName = targetPlatform ? `testagent-nodejs-tscode-${targetPlatform}.vsix` : "testagent-nodejs-tscode.vsix"
   console.log(`   VSIX: ${join(ROOT, vsixName)}`)
 }

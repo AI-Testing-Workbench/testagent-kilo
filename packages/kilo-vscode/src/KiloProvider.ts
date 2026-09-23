@@ -22,7 +22,8 @@ import { FileIgnoreController } from "./services/autocomplete/shims/FileIgnoreCo
 import { ChatTextAreaAutocomplete } from "./services/autocomplete/chat-autocomplete/ChatTextAreaAutocomplete"
 import { buildWebviewHtml } from "./utils"
 import { TelemetryProxy, type TelemetryPropertiesProvider } from "./services/telemetry"
-import { SystemNotificationService } from "./services/system-notification" // testagent_change
+import { previewSound, testOSNotification } from "./services/attention" // testagent_change
+import { childToParent, parentWithChildren, syncedChildSessions } from "./services/attention/children" // testagent_change
 import {
   sessionToWebview,
   indexProvidersById,
@@ -344,19 +345,8 @@ function extractChatTips(body: unknown): Array<{ id?: string; content: string }>
 // // testagent_change: Structured log channel for config write operations
 // const configLog = vscode.window.createOutputChannel("TestAgent Config", { log: true })
 
-// testagent_change start - shared parent-child session tracking across KiloProvider instances
-// These must be module-level (not instance-level) because permission.asked / question.asked /
-// session.error / session.status events bypass the per-instance trackedSessionIds filter
-// and are dispatched to ALL KiloProvider instances. Only the instance that performed
-// auto-adoption would know the parent-child relationship; others would duplicate notifications
-// or fire completion notifications for child sessions.
-const syncedChildSessions: Set<string> = new Set()
-const parentWithChildren: Set<string> = new Set()
-const childToParent: Map<string, string> = new Map()
-/** Deduplicates notifications across KiloProvider instances — event IDs are
- *  added here when first processed and cleaned up after a short delay. */
-const notifiedEventIds: Set<string> = new Set()
-// testagent_change end
+// testagent_change - shared parent-child session tracking moved to
+// src/services/attention/children.ts so AttentionService sees the same state.
 
 export class KiloProvider implements vscode.WebviewViewProvider, TelemetryPropertiesProvider {
   public static readonly viewType = "testagent.SidebarProvider" // testagent_change
@@ -369,9 +359,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private webview: vscode.Webview | null = null
   private webviewView: vscode.WebviewView | null = null // testagent_change - store view reference for visibility check
 
-  // testagent_change start - System notification service
-  private systemNotification: SystemNotificationService
-  // testagent_change end
   private currentSession: Session | null = null
   /** Remembers the last selected session so /new can stay in the same worktree after clearSession. */
   private contextSessionID: string | undefined
@@ -494,10 +481,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     KiloProvider.instances.add(this) // testagent_change
 
     TelemetryProxy.getInstance().setProvider(this)
-
-    // testagent_change start - Initialize system notification service
-    this.systemNotification = new SystemNotificationService(extensionUri)
-    // testagent_change end
 
     // testagent_change start - provide current session ID for auto-compaction retry abort
     this.connectionService.setCurrentSessionIdGetter(() => this.currentSession?.id)
@@ -1432,6 +1415,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "requestNotificationSettings":
           this.sendNotificationSettings()
           break
+        // testagent_change start - attention sound preview + OS notification test
+        case "testNotification":
+          previewSound(typeof message.sound === "string" ? message.sound : "default")
+          break
+        case "testOSNotification":
+          void this.handleTestOSNotification()
+          break
+        // testagent_change end
         case "requestTimelineSetting":
           this.sendTimelineSetting()
           break
@@ -3309,21 +3300,25 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    */
   private sendNotificationSettings(): void {
     const notifications = vscode.workspace.getConfiguration("testagent.new.notifications")
-    const sounds = vscode.workspace.getConfiguration("testagent.new.sounds")
+    // testagent_change start - attention block, mirroring upstream's settings payload
+    const attention = vscode.workspace.getConfiguration("testagent.new.attention")
     this.postMessage({
       type: "notificationSettingsLoaded",
       settings: {
-        notifyAgent: notifications.get<boolean>("agent", true),
-        notifyPermissions: notifications.get<boolean>("permissions", true),
-        notifyQuestions: notifications.get<boolean>("questions", true),
-        notifyErrors: notifications.get<boolean>("errors", true),
-        notifySubagent: notifications.get<boolean>("subagent", false),
-        notifyZhAnswer: notifications.get<boolean>("zhAnswer", false), // testagent_change
-        soundAgent: sounds.get<string>("agent", "default"),
-        soundPermissions: sounds.get<string>("permissions", "default"),
-        soundErrors: sounds.get<string>("errors", "default"),
+        notifyZhAnswer: notifications.get<boolean>("zhAnswer", false),
+        attentionEnabled: attention.get<boolean>("enabled", false),
+        attentionNotifications: attention.get<boolean>("notifications", true),
+        attentionOSNotifications: attention.get<boolean>("OSNotifications", true),
+        attentionSound: attention.get<string>("sound", "default"),
+        osNotificationsAvailable: ["win32", "darwin", "linux"].includes(process.platform),
       },
     })
+    // testagent_change end
+  }
+
+  private async handleTestOSNotification(): Promise<void> {
+    const result = await testOSNotification()
+    this.postMessage({ type: "osNotificationTestResult", ok: result.ok, error: result.error })
   }
 
   private sendTimelineSetting(): void {
@@ -4453,237 +4448,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     // testagent_change end
   }
 
-  // testagent_change start - notification methods
-  /**
-   * Show notification when agent completes a task (transitions from busy to idle).
-   * Only shows if:
-   * - Webview is not visible
-   * - Notification setting is enabled
-   */
-  private maybeShowAgentCompletionNotification(
-    sessionID: string,
-    prevStatus: SessionStatus["type"] | undefined,
-    reason: string | undefined,
-  ): void {
-    // Only notify on busy → idle transition with reason "completed"
-    if (prevStatus !== "busy" || reason !== "completed") {
-      return
-    }
-
-    console.log("[TestAgent] ✅ Step 1: Is busy→idle transition")
-
-    // Only notify if this provider is tracking the session
-    // This prevents duplicate notifications when multiple KiloProvider instances exist
-    // (sidebar, settings panel, tabs, etc.)
-    if (!this.trackedSessionIds.has(sessionID)) {
-      console.log("[TestAgent] ❌ Session not tracked by this provider, skipping notification")
-      return
-    }
-
-    console.log("[TestAgent] ✅ Step 2: Session is tracked by this provider")
-
-    if (syncedChildSessions.has(sessionID)) {
-      console.log("[TestAgent] ❌ Child session completed, skipping notification")
-      return
-    }
-
-    console.log("[TestAgent] ✅ Step 3: Session is not a child session")
-
-    // Check if notification is enabled
-    const notifications = vscode.workspace.getConfiguration("testagent.new.notifications")
-    const notifyAgent = notifications.get<boolean>("agent", true)
-    console.log("[TestAgent] 📋 Notification setting:", notifyAgent)
-
-    if (!notifyAgent) {
-      console.log("[TestAgent] ❌ Notification disabled in settings")
-      return
-    }
-
-    // Get task name from current session
-    let taskName = "任务"
-
-    // Try to get from currentSession first
-    if (this.currentSession?.id === sessionID && this.currentSession.title) {
-      taskName = this.currentSession.title
-      console.log("[TestAgent] 📋 Task name from currentSession:", taskName)
-    } else if (this.client) {
-      // If not available, try to fetch it asynchronously (don't wait)
-      this.client.session
-        .get({ sessionID })
-        .then((r) => {
-          if (r.data?.title) {
-            console.log("[TestAgent] 📋 Task name from API:", r.data.title)
-          }
-        })
-        .catch(() => {})
-    }
-
-    // Show system notification with task name
-    this.systemNotification.notify({
-      title: this.currentSession?.title ?? "TestAgent",
-      message: `${taskName}`,
-      type: "info",
-      onClick: () => this.revealWebview(),
-    })
-
-    console.log("[TestAgent] 📢 Notification method called")
-
-    // Play sound if configured
-    this.playNotificationSound("agent")
-  }
-
-  /**
-   * Show notification when permission is requested.
-   * Only shows if:
-   * - Webview is not visible
-   * - Notification setting is enabled
-   */
-  private maybeShowPermissionNotification(sessionID: string, permission: string): void {
-    // Check if notification is enabled
-    const notifications = vscode.workspace.getConfiguration("testagent.new.notifications")
-    const notifyPermissions = notifications.get<boolean>("permissions", true)
-    if (!notifyPermissions) return
-
-    const isChild = syncedChildSessions.has(sessionID)
-    // Subagent notifications are opt-in (default off)
-    if (isChild) {
-      const notifySubagent = notifications.get<boolean>("subagent", true)
-      if (!notifySubagent) return
-    }
-
-    const prefix = isChild ? "[子任务] " : ""
-    const title = isChild ? "TestAgent" : (this.currentSession?.title ?? "TestAgent")
-
-    console.log("[TestAgent] ✅ Showing permission notification")
-
-    this.systemNotification.notify({
-      title,
-      message: `${prefix}需要权限：${permission}`,
-      type: "warning",
-      onClick: () => this.revealWebview(),
-    })
-
-    // Play sound if configured
-    this.playNotificationSound("permissions")
-  }
-
-  /**
-   * Show notification when the agent asks a question.
-   * Only shows if:
-   * - Webview is not visible
-   * - Notification setting is enabled
-   */
-  private maybeShowQuestionNotification(sessionID: string, question: string): void {
-    // Check if notification is enabled
-    const notifications = vscode.workspace.getConfiguration("testagent.new.notifications")
-    const notifyQuestions = notifications.get<boolean>("questions", true)
-    if (!notifyQuestions) return
-
-    const isChild = syncedChildSessions.has(sessionID)
-    if (isChild) {
-      const notifySubagent = notifications.get<boolean>("subagent", true)
-      if (!notifySubagent) return
-    }
-
-    const prefix = isChild ? "[子任务] " : ""
-    const title = isChild ? "TestAgent" : (this.currentSession?.title ?? "TestAgent")
-
-    console.log("[TestAgent] ✅ Showing question notification")
-
-    this.systemNotification.notify({
-      title,
-      message: `${prefix}需要选择：${question}`,
-      type: "info",
-      onClick: () => this.revealWebview(),
-    })
-
-    // Play sound if configured
-    this.playNotificationSound("questions")
-  }
-
-  /**
-   * Show notification when an error occurs.
-   * Only shows if:
-   * - Webview is not visible
-   * - Notification setting is enabled
-   */
-  private maybeShowErrorNotification(sessionID: string, error: string): void {
-    // Check if notification is enabled
-    const notifications = vscode.workspace.getConfiguration("testagent.new.notifications")
-    const notifyErrors = notifications.get<boolean>("errors", true)
-    if (!notifyErrors) return
-
-    const isChild = syncedChildSessions.has(sessionID)
-    if (isChild) {
-      const notifySubagent = notifications.get<boolean>("subagent", true)
-      if (!notifySubagent) return
-    }
-
-    const prefix = isChild ? "[子任务] " : ""
-    const title = isChild ? "TestAgent" : (this.currentSession?.title ?? "TestAgent")
-
-    console.log("[TestAgent] ✅ Showing error notification")
-
-    this.systemNotification.notify({
-      title,
-      message: `${prefix}发生错误：${error}`,
-      type: "error",
-      onClick: () => this.revealWebview(),
-    })
-
-    // Play sound if configured
-    this.playNotificationSound("errors")
-  }
-
-  /**
-   * Check if the webview is currently visible (sidebar or panel).
-   */
-  private isWebviewVisible(): boolean {
-    // For sidebar, check the actual visibility of the webviewView
-    if (this.webviewView) {
-      const visible = this.webviewView.visible
-      console.log("[TestAgent] 👁️ isWebviewVisible check (sidebar):", {
-        hasView: true,
-        visible,
-      })
-      return visible
-    }
-
-    // Fallback: if no view reference, assume visible if webview exists
-    const fallback = this.webview !== null && this.isWebviewReady
-    console.log("[TestAgent] 👁️ isWebviewVisible check (fallback):", {
-      hasWebview: this.webview !== null,
-      isReady: this.isWebviewReady,
-      result: fallback,
-    })
-    return fallback
-  }
-
-  /**
-   * Reveal the webview (sidebar or panel).
-   */
-  private revealWebview(): void {
-    // Focus the TestAgent sidebar view
-    vscode.commands.executeCommand("testagent.new.focus")
-  }
-
-  /**
-   * Play notification sound based on user settings.
-   * Currently only logs - actual sound playback would require audio files.
-   */
-  private playNotificationSound(type: "agent" | "permissions" | "questions" | "errors"): void {
-    const sounds = vscode.workspace.getConfiguration("testagent.new.sounds")
-    const sound = sounds.get<string>(type, "default")
-
-    if (sound === "none") return
-
-    // TODO: Implement actual sound playback
-    // This would require:
-    // 1. Audio files in the extension
-    // 2. A way to play them (e.g., via webview or native API)
-    console.log(`[TestAgent] Would play ${type} notification sound: ${sound}`)
-  }
-  // testagent_change end
+  // testagent_change - task attention notifications (completion/permission/question/error)
+  // are delivered by AttentionService (src/services/attention) on the shared
+  // KiloConnectionService event stream; the webview messages below only serve the
+  // settings page's sound preview and OS-notification test button.
 
   /**
    * Reset all "testagent.new.*" extension settings to their defaults by reading
@@ -4910,7 +4678,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     // busy-session warning on Save.
     if (event.type === "session.status") {
       const sid = event.properties.sessionID
-      const prevStatus = this.sessionStatusMap.get(sid)
       const newStatus = event.properties.status.type
       this.sessionStatusMap.set(sid, newStatus)
       const msg = mapSSEEventToWebviewMessage(event, sid)
@@ -4918,35 +4685,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         this.streams.flush(sid)
         this.postMessage(msg)
       }
-      // testagent_change start - show notification when agent completes
-      if (newStatus === "idle") {
-        const reason = (event.properties.status as { reason?: string }).reason
-        // testagent_change start - 子session idle时清理父session的 parentWithChildren 标记，
-        // 让父session后续完成时能正常触发通知
-        const parent = childToParent.get(sid)
-        if (parent) {
-          parentWithChildren.delete(parent)
-          if (reason === "user_abort") {
-            console.log("[TestAgent]  🧹 Child abort cleanup:", {
-              childId: sid,
-              parent,
-              parentWithChildrenSize: parentWithChildren.size,
-            })
-          }
-        }
-        // testagent_change end
-        // Deduplicate completion notifications across KiloProvider instances
-        if (!notifiedEventIds.has(event.id)) {
-          notifiedEventIds.add(event.id)
-          setTimeout(() => notifiedEventIds.delete(event.id), 1000)
-          // Skip notifications for child/sub-agent sessions
-          // Also skip if the parent has children — its idle may be child-result related
-          if (!syncedChildSessions.has(sid) && !childToParent.has(sid) && !parentWithChildren.has(sid)) {
-            this.maybeShowAgentCompletionNotification(sid, prevStatus, reason)
-          }
-        }
-      }
-      // testagent_change end
       return
     }
 
@@ -4970,83 +4708,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
     // testagent_change end
 
-    // testagent_change start - handle permission.asked events for notifications
-    // Note: no early return here — the event must also be forwarded to the webview
-    // via the normal mapSSEEventToWebviewMessage flow below.
-    if (event.type === "permission.asked") {
-      const sid = event.properties.sessionID
-      const permission = event.properties.permission
-      if (sid && (this.trackedSessionIds.has(sid) || childToParent.has(sid))) {
-        // Deduplicate notification across KiloProvider instances — no early return,
-        // the event must also be forwarded to the webview below.
-        if (!notifiedEventIds.has(event.id)) {
-          notifiedEventIds.add(event.id)
-          setTimeout(() => notifiedEventIds.delete(event.id), 1000)
-          this.maybeShowPermissionNotification(sid, permission)
-        }
-      }
-    }
-    // testagent_change end
-
-    // testagent_change start - handle question.asked events for notifications
-    // Note: no early return here — the event must also be forwarded to the webview
-    // via the normal mapSSEEventToWebviewMessage flow below.
-    if (event.type === "question.asked") {
-      const sid = event.properties.sessionID
-      const qs = event.properties.questions
-      if (sid && qs && qs.length > 0 && (this.trackedSessionIds.has(sid) || childToParent.has(sid))) {
-        // Deduplicate notification across KiloProvider instances — no early return,
-        // the event must also be forwarded to the webview below.
-        if (!notifiedEventIds.has(event.id)) {
-          notifiedEventIds.add(event.id)
-          setTimeout(() => notifiedEventIds.delete(event.id), 1000)
-
-          // When multiple questions are asked, combine them into a summary
-          const header =
-            qs.length > 1
-              ? qs.map((q: { header?: string; question?: string }) => q.header || q.question).join(", ")
-              : qs[0].header || qs[0].question
-          this.maybeShowQuestionNotification(sid, header)
-        }
-      }
-    }
-    // testagent_change end
-
-    // testagent_change start - handle session.error events for notifications
+    // testagent_change start - session errors are notified by AttentionService; errors
+    // without a tracked session (e.g. tools/skills load failures) still surface a config warning.
     if (event.type === "session.error") {
       const sid = event.properties.sessionID
-      const error = event.properties.error
-      const errorMsg =
-        typeof error === "string"
-          ? error
-          : typeof error === "object" && error !== null && "data" in error
-            ? typeof error.data === "object" &&
-              error.data !== null &&
-              "message" in error.data &&
-              typeof error.data.message === "string"
-              ? error.data.message
-              : "发生错误"
-            : "发生错误"
-
-      if (sid && (this.trackedSessionIds.has(sid) || childToParent.has(sid))) {
-        // Deduplicate across KiloProvider instances
-        if (notifiedEventIds.has(event.id)) return
-        notifiedEventIds.add(event.id)
-        setTimeout(() => notifiedEventIds.delete(event.id), 1000)
-
-        // Skip notification for MessageAbortedError or AbortError (user-initiated abort is not an error)
-        const isAbortError =
-          typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          ((error.name as string) === "MessageAbortedError" || (error.name as string) === "AbortError")
-        if (isAbortError) {
-          return
-        }
-
-        this.maybeShowErrorNotification(sid, errorMsg)
-      } else if (errorMsg) {
-        // 没有 sessionID 的错误（如 tools/skills 加载失败），作为 config 警告展示
+      if (!(sid && (this.trackedSessionIds.has(sid) || childToParent.has(sid)))) {
         this.configWarningsShown = false
         void this.checkConfigWarnings("session-error")
       }

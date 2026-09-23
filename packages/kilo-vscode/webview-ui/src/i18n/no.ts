@@ -699,13 +699,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Feil",
   "settings.general.notifications.errors.description": "Vis systemvarsel når det oppstår en feil",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Spill av lyd når agenten er ferdig eller trenger oppmerksomhet",
-  "settings.general.sounds.permissions.title": "Tillatelser",
-  "settings.general.sounds.permissions.description": "Spill av lyd når en tillatelse er påkrevd",
-  "settings.general.sounds.errors.title": "Feil",
-  "settings.general.sounds.errors.description": "Spill av lyd når det oppstår en feil",
-
   "settings.shortcuts.title": "Tastatursnarveier",
   "settings.shortcuts.reset.button": "Tilbakestill til standard",
   "settings.shortcuts.reset.toast.title": "Snarveier tilbakestilt",
@@ -1079,21 +1072,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "Bruk en smart tastbinding for å utløse innebygde oppgaver",
   "settings.autocomplete.chatAutocomplete.title": "Aktiver chat-autofullføring",
   "settings.autocomplete.chatAutocomplete.description": "Vis autofullføringsforslag i chatfeltet",
-  "settings.notifications.agent.title": "Agentfullføring",
-  "settings.notifications.agent.description": "Vis varsling når agenten fullfører en oppgave",
-  "settings.notifications.permissions.title": "Tillatelsesforespørsler",
-  "settings.notifications.permissions.description": "Vis varsling ved tillatelsesforespørsler",
-  "settings.notifications.errors.title": "Feil",
-  "settings.notifications.errors.description": "Vis varsling ved feil",
   "settings.notifications.sounds": "Lyder",
-  "settings.notifications.agentSound.title": "Agentfullføringslyd",
-  "settings.notifications.agentSound.description": "Lyd ved agentfullføring",
-  "settings.notifications.permSound.title": "Tillatelsesforespørselslyd",
-  "settings.notifications.permSound.description": "Lyd ved tillatelsesforespørsler",
-  "settings.notifications.errorSound.title": "Feillyd",
-  "settings.notifications.errorSound.description": "Lyd ved feil",
   "settings.notifications.sound.default": "Standard",
-  "settings.notifications.sound.none": "Ingen",
   "settings.experimental.share.title": "Delingsmodus",
   "settings.experimental.share.description": "Oppførsel for sesjonsdeling",
   "settings.experimental.share.manual": "Manuell",
@@ -1425,4 +1405,24 @@ export const dict = {
   "notifications.action.close": "Lukk",
   "notifications.action.tryModel": "Prøv {{model}}",
   "notifications.action.tryModelGeneric": "Prøv modell",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Aktiver lydvarsler",
+  "settings.notifications.enable.description":
+    "Spill av lyder når økter fullføres, det oppstår en feil eller det trengs innspill fra deg",
+  "settings.notifications.workbench.title": "Aktiver VS Code-varsler",
+  "settings.notifications.workbench.description":
+    "Vis VS Code-varsler når Kilo fullfører en oppgave eller trenger innspill fra deg",
+  "settings.notifications.os.title": "Aktiver OS-varsler",
+  "settings.notifications.os.description":
+    "Vis opprinnelige operativsystemvarsler når Kilo fullfører en oppgave eller trenger innspill fra deg mens VS Code ikke er aktiv.",
+  "settings.notifications.testSound": "Test",
+  "settings.notifications.testOS": "Test",
+  "settings.notifications.testOS.testing": "Sender testvarsel…",
+  "settings.notifications.testOS.success": "Testvarsel sendt.",
+  "settings.notifications.testOS.error": "Testvarsel mislyktes",
+  "settings.notifications.sound.system": "System",
+  "settings.notifications.sound.description":
+    "Standardvalget bruker forskjellige lyder for fullføring, innspill og feil. Andre valg bruker én lyd for alle hendelser.",
+  // testagent_change end
 } satisfies Partial<Record<Keys, string>>

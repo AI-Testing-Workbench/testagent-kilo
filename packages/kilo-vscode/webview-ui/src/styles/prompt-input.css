@@ -589,7 +589,6 @@
   background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.1));
 }
 
-
 /* ============================================
    Session Info Tooltip
    ============================================ */
@@ -665,7 +664,7 @@
 .session-info-tooltip-footer {
   display: flex;
   justify-content: center;
-  margin:4px 0;
+  margin: 4px 0;
 }
 
 /* testagent_change start - YOLO 模式开关 */

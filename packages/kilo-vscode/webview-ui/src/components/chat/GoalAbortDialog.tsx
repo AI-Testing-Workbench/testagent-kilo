@@ -6,7 +6,7 @@ import { useSession } from "../../context/session"
 type GoalAbortDialogProps = {
   sessionID: string
   onClose: () => void
-  onConfirm: () => void  // Called to execute the actual abort
+  onConfirm: () => void // Called to execute the actual abort
 }
 
 export const GoalAbortDialog = (props: GoalAbortDialogProps) => {

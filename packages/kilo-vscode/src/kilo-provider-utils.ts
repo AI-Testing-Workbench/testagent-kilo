@@ -84,9 +84,10 @@ export function getConfigErrorMessage(error: unknown): string {
   if (!error || typeof error !== "object") return getErrorMessage(error)
   const obj = error as Record<string, unknown>
   // SDK throwOnError shape: { error: { data: { path, message } } }
-  const data = (obj as { error?: { data?: { path?: string; message?: string } } }).error?.data
-    ?? (obj.data as { path?: string; message?: string } | undefined)
-    ?? (obj as { data?: { path?: string; message?: string } }).data
+  const data =
+    (obj as { error?: { data?: { path?: string; message?: string } } }).error?.data ??
+    (obj.data as { path?: string; message?: string } | undefined) ??
+    (obj as { data?: { path?: string; message?: string } }).data
   if (data?.path && data?.message) {
     return `Config file at ${data.path} is not valid JSON(C):\n${data.message}`
   }

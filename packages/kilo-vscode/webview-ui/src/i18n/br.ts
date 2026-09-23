@@ -696,13 +696,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Erros",
   "settings.general.notifications.errors.description": "Mostrar notificação do sistema quando ocorrer um erro",
 
-  "settings.general.sounds.agent.title": "Agente",
-  "settings.general.sounds.agent.description": "Reproduzir som quando o agente estiver completo ou precisar de atenção",
-  "settings.general.sounds.permissions.title": "Permissões",
-  "settings.general.sounds.permissions.description": "Reproduzir som quando uma permissão for necessária",
-  "settings.general.sounds.errors.title": "Erros",
-  "settings.general.sounds.errors.description": "Reproduzir som quando ocorrer um erro",
-
   "settings.shortcuts.title": "Atalhos de teclado",
   "settings.shortcuts.reset.button": "Redefinir para padrões",
   "settings.shortcuts.reset.toast.title": "Atalhos redefinidos",
@@ -1082,21 +1075,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "Usar um atalho inteligente para acionar tarefas inline",
   "settings.autocomplete.chatAutocomplete.title": "Ativar autocompletar do chat",
   "settings.autocomplete.chatAutocomplete.description": "Mostrar sugestões de autocompletar no campo de chat",
-  "settings.notifications.agent.title": "Conclusão do agente",
-  "settings.notifications.agent.description": "Mostrar notificação quando o agente conclui uma tarefa",
-  "settings.notifications.permissions.title": "Solicitações de permissão",
-  "settings.notifications.permissions.description": "Mostrar notificação em solicitações de permissão",
-  "settings.notifications.errors.title": "Erros",
-  "settings.notifications.errors.description": "Mostrar notificação em erros",
   "settings.notifications.sounds": "Sons",
-  "settings.notifications.agentSound.title": "Som de conclusão do agente",
-  "settings.notifications.agentSound.description": "Som ao concluir o agente",
-  "settings.notifications.permSound.title": "Som de solicitação de permissão",
-  "settings.notifications.permSound.description": "Som em solicitações de permissão",
-  "settings.notifications.errorSound.title": "Som de erro",
-  "settings.notifications.errorSound.description": "Som em erros",
   "settings.notifications.sound.default": "Padrão",
-  "settings.notifications.sound.none": "Nenhum",
   "settings.experimental.share.title": "Modo de compartilhamento",
   "settings.experimental.share.description": "Comportamento do compartilhamento de sessão",
   "settings.experimental.share.manual": "Manual",
@@ -1440,4 +1420,24 @@ export const dict = {
   "notifications.action.close": "Fechar",
   "notifications.action.tryModel": "Experimentar {{model}}",
   "notifications.action.tryModelGeneric": "Experimentar modelo",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Ativar notificações sonoras",
+  "settings.notifications.enable.description":
+    "Reproduzir sons quando as sessões forem concluídas, ocorrer um erro ou sua interação for necessária",
+  "settings.notifications.workbench.title": "Ativar notificações do VS Code",
+  "settings.notifications.workbench.description":
+    "Mostrar notificações do VS Code quando o Kilo concluir uma tarefa ou precisar da sua interação",
+  "settings.notifications.os.title": "Ativar notificações do sistema operacional",
+  "settings.notifications.os.description":
+    "Mostrar alertas nativos de notificação do sistema operacional quando o Kilo concluir uma tarefa ou precisar da sua interação enquanto o VS Code não estiver ativo.",
+  "settings.notifications.testSound": "Testar",
+  "settings.notifications.testOS": "Testar",
+  "settings.notifications.testOS.testing": "Enviando notificação de teste…",
+  "settings.notifications.testOS.success": "Notificação de teste enviada.",
+  "settings.notifications.testOS.error": "Falha ao enviar a notificação de teste",
+  "settings.notifications.sound.system": "Sistema",
+  "settings.notifications.sound.description":
+    "A opção padrão usa sons diferentes para conclusão, interação e erros. As outras opções usam um único som para todos os eventos.",
+  // testagent_change end
 }

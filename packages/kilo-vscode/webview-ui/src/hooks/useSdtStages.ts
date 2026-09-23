@@ -80,9 +80,7 @@ export function useSdtStages(vscode: VSCodeContext, sessionID?: () => string | u
     stagesIndex()
     if (typeof document === "undefined") return
     queueMicrotask(() => {
-      const el = document.querySelector(
-        ".stages-dropdown .stages-item--active",
-      ) as HTMLElement | null
+      const el = document.querySelector(".stages-dropdown .stages-item--active") as HTMLElement | null
       el?.scrollIntoView({ block: "nearest" })
     })
   })
@@ -171,7 +169,7 @@ export function useSdtStages(vscode: VSCodeContext, sessionID?: () => string | u
   const onInput = (val: string, _cursor: number) => {
     // 仅当 /sdt-run 后面没有参数时（刚选择命令/刚输入完），才触发下拉列表
     if (SDT_RUN_PATTERN.test(val)) {
-      const rest = val.trim().slice('/sdt-run'.length).trim()
+      const rest = val.trim().slice("/sdt-run".length).trim()
       if (rest.length > 0) {
         // 已经有阶段参数了（用户已选择了一个 stage 或在手动输入），关闭下拉框
         if (showStages()) closeStages()

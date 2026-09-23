@@ -21,7 +21,9 @@ const SettingsRow: Component<{ title: string; description?: string; last?: boole
         {props.title}
       </div>
       {props.description !== null && props.description !== undefined && (
-        <div data-slot="settings-row-label-subtitle" title={props.description}>{props.description}</div>
+        <div data-slot="settings-row-label-subtitle" title={props.description}>
+          {props.description}
+        </div>
       )}
     </div>
     <div data-slot="settings-row-input">{props.children}</div>

@@ -700,13 +700,6 @@ export const dict = {
   "settings.general.notifications.errors.title": "Greške",
   "settings.general.notifications.errors.description": "Prikaži sistemsku obavijest kada dođe do greške",
 
-  "settings.general.sounds.agent.title": "Agent",
-  "settings.general.sounds.agent.description": "Pusti zvuk kada agent završi ili zahtijeva pažnju",
-  "settings.general.sounds.permissions.title": "Dozvole",
-  "settings.general.sounds.permissions.description": "Pusti zvuk kada je potrebna dozvola",
-  "settings.general.sounds.errors.title": "Greške",
-  "settings.general.sounds.errors.description": "Pusti zvuk kada dođe do greške",
-
   "settings.shortcuts.title": "Prečice na tastaturi",
   "settings.shortcuts.reset.button": "Vrati na podrazumijevano",
   "settings.shortcuts.reset.toast.title": "Prečice resetovane",
@@ -1082,21 +1075,8 @@ export const dict = {
   "settings.autocomplete.smartKeybinding.description": "Koristi pametnu prečicu za pokretanje inline zadataka",
   "settings.autocomplete.chatAutocomplete.title": "Omogući automatsko dovršavanje chata",
   "settings.autocomplete.chatAutocomplete.description": "Prikaži prijedloge automatskog dovršavanja u polju chata",
-  "settings.notifications.agent.title": "Završetak agenta",
-  "settings.notifications.agent.description": "Prikaži obavijest kada agent završi zadatak",
-  "settings.notifications.permissions.title": "Zahtjevi za dozvolu",
-  "settings.notifications.permissions.description": "Prikaži obavijest pri zahtjevima za dozvolu",
-  "settings.notifications.errors.title": "Greške",
-  "settings.notifications.errors.description": "Prikaži obavijest pri greškama",
   "settings.notifications.sounds": "Zvukovi",
-  "settings.notifications.agentSound.title": "Zvuk završetka agenta",
-  "settings.notifications.agentSound.description": "Zvuk pri završetku agenta",
-  "settings.notifications.permSound.title": "Zvuk zahtjeva za dozvolu",
-  "settings.notifications.permSound.description": "Zvuk pri zahtjevima za dozvolu",
-  "settings.notifications.errorSound.title": "Zvuk greške",
-  "settings.notifications.errorSound.description": "Zvuk pri greškama",
   "settings.notifications.sound.default": "Zadano",
-  "settings.notifications.sound.none": "Ništa",
   "settings.experimental.share.title": "Način dijeljenja",
   "settings.experimental.share.description": "Ponašanje dijeljenja sesije",
   "settings.experimental.share.manual": "Ručno",
@@ -1436,4 +1416,24 @@ export const dict = {
   "notifications.action.close": "Zatvori",
   "notifications.action.tryModel": "Probaj {{model}}",
   "notifications.action.tryModelGeneric": "Probaj model",
+
+  // testagent_change start - attention notification settings (ported from upstream)
+  "settings.notifications.enable.title": "Omogući zvučne obavijesti",
+  "settings.notifications.enable.description":
+    "Reproduciraj zvukove kada se sesije završe, naiđu na grešku ili trebaju vaš unos",
+  "settings.notifications.workbench.title": "Omogući VS Code obavijesti",
+  "settings.notifications.workbench.description":
+    "Prikaži VS Code obavijesti kada Kilo završi zadatak ili treba vaš unos",
+  "settings.notifications.os.title": "Omogući obavijesti operativnog sistema",
+  "settings.notifications.os.description":
+    "Prikaži izvorna obavještenja operativnog sistema kada Kilo završi zadatak ili treba vaš unos dok VS Code nije aktivan.",
+  "settings.notifications.testSound": "Testiraj",
+  "settings.notifications.testOS": "Testiraj",
+  "settings.notifications.testOS.testing": "Slanje testnog obavještenja…",
+  "settings.notifications.testOS.success": "Testno obavještenje je poslano.",
+  "settings.notifications.testOS.error": "Slanje testnog obavještenja nije uspjelo",
+  "settings.notifications.sound.system": "Sistem",
+  "settings.notifications.sound.description":
+    "Zadana opcija koristi različite zvukove za završetak, unos i greške. Ostale opcije koriste jedan zvuk za sve događaje.",
+  // testagent_change end
 }
