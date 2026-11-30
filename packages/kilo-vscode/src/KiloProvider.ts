@@ -463,6 +463,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private trackedSessionIds: Set<string> = new Set()
   /** Tracks the latest status for each session, used to warn before destructive config operations. */
   private sessionStatusMap = new Map<string, SessionStatus["type"]>()
+  // testagent_change start - 僵尸 busy 兜底:本地存在非 idle 会话时定期与服务端对账
+  private statusPoller: ReturnType<typeof setInterval> | undefined
+  // testagent_change end
   /** Per-session directory overrides (e.g., worktree paths registered by AgentManagerProvider). */
   private sessionDirectories = new Map<string, string>()
   /** Project ID for the current workspace, used to filter out sessions from other repositories. */
@@ -2005,6 +2008,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             // window leave the webview thinking the session is still busy.
             await this.reconcileSessionStatusesOnReconnect()
             // testagent_change end
+            // testagent_change start - busy 会话的持续对账,覆盖 SSE 未断开但服务端状态丢失的场景
+            this.startStatusPoller()
+            // testagent_change end
             await this.flushPendingSessionRefresh("sse-connected")
             this.recoverPendingPrompts()
           } catch (error) {
@@ -3400,6 +3406,21 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       console.error("[TestAgent]  Failed to reconcile session statuses on reconnect:", error)
     }
   }
+
+  // testagent_change start - 定期对账:instance.dispose/服务端状态丢失但 SSE 未断开时,
+  // 本地 busy 会成僵尸状态(计时器永远走)。仅在存在非 idle 会话时发一次轻量 GET。
+  private startStatusPoller(): void {
+    if (this.statusPoller) clearInterval(this.statusPoller)
+    this.statusPoller = setInterval(() => {
+      for (const status of this.sessionStatusMap.values()) {
+        if (status !== "idle") {
+          void this.reconcileSessionStatusesOnReconnect()
+          return
+        }
+      }
+    }, 60_000)
+  }
+  // testagent_change end
 
   /**
    * Reconcile the status of a single session after operations like abort.
@@ -5191,6 +5212,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       // 检查配置警告（含 init-late / init-late-timeout 异步兜底）。
       // 复用 doInitializeConnection 全流程，避免手动重复。
       await this.initializeConnection()
+      // testagent_change start - 重启/实例销毁后强制对账,清除可能残留的 busy 僵尸状态
+      await this.reconcileSessionStatusesOnReconnect()
+      // testagent_change end
       vscode.window.showInformationMessage("TestAgent 后端服务已重启，配置已重新加载")
     } catch (e) {
       console.error("[TestAgent] restartServer failed:", e)
@@ -5813,6 +5837,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.unsubscribeRemote?.()
     this.focusSession()
     this.statsPoller?.stop()
+    if (this.statusPoller) clearInterval(this.statusPoller) // testagent_change
     this.statsGitOps?.dispose()
     this.unsubscribeEvent?.()
     this.unsubscribeState?.()

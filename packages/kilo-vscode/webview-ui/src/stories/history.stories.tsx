@@ -122,6 +122,7 @@ const WithSessions: ParentComponent<{ sessions?: typeof mockSessions }> = (props
     statusInfo: () => ({ type: "idle" }),
     statusText: () => undefined,
     busySince: () => undefined,
+    stalledFor: () => undefined, // testagent_change
     loading: () => false,
     messages: () => [],
     userMessages: () => [],

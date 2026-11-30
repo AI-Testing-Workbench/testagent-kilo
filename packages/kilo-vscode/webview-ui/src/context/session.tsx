@@ -142,6 +142,7 @@ interface SessionContextValue {
   statusInfo: Accessor<SessionStatusInfo>
   statusText: Accessor<string | undefined>
   busySince: Accessor<number | undefined>
+  stalledFor: Accessor<number | undefined> // testagent_change - 疑似断流静默秒数
   anyBusy: Accessor<boolean>
   loading: Accessor<boolean>
   loadingOlderMessages: Accessor<boolean>
@@ -330,6 +331,9 @@ export const SessionProvider: ParentComponent = (props) => {
   // Per-session status map — keyed by sessionID
   const [statusMap, setStatusMap] = createStore<Record<string, SessionStatusInfo>>({})
   const [busySinceMap, setBusySinceMap] = createStore<Record<string, number>>({})
+  // testagent_change start - 无活动看门狗:每个 session 最后一次收到 part 事件的时间
+  const [lastActivityMap, setLastActivityMap] = createStore<Record<string, number>>({})
+  // testagent_change end
 
   const idle: SessionStatusInfo = { type: "idle" }
 
@@ -1323,6 +1327,11 @@ export const SessionProvider: ParentComponent = (props) => {
 
     if (sessionID) patchPage(sessionID, { lastMutation: "update" })
 
+    // testagent_change start - 看门狗活性信号:任何 part 事件(含 delta)都刷新该 session 的最后活动时间
+    const activityID = part.sessionID ?? sessionID
+    if (activityID) setLastActivityMap(activityID, Date.now())
+    // testagent_change end
+
     // If the stash has parts for this message, hydrate them first so the
     // SSE update merges into the full part list rather than an empty array.
     const stashed = stash.peek(effectiveMessageID)
@@ -1380,9 +1389,15 @@ export const SessionProvider: ParentComponent = (props) => {
     // Track busy start time
     if (prev.type === "idle" && newStatus !== "idle") {
       setBusySinceMap(sessionID, Date.now())
+      setLastActivityMap(sessionID, Date.now()) // testagent_change - 看门狗基线
     }
     if (newStatus === "idle") {
       setBusySinceMap(
+        produce((map) => {
+          delete map[sessionID]
+        }),
+      )
+      setLastActivityMap( // testagent_change
         produce((map) => {
           delete map[sessionID]
         }),
@@ -1761,6 +1776,11 @@ export const SessionProvider: ParentComponent = (props) => {
           delete map[sessionID]
         }),
       )
+      setLastActivityMap( // testagent_change
+        produce((map) => {
+          delete map[sessionID]
+        }),
+      )
       if (currentSessionID() === sessionID) {
         setCurrentSessionID(undefined)
         setLoading(false)
@@ -1879,6 +1899,11 @@ export const SessionProvider: ParentComponent = (props) => {
           delete items[id]
         }),
       )
+      setLastActivityMap( // testagent_change
+        produce((items) => {
+          delete items[id]
+        }),
+      )
       for (const msg of messages) {
         if (msg.parts?.length) setStore("parts", msg.id, msg.parts)
       }
@@ -1969,6 +1994,15 @@ export const SessionProvider: ParentComponent = (props) => {
             delete items[id]
           }),
         )
+      // testagent_change start - 恢复 busy 时给看门狗一个新鲜基线,避免重载后立刻误报
+      if (backup?.busySince !== undefined) setLastActivityMap(id, Date.now())
+      else
+        setLastActivityMap(
+          produce((items) => {
+            delete items[id]
+          }),
+        )
+      // testagent_change end
       if (backup?.page) setPages(id, backup.page)
       else
         setPages(
@@ -2759,6 +2793,29 @@ export const SessionProvider: ParentComponent = (props) => {
     return fallback
   })
 
+  // testagent_change start - 无活动看门狗:busy 且处于 LLM 输出阶段、超过阈值没有收到任何
+  // 该 session 的 part 事件时,视为疑似断流,返回静默秒数,供 WorkingIndicator 降级展示
+  const STALL_MS = 180_000
+  const stalledFor = createMemo<number | undefined>(() => {
+    const id = currentSessionID()
+    if (!id) return undefined
+    if ((statusMap[id] ?? idle).type !== "busy") return undefined
+    const last = lastActivityMap[id]
+    if (!last) return undefined
+    tick()
+    const gap = Date.now() - last
+    if (gap < STALL_MS) return undefined
+    const text = statusText()
+    const llmPhase = [
+      language.t("session.status.writingResponse"),
+      language.t("ui.sessionTurn.status.thinking"),
+      language.t("ui.sessionTurn.status.consideringNextSteps"),
+    ]
+    if (!text || !llmPhase.includes(text)) return undefined
+    return Math.floor(gap / 1000)
+  })
+  // testagent_change end
+
   const contextUsage = createMemo<ContextUsage | undefined>(() => {
     const msgs = messages()
     for (let i = msgs.length - 1; i >= 0; i--) {
@@ -2784,6 +2841,7 @@ export const SessionProvider: ParentComponent = (props) => {
     statusInfo,
     statusText,
     busySince,
+    stalledFor, // testagent_change
     anyBusy,
     loading,
     loadingOlderMessages,

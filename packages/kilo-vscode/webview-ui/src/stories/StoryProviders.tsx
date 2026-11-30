@@ -149,6 +149,7 @@ export function mockSessionValue(overrides?: {
     statusInfo: () => ({ type: status }),
     statusText: () => (status === "idle" ? undefined : "Thinking…"),
     busySince: () => (status === "busy" ? Date.now() - 2000 : undefined),
+    stalledFor: () => undefined, // testagent_change
     loading: () => false,
     loadingOlderMessages: () => false,
     hasOlderMessages: () => false,

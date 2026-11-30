@@ -1017,6 +1017,7 @@ export const dict = {
   "session.messages.subagent.failed": "子agent已失败", // testagent_change
   "session.messages.subagent.pending": "子agent等待中", // testagent_change
   "session.status.writingResponse": "正在撰写回复…",
+  "session.status.stalled": "已 {{ elapsed }} 无新内容,回复可能已中断,建议停止重试", // testagent_change
   "session.status.retry": "正在重试…",
   "session.status.retrying": "正在重试（第 {{ attempt }} 次）… {{ message }}",
   "session.status.working": "处理中…",
