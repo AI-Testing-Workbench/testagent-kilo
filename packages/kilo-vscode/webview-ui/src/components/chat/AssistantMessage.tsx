@@ -7,11 +7,12 @@
  * Active questions render inline via QuestionDock; permissions are in the bottom dock.
  */
 
-import { Component, For, Show, createMemo } from "solid-js"
+import { Component, For, Show, createMemo, createSignal, onCleanup } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { Part, PART_MAPPING, ToolRegistry } from "@kilocode/kilo-ui/message-part"
 import { BasicTool } from "@kilocode/kilo-ui/basic-tool"
 import { Markdown } from "@kilocode/kilo-ui/markdown"
+import { Tooltip } from "@kilocode/kilo-ui/tooltip"
 import type {
   AssistantMessage as SDKAssistantMessage,
   Part as SDKPart,
@@ -20,6 +21,8 @@ import type {
 } from "@kilocode/sdk/v2"
 import { useData } from "@kilocode/kilo-ui/context/data"
 import { useSession } from "../../context/session"
+import { useServer } from "../../context/server"
+import { useVSCode } from "../../context/vscode"
 import { QuestionDock } from "./QuestionDock"
 import { SuggestBar } from "./SuggestBar"
 
@@ -392,6 +395,73 @@ const TestflowResultCard: Component<{ input: TestflowResultInput; output: string
 export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
   const data = useData()
   const session = useSession()
+  const server = useServer()
+  const vscode = useVSCode()
+  const [liked, setLiked] = createSignal(false)
+  const [loaded, setLoaded] = createSignal(false)
+  const [pending, setPending] = createSignal(false)
+  const [err, setErr] = createSignal<string>()
+
+  const unsubscribe = vscode.onMessage((message) => {
+    if (message.type !== "messageLikeState" && message.type !== "messageLikeResult") return
+    if (message.messageID !== props.message.id) return
+    if (message.type === "messageLikeState") {
+      setLiked(message.liked)
+      setLoaded(true)
+      return
+    }
+    setPending(false)
+    setLiked(message.liked)
+    setLoaded(true)
+    setErr(message.error)
+  })
+  onCleanup(unsubscribe)
+  vscode.postMessage({ type: "requestMessageLikeState", messageID: props.message.id })
+
+  const toggle = () => {
+    const userId = server.userId()
+    if (!userId || !loaded() || pending()) return
+    const next = !liked()
+    setPending(true)
+    setErr(undefined)
+    vscode.postMessage({
+      type: "toggleMessageLike",
+      userId,
+      messageID: props.message.id,
+      sessionID: props.message.sessionID,
+      liked: next,
+    })
+  }
+
+  const assistantActions = () => (
+    <Show when={props.message.time?.completed}>
+      <Tooltip value={err() ?? (liked() ? "取消点赞" : "点赞")} placement="right" gutter={4}>
+        <button
+          data-component="icon-button"
+          data-icon="assistant-like"
+          data-size="normal"
+          data-variant="ghost"
+          data-slot="assistant-like"
+          data-liked={liked() ? "" : undefined}
+          disabled={!server.userId() || !loaded() || pending()}
+          aria-label={liked() ? "取消点赞" : "点赞"}
+          aria-pressed={liked()}
+          onClick={toggle}
+        >
+          <svg data-slot="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M7.5 10.5H4.75A1.75 1.75 0 0 0 3 12.25v6A1.75 1.75 0 0 0 4.75 20h2.5m.25-9.5 4.1-7.1a1.5 1.5 0 0 1 2.8.8v4.3h4.1a2 2 0 0 1 1.95 2.45l-1.6 7A2.5 2.5 0 0 1 16.4 20H7.5V10.5Zm0 0V20"
+              fill={liked() ? "currentColor" : "none"}
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </Tooltip>
+    </Show>
+  )
 
   const parts = createMemo(() => {
     const stored = data.store.part?.[props.message.id]
@@ -470,6 +540,7 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
                                   part={part}
                                   message={props.message as SDKMessage}
                                   showAssistantCopyPartID={props.showAssistantCopyPartID}
+                                  assistantActions={assistantActions()}
                                   animate={
                                     part.type === "tool" &&
                                     ((part as unknown as ToolPart).state?.status === "pending" ||

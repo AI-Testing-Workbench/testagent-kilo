@@ -33,6 +33,15 @@
 @import "./sdt/sdt-progress.css";
 /* testagent_change end */
 
+[data-component="icon-button"][data-slot="assistant-like"][data-liked] [data-slot="icon-svg"] {
+  color: var(--vscode-descriptionForeground);
+}
+
+[data-slot="assistant-like"] [data-slot="icon-svg"] {
+  width: 16px;
+  height: 16px;
+}
+
 /* ============================================
    Kilo Logo (empty state)
    ============================================ */

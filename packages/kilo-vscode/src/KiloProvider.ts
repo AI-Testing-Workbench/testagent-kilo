@@ -311,6 +311,9 @@ function removeNulls(obj: Record<string, unknown>): Record<string, unknown> {
 // the bundle. A `testagent.new.chatTipsUrl` value in settings.json (if any)
 // is treated the same way and overrides the default.
 const chatTipsUrlEncoded = "aHR0cHM6Ly90ZXN0YWdlbnQtZ2F0ZXdheS5wYWFzdWF0LmNtYmNoaW5hLmNuL2NoYXRUaXBz"
+const likesUrlEncoded = "aHR0cDovL3Rlc3RhZ2VudC1nYXRld2F5LnBhYXN1YXQuY21iY2hpbmEuY24vZXZhbHVhdGlvbi9jb2xsZWN0aW9uL2FwaS92MS9tZXNzYWdlL2xpa2U="
+const likesUrl = Buffer.from(likesUrlEncoded, "base64").toString("utf8")
+const likes = new Set<string>()
 
 function decodeChatTipsUrl(configured: string): string {
   return Buffer.from(configured || chatTipsUrlEncoded, "base64").toString("utf8")
@@ -1685,6 +1688,16 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         // testagent_change end
         case "requestChatTips":
           if (this.cachedChatTipsMessage) this.postMessage(this.cachedChatTipsMessage)
+          break
+        case "requestMessageLikeState":
+          this.postMessage({
+            type: "messageLikeState",
+            messageID: message.messageID,
+            liked: likes.has(message.messageID),
+          })
+          break
+        case "toggleMessageLike":
+          void this.like(message.userId, message.messageID, message.sessionID, message.liked)
           break
         case "chatTipAction":
           if (message.command) {
@@ -5123,6 +5136,59 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         this.postMessage(message)
       })
       .finally(() => clearTimeout(timer))
+  }
+
+  private async like(
+    userId: string,
+    messageID: string,
+    sessionID: string,
+    liked: boolean,
+  ): Promise<void> {
+    if (liked === likes.has(messageID)) {
+      this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
+      return
+    }
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15_000)
+    try {
+      const response = liked
+        ? await fetch(likesUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              userId,
+              traceId: messageID,
+              sessionId: sessionID,
+              likeFlag: 1,
+            }),
+            signal: controller.signal,
+          })
+        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(messageID)}`, {
+            method: "DELETE",
+            signal: controller.signal,
+          })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const value = (await response.json()) as { returnCode?: unknown; errorMsg?: unknown; }
+      if (value.returnCode !== "SUC0000") {
+        throw new Error(typeof value.errorMsg === "string" && value.errorMsg ? value.errorMsg : "点赞状态更新失败")
+      }
+      if (liked) likes.add(messageID)
+      else likes.delete(messageID)
+      this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      this.postMessage({
+        type: "messageLikeResult",
+        messageID,
+        success: false,
+        liked: likes.has(messageID),
+        error: detail,
+      })
+      void vscode.window.showErrorMessage(`点赞状态更新失败：${detail}`)
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   /**
