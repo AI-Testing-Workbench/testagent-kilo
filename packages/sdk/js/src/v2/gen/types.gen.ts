@@ -1206,8 +1206,26 @@ export type Config = {
       error: string
     }>
   }
+  plugin_capabilities?: Array<{
+    spec: string
+    tools: Array<{
+      id: string
+      description: string
+    }>
+    skills: Array<string>
+    agents: Array<string>
+    hooks: Array<string>
+    config_changes: Array<{
+      path: string
+      change: string
+    }>
+    calls: {
+      [key: string]: number | "NaN" | "Infinity" | "-Infinity" | "Infinity" | "-Infinity" | "NaN"
+    }
+  }>
   plugin_debug?: boolean
   langfuse?: boolean
+  chunk_timeout?: number
   goal?: {
     enabled?: boolean
   }
@@ -4024,6 +4042,28 @@ export type TestagentYoloSetResponses = {
 }
 
 export type TestagentYoloSetResponse = TestagentYoloSetResponses[keyof TestagentYoloSetResponses]
+
+export type TestagentServerAuthData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/testagent/server/auth"
+}
+
+export type TestagentServerAuthResponses = {
+  /**
+   * 服务器认证凭据（未设置密码时 token 为 null）
+   */
+  200: {
+    username: string
+    token: string
+  }
+}
+
+export type TestagentServerAuthResponse = TestagentServerAuthResponses[keyof TestagentServerAuthResponses]
 
 export type EventSubscribeData = {
   body?: never

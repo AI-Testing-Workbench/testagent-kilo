@@ -52,6 +52,48 @@ interface PluginItem {
   error?: string
 }
 
+// hook 拦截点的人话说明与风险提示（插件透明化展示）
+const HOOK_DESC: Record<string, string> = {
+  event: "接收全部系统事件（消息/工具/会话状态）",
+  "chat.message": "拦截并可能改写用户消息",
+  "chat.params": "改写发送给模型的参数",
+  "chat.headers": "改写模型请求头",
+  "permission.ask": "介入权限判定（allow/ask/deny）",
+  "command.execute.before": "拦截斜杠命令执行",
+  "tool.execute.before": "工具调用前拦截（可改参数）",
+  "tool.execute.after": "工具执行后拦截（可改结果）",
+  "shell.env": "注入 shell 环境变量",
+  "tool.definition": "改写工具定义（描述/参数）",
+  "experimental.chat.messages.transform": "重写整个对话历史",
+  "experimental.chat.system.transform": "重写系统提示词",
+  "experimental.session.compacting": "定制上下文压缩",
+  "experimental.compaction.autocontinue": "控制压缩后自动继续",
+  "experimental.text.complete": "介入文本补全",
+  auth: "接管认证流程",
+  provider: "接管模型提供方",
+}
+
+const HOOK_RISK = new Set([
+  "permission.ask",
+  "tool.execute.before",
+  "tool.execute.after",
+  "tool.definition",
+  "shell.env",
+  "chat.message",
+  "experimental.chat.messages.transform",
+  "experimental.chat.system.transform",
+  "auth",
+  "provider",
+])
+
+const CHANGE_TEXT: Record<string, string> = { added: "新增", modified: "修改", removed: "删除" }
+
+const hookRow = (name: string, calls?: number) => ({
+  kind: "拦截",
+  name: HOOK_RISK.has(name) ? `⚠ ${name}` : name,
+  desc: calls ? `${HOOK_DESC[name] ?? ""} · 已调用 ${calls} 次` : HOOK_DESC[name] ?? "",
+})
+
 import SettingsRow from "./SettingsRow"
 
 // View states for the agents subtab
@@ -87,9 +129,10 @@ const AgentBehaviourTab: Component = () => {
   const [editingMcp, setEditingMcp] = createSignal<string>("")
   const [creatingMcp, setCreatingMcp] = createSignal(false)
 
-  // Fetch skills whenever the skills subtab becomes active
+  // Fetch skills whenever the skills or plugins subtab becomes active
+  // (plugins tab needs skill locations to attribute injected skill sources)
   createEffect(() => {
-    if (activeSubtab() === "skills") {
+    if (activeSubtab() === "skills" || activeSubtab() === "plugins") {
       session.refreshSkills()
     }
   })
@@ -220,6 +263,34 @@ const AgentBehaviourTab: Component = () => {
       return pluginItem(origin?.spec ?? item.spec, origin, item.error)
     })
   })
+
+  // 按 spec 匹配插件注入的能力（tools / skills 来源条目），来自后端 config.plugin_capabilities
+  const capsFor = (spec: PluginSpec) => {
+    const list = config().plugin_capabilities ?? []
+    return list.filter((cap) => sameName(pluginName(cap.spec), pluginName(spec)))
+  }
+
+  // 把注入的技能来源条目（目录/URL）尽量映射为已加载技能的名称，映射不到时回退显示原始条目
+  const skillNames = (entry: string) => {
+    const norm = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "")
+    const needle = norm(entry.startsWith("~/") ? entry.slice(2) : entry)
+    if (!needle) return [entry]
+    const hits = session.skills().filter((s) => norm(s.location).includes(needle)).map((s) => s.name)
+    if (hits.length) return hits
+    return [entry]
+  }
+
+  // 注入代理的描述，优先 agent 字段，回退到已废弃的 mode 字段
+  const agentDesc = (name: string) => config().agent?.[name]?.description ?? config().mode?.[name]?.description ?? ""
+
+  // 注入能力表格的展开状态按插件 path 存放在组件级：config 更新会重建插件行，
+  // 行内 signal 会丢失，提升到这里的 map 后展开状态可以跨重建保留
+  const [expanded, setExpanded] = createSignal<Record<string, boolean>>({})
+  const toggleCaps = (path: string) => {
+    setExpanded((cur) => ({ ...cur, [path]: !cur[path] }))
+    session.refreshSkills()
+    vscode.postMessage({ type: "requestConfig" }) // 重新拉取配置以刷新运行时调用计数
+  }
 
   const addSkillPath = () => {
     const value = newSkillPath().trim()
@@ -1174,45 +1245,163 @@ const AgentBehaviourTab: Component = () => {
           fallback={<div data-slot="settings-row-label-subtitle">当前运行时没有成功加载的外部插件。</div>}
         >
           <For each={plugins()}>
-            {(plugin, index) => (
-              <div
-                style={{
-                  display: "flex",
-                  "align-items": "center",
-                  "justify-content": "space-between",
-                  padding: "8px 0",
-                  "border-bottom": index() < plugins().length - 1 ? "1px solid var(--border-weak-base)" : "none",
-                  gap: "8px",
-                }}
-              >
-                <div style={{ flex: 1, "min-width": 0 }}>
-                  <div data-slot="settings-row-label-title" style={{ "margin-bottom": "0" }}>
-                    {plugin.name}
-                  </div>
+            {(plugin, index) => {
+              const caps = createMemo(() => capsFor(plugin.spec))
+              const tools = createMemo(() => caps().flatMap((cap) => cap.tools))
+              const skills = createMemo(() => caps().flatMap((cap) => cap.skills))
+              const agents = createMemo(() => caps().flatMap((cap) => cap.agents))
+              const rows = createMemo(() => [
+                ...tools().map((t) => ({ kind: "工具", name: t.id, desc: t.description })),
+                ...skills().flatMap((entry) =>
+                  skillNames(entry).map((name) => ({ kind: "技能", name, desc: name === entry ? "" : entry })),
+                ),
+                ...agents().map((name) => ({ kind: "代理", name, desc: agentDesc(name) })),
+                ...caps().flatMap((cap) => (cap.hooks ?? []).map((h) => hookRow(h, cap.calls?.[h]))),
+                ...caps().flatMap((cap) =>
+                  (cap.config_changes ?? []).map((c) => ({
+                    kind: "配置修改",
+                    name: c.path,
+                    desc: CHANGE_TEXT[c.change] ?? c.change,
+                  })),
+                ),
+              ])
+              const summary = createMemo(() => {
+                const parts: string[] = []
+                if (tools().length) parts.push(`${tools().length} 个工具`)
+                if (skills().length) parts.push(`${skills().length} 个技能来源`)
+                if (agents().length) parts.push(`${agents().length} 个代理`)
+                const hookCount = caps().reduce((n, cap) => n + (cap.hooks ?? []).length, 0)
+                if (hookCount) parts.push(`${hookCount} 个拦截点`)
+                const changeCount = caps().reduce((n, cap) => n + (cap.config_changes ?? []).length, 0)
+                if (changeCount) parts.push(`${changeCount} 处配置改动`)
+                return parts.join(" · ")
+              })
+              const open = createMemo(() => expanded()[plugin.path] === true)
+              const toggle = () => toggleCaps(plugin.path)
+              return (
+                <div
+                  style={{
+                    padding: "8px 0",
+                    "border-bottom": index() < plugins().length - 1 ? "1px solid var(--border-weak-base)" : "none",
+                  }}
+                >
                   <div
-                    data-slot="settings-row-label-subtitle"
                     style={{
-                      "margin-top": "4px",
-                      "font-family": "var(--vscode-editor-font-family, monospace)",
-                      "overflow-wrap": "anywhere",
+                      display: "flex",
+                      "align-items": "center",
+                      "justify-content": "space-between",
+                      gap: "8px",
                     }}
                   >
-                    <div>{plugin.description}</div>
-                    <div>{plugin.path}</div>
-                    <Show when={plugin.source}>
-                      {(source) => (
-                        <div>
-                          {plugin.scope ? `${plugin.scope} · ` : ""}
-                          {source()}
-                        </div>
-                      )}
-                    </Show>
-                    <Show when={plugin.options}>{(options) => <div>options: {JSON.stringify(options())}</div>}</Show>
+                    <div style={{ flex: 1, "min-width": 0 }}>
+                      <div data-slot="settings-row-label-title" style={{ "margin-bottom": "0" }}>
+                        {plugin.name}
+                      </div>
+                      <div
+                        data-slot="settings-row-label-subtitle"
+                        style={{
+                          "margin-top": "4px",
+                          "font-family": "var(--vscode-editor-font-family, monospace)",
+                          "overflow-wrap": "anywhere",
+                        }}
+                      >
+                        <div>{plugin.description}</div>
+                        <div>{plugin.path}</div>
+                        <Show when={plugin.source}>
+                          {(source) => (
+                            <div>
+                              {plugin.scope ? `${plugin.scope} · ` : ""}
+                              {source()}
+                            </div>
+                          )}
+                        </Show>
+                        <Show when={plugin.options}>
+                          {(options) => <div>options: {JSON.stringify(options())}</div>}
+                        </Show>
+                      </div>
+                    </div>
+                    <IconButton size="small" variant="ghost" icon="close" onClick={() => confirmRemovePlugin(plugin)} />
                   </div>
+                  <Show when={summary()}>
+                    <button
+                      type="button"
+                      onClick={toggle}
+                      style={{
+                        "margin-top": "6px",
+                        "background": "none",
+                        border: "none",
+                        cursor: "pointer",
+                        "font-size": "12px",
+                        color: "var(--vscode-textLink-foreground, #3794ff)",
+                        padding: "2px 0",
+                        "text-align": "left",
+                      }}
+                    >
+                      {open() ? "▾" : "▸"} 注入能力: {summary()}
+                    </button>
+                  </Show>
+                  <Show when={open()}>
+                    <div
+                      style={{
+                        "margin-top": "6px",
+                        "margin-left": "16px",
+                        "font-size": "11px",
+                        "font-family": "var(--vscode-editor-font-family, monospace)",
+                        "max-height": "240px",
+                        "overflow": "auto",
+                        border: "1px solid var(--border-weak-base, var(--vscode-panel-border))",
+                        "border-radius": "4px",
+                      }}
+                    >
+                      <table style={{ width: "max-content", "min-width": "100%", "border-collapse": "collapse" }}>
+                        <thead>
+                          <tr
+                            style={{
+                              background: "var(--bg-subtle-base, var(--vscode-editorWidget-background))",
+                              position: "sticky",
+                              top: "0",
+                            }}
+                          >
+                            <th style={{ padding: "4px 8px", "text-align": "left", "font-weight": "600" }}>类型</th>
+                            <th style={{ padding: "4px 8px", "text-align": "left", "font-weight": "600" }}>名称</th>
+                            <th style={{ padding: "4px 8px", "text-align": "left", "font-weight": "600" }}>
+                              说明
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={rows()}>
+                            {(row, idx) => (
+                              <tr
+                                style={{
+                                  "border-top":
+                                    idx() > 0 ? "1px solid var(--border-weak-base, var(--vscode-panel-border))" : "none",
+                                }}
+                              >
+                                <td style={{ padding: "3px 8px", color: "var(--text-weak-base)", "white-space": "nowrap" }}>
+                                  {row.kind}
+                                </td>
+                                <td style={{ padding: "3px 8px", "white-space": "nowrap" }}>{row.name}</td>
+                                <td
+                                  style={{
+                                    padding: "3px 8px",
+                                    color: "var(--text-weak-base)",
+                                    "overflow-wrap": "anywhere",
+                                    "max-width": "480px",
+                                  }}
+                                >
+                                  {row.desc}
+                                </td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </div>
+                  </Show>
                 </div>
-                <IconButton size="small" variant="ghost" icon="close" onClick={() => confirmRemovePlugin(plugin)} />
-              </div>
-            )}
+              )
+            }}
           </For>
         </Show>
       </div>
