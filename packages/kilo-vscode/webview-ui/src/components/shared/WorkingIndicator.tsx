@@ -60,6 +60,12 @@ export const WorkingIndicator: Component = () => {
   })
 
   const statusText = () => {
+    // testagent_change start - 看门狗:长时间无 part 事件时降级提示,避免用户误以为仍在生成
+    const stalled = session.stalledFor()
+    if (stalled) {
+      return language.t("session.status.stalled", { elapsed: formatSeconds(stalled) })
+    }
+    // testagent_change end
     const info = session.statusInfo()
     if (info.type === "retry") {
       const countdown = retryCountdown()
@@ -72,12 +78,16 @@ export const WorkingIndicator: Component = () => {
     return session.statusText() ?? language.t("ui.sessionTurn.status.thinking")
   }
 
-  const formatElapsed = () => {
-    const s = elapsed()
+  const formatSeconds = (s: number) => {
     if (s < 60) return `${s}s`
     const m = Math.floor(s / 60)
     const rem = s % 60
     return `${m}m ${rem}s`
+  }
+
+  const formatElapsed = () => {
+    const s = elapsed()
+    return formatSeconds(s)
   }
 
   const blocked = () => {
@@ -119,7 +129,8 @@ export const WorkingIndicator: Component = () => {
         <Show when={elapsed() > 0}>
           <span class="working-elapsed">{formatElapsed()}</span>
         </Show>
-        <Show when={isRetrying()}>
+        {/* testagent_change start - retry 或疑似断流时都提供停止按钮 */}
+        <Show when={isRetrying() || session.stalledFor() !== undefined}>
           <Button
             variant="secondary"
             size="small"
@@ -130,6 +141,7 @@ export const WorkingIndicator: Component = () => {
             {language.t("ui.sessionTurn.cancel") || "Cancel"}
           </Button>
         </Show>
+        {/* testagent_change end */}
       </div>
     </Show>
   )

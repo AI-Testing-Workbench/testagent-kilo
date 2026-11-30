@@ -513,6 +513,16 @@ export interface PluginStatus {
   failed: Array<{ spec: string; error: string }>
 }
 
+export interface PluginCapability {
+  spec: string
+  tools: Array<{ id: string; description: string }>
+  skills: string[]
+  agents: string[]
+  hooks: string[]
+  config_changes: Array<{ path: string; change: string }>
+  calls: Record<string, number>
+}
+
 export interface Config {
   permission?: PermissionConfig
   model?: string | null
@@ -522,6 +532,7 @@ export interface Config {
   subagent_variant_overrides?: Record<string, string | null> | null
   default_agent?: string | null
   agent?: Record<string, AgentConfig>
+  mode?: Record<string, AgentConfig>
   provider?: Record<string, ProviderConfig>
   disabled_providers?: string[]
   enabled_providers?: string[]
@@ -533,6 +544,8 @@ export interface Config {
   mcp_origins?: Record<string, string>
   mcp_scopes?: Record<string, "local" | "global">
   plugin_status?: PluginStatus
+  plugin_capabilities?: PluginCapability[]
+  chunk_timeout?: number // testagent_change - 全局 LLM 流式 chunk 超时(毫秒),0 表示关闭
   instructions?: string[]
   skills?: SkillsConfig
   snapshot?: boolean

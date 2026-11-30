@@ -1028,6 +1028,7 @@ export const dict = {
   "session.messages.subagent.failed": "Sub-agent failed", // testagent_change
   "session.messages.subagent.pending": "Sub-agent pending", // testagent_change
   "session.status.writingResponse": "Writing response...",
+  "session.status.stalled": "No new content for {{ elapsed }} — the response may have stalled", // testagent_change
   "session.status.retry": "Retrying…",
   "session.status.retrying": "Retrying (attempt {{ attempt }})… {{ message }}",
   "session.status.working": "Working...",
