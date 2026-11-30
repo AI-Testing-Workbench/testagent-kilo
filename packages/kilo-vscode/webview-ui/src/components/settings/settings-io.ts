@@ -33,6 +33,7 @@ export const KNOWN_KEYS: ReadonlyArray<string> = [
   "lsp",
   "compaction",
   "commit_message",
+  "chunk_timeout", // testagent_change
   "tools",
   "layout",
   "experimental",

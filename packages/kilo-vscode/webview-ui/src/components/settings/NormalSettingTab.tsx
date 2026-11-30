@@ -2,6 +2,7 @@ import { Component, createSignal, onMount, onCleanup, createMemo, Show, For } fr
 import { Card } from "@kilocode/kilo-ui/card"
 import { Button } from "@kilocode/kilo-ui/button"
 import { Select } from "@kilocode/kilo-ui/select"
+import { TextField } from "@kilocode/kilo-ui/text-field" // testagent_change
 import { showToast } from "@kilocode/kilo-ui/toast"
 import { useConfig } from "../../context/config"
 import { useVSCode } from "../../context/vscode"
@@ -165,6 +166,32 @@ const NormalSetting: Component = () => {
             />
           </div>
         </SettingsRow>
+
+        {/* testagent_change start - 全局 LLM 流式 chunk 超时设置 */}
+        <SettingsRow
+          title="LLM 流式超时（秒）"
+          description="流式响应超过该时长没有新数据将中断本次请求并报错重试，避免会话无限卡在“撰写回复”；默认 300 秒，填 0 表示关闭"
+        >
+          <div style={{ display: "flex", "align-items": "center", gap: "6px", width: "120px" }}>
+            <TextField
+              type="number"
+              min="0"
+              step="10"
+              value={String(Math.floor((config().chunk_timeout ?? 300_000) / 1000))}
+              onChange={(value) => {
+                const raw = value.trim()
+                if (!raw) return
+                const sec = Number(raw)
+                if (!Number.isFinite(sec) || sec < 0) return
+                updateConfig({ chunk_timeout: Math.floor(sec * 1000) })
+              }}
+              hideLabel
+              label="LLM 流式超时（秒）"
+            />
+            <span style={{ color: "var(--text-weak-base, var(--vscode-descriptionForeground))" }}>秒</span>
+          </div>
+        </SettingsRow>
+        {/* testagent_change end */}
 
         <Show when={platform() === "win32"}>
           <SettingsRow title="ps-bash Shell" description="AI 写的命令多是 Linux 风格，在 Windows 默认终端里常会报错；用ps-bash兼容解决">
