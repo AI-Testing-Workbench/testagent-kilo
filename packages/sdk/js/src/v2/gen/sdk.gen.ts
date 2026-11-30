@@ -208,6 +208,8 @@ import type {
   TestagentEnvVarsEnsureRemoteResponses,
   TestagentEnvVarsListErrors,
   TestagentEnvVarsListResponses,
+  TestagentQuestionPolicyClearResponses,
+  TestagentQuestionPolicySetResponses,
   TestagentUserSetResponses,
   TestagentYoloGetResponses,
   TestagentYoloSetResponses,
@@ -1199,6 +1201,95 @@ export class Yolo extends HeyApiClient {
   }
 }
 
+export class QuestionPolicy extends HeyApiClient {
+  /**
+   * Clear unattended question-answer policy for a session
+   *
+   * Remove the answer policy for a session, restoring interactive question behavior.
+   */
+  public clear<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      sessionID?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "sessionID" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).delete<TestagentQuestionPolicyClearResponses, unknown, ThrowOnError>({
+      url: "/testagent/question-policy",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Set unattended question-answer policy for a session
+   *
+   * Provide the answer basis entries and optional judgement model for a session. Once set, the session's question tool auto-answers from these entries instead of waiting for a human.
+   */
+  public set<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+      sessionID?: string
+      entries?: Array<{
+        id: string
+        header?: string
+        question?: string
+        answer: string
+        note?: string
+      }>
+      answerModel?: {
+        providerID: string
+        modelID: string
+      }
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "sessionID" },
+            { in: "body", key: "entries" },
+            { in: "body", key: "answerModel" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).put<TestagentQuestionPolicySetResponses, unknown, ThrowOnError>({
+      url: "/testagent/question-policy",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+}
+
 export class Testagent extends HeyApiClient {
   private _user?: User
   get user(): User {
@@ -1228,6 +1319,11 @@ export class Testagent extends HeyApiClient {
   private _yolo?: Yolo
   get yolo(): Yolo {
     return (this._yolo ??= new Yolo({ client: this.client }))
+  }
+
+  private _questionPolicy?: QuestionPolicy
+  get questionPolicy(): QuestionPolicy {
+    return (this._questionPolicy ??= new QuestionPolicy({ client: this.client }))
   }
 }
 
