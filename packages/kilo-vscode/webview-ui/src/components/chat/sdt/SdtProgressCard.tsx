@@ -82,14 +82,16 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
     if (end === null) return null
     return Math.max(0, end - start)
   }
-  // null 表示没有可展示的 token：待开始/执行中不展示，终态且未采集到则展示 "--"
+  // null 表示没有可展示的 token：待开始/执行中不展示；成功完成按 0 展示；仅失败且未采集到才展示 "--"
   const tokenInfo = (stage: SdtStage): { input: number; output: number } | null => {
     if (stage.status === "pending") return null
-    if (stage.token_input == null && stage.token_output == null) return null
+    if (stage.token_input == null && stage.token_output == null) {
+      return stage.status === "completed" ? { input: 0, output: 0 } : null
+    }
     return { input: stage.token_input ?? 0, output: stage.token_output ?? 0 }
   }
   const missing = (stage: SdtStage): boolean =>
-    ["completed", "exception", "user_abort"].includes(stage.status) &&
+    ["exception", "user_abort"].includes(stage.status) &&
     stage.token_input == null &&
     stage.token_output == null
 
