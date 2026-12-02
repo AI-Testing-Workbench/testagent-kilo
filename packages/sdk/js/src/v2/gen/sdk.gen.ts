@@ -208,6 +208,7 @@ import type {
   TestagentEnvVarsEnsureRemoteResponses,
   TestagentEnvVarsListErrors,
   TestagentEnvVarsListResponses,
+  TestagentServerAuthResponses,
   TestagentUserSetResponses,
   TestagentYoloGetResponses,
   TestagentYoloSetResponses,
@@ -1199,6 +1200,38 @@ export class Yolo extends HeyApiClient {
   }
 }
 
+export class Server extends HeyApiClient {
+  /**
+   * Get server Basic auth credential
+   *
+   * Returns the username and base64 credential (base64 of `user:password`) that the web UI share link embeds as `?auth_token=`. When no server password is configured the token is null and no auth is required. When a password is configured this route is reachable without credentials from loopback, or from any host when TESTAGENT_SERVER_AUTH_PUBLIC is set.
+   */
+  public auth<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).get<TestagentServerAuthResponses, unknown, ThrowOnError>({
+      url: "/testagent/server/auth",
+      ...options,
+      ...params,
+    })
+  }
+}
+
 export class Testagent extends HeyApiClient {
   private _user?: User
   get user(): User {
@@ -1228,6 +1261,11 @@ export class Testagent extends HeyApiClient {
   private _yolo?: Yolo
   get yolo(): Yolo {
     return (this._yolo ??= new Yolo({ client: this.client }))
+  }
+
+  private _server?: Server
+  get server(): Server {
+    return (this._server ??= new Server({ client: this.client }))
   }
 }
 

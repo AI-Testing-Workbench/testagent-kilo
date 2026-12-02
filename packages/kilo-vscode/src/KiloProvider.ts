@@ -448,6 +448,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private cachedAgentsMessage: unknown = null
   /** Cached skillsLoaded payload so requestSkills can be served before client is ready */
   private cachedSkillsMessage: unknown = null
+  /** 插件热重载 in-flight 去重标志:全局配置一次变更会被多个实例各发一次事件 */
+  private pluginReloadInFlight = false
   /** Cached commandsLoaded payload so requestCommands can be served before client is ready */
   private cachedCommandsMessage: unknown = null
   /** Cached configLoaded payload so requestConfig can be served before client is ready */
@@ -2774,6 +2776,45 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    * Uses the backend's dedicated /mcp/reload endpoint to reload only MCP servers
    * without affecting other services (Sessions, Plugins, Skills, etc.)
    */
+  // testagent_change start
+  /**
+   * plugin 字段热重载:服务端 watcher 不做 npm install(重操作,且插件 config() 钩子
+   * 会级联改配置),这里复用设置面板同款 dispose→重建链路,新插件在下一次请求
+   * 装配时完成安装加载;任务运行中则跳过,避免打断进行中的请求。
+   */
+  private async reloadForPluginChange(): Promise<void> {
+    if (!this.client) return
+    // 全局配置被每个实例各监听一份,一次保存会产生多个 config.updated 事件
+    // (多窗口/盘符大小写变体实例),in-flight 标志保证同一窗口只处理一次
+    if (this.pluginReloadInFlight) return
+    if (this.getBusySessionCount() > 0) {
+      vscode.window.showWarningMessage("插件配置已变更,将在任务结束后自动完成重载,可稍后手动执行「重新加载技能」")
+      return
+    }
+    this.pluginReloadInFlight = true
+    const dir = this.getWorkspaceDirectory()
+    try {
+      await this.client.instance.dispose({ directory: dir })
+      console.log("[TestAgent] instance disposed for plugin hot reload")
+    } catch (e) {
+      console.warn("[TestAgent] instance dispose after plugin change failed:", e)
+    }
+    // 预热:dispose 后立即在后台触发实例重建(含 npm install),把耗时从「用户首条消息」
+    // 挪到「保存配置」时刻;进度通知让用户可预期首条消息可能的短暂等待。
+    try {
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: "插件配置已变更,正在后台安装加载…", cancellable: false },
+        async () => {
+          await this.client!.config.get({ directory: dir }).catch(() => undefined)
+          await this.reloadAfterAuthChange().catch((e) => console.error("[TestAgent] reloadAfterAuthChange after plugin change failed:", e))
+        },
+      )
+    } finally {
+      this.pluginReloadInFlight = false
+    }
+  }
+  // testagent_change end
+
   public async reloadMcp(): Promise<void> {
     console.log("[TestAgent] Reloading MCP servers from config...")
 
@@ -2791,9 +2832,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (this.getBusySessionCount() > 0) {
       vscode.window.showWarningMessage("无法在任务运行期间重新加载 MCP 服务器")
       return
-    }
-
-    try {
+    }    try {
       // Get the underlying SDK client to access its request method
       const sdkClient = (this.client as any).client
       if (!sdkClient || typeof sdkClient.post !== "function") {
@@ -3459,6 +3498,26 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       console.error("[TestAgent]  Failed to fetch config after update:", error)
     }
   }
+
+  // testagent_change start
+  /**
+   * 纵深防御:收到 config.updated 事件时主动失效服务端 command/skill/agent 缓存,
+   * 不依赖 watcher 扇出是否覆盖全部投影关系(如 skills 会投影进 slash 命令列表)。
+   */
+  private async reloadConfiguredCaches(): Promise<void> {
+    if (!this.client || this.connectionState !== "connected") return
+    const sdkClient = (this.client as any).client
+    if (!sdkClient || typeof sdkClient.post !== "function") return
+    for (const url of ["/command/reload", "/skill/reload", "/agent/reload"]) {
+      try {
+        const response = await sdkClient.post({ url, body: {} })
+        if (response.error) console.warn(`[TestAgent] ${url} failed:`, response.error)
+      } catch (err) {
+        console.warn(`[TestAgent] ${url} failed:`, err)
+      }
+    }
+  }
+  // testagent_change end
 
   /**
    * Fetch config warnings from the server and display a single consolidated
@@ -5482,7 +5541,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (event.type === "server.instance.disposed") {
       const props = event.properties as Record<string, unknown> | null
       const dir = typeof props?.directory === "string" ? props.directory : undefined
-      if (dir && path.resolve(dir) !== path.resolve(this.getWorkspaceDirectory())) return
+      // testagent_change - Windows 盘符大小写不稳定(C:\ vs c:\),比较须忽略大小写
+      if (dir && path.resolve(dir).toLowerCase() !== path.resolve(this.getWorkspaceDirectory()).toLowerCase()) return
       void this.reloadAfterAuthChange()
       return
     }
@@ -5493,6 +5553,36 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       void this.fetchAndSendConfigUpdated()
       return
     }
+
+    // testagent_change start
+    // Config hot reload: server-side file watcher already invalidated caches, reloaded
+    // agents/commands/skills/providers and restarted MCP (mcp flag) on its own.
+    // The extension only refreshes the UI-facing data.
+    if (event.type === "config.updated") {
+      const dir = typeof event.properties.directory === "string" ? event.properties.directory : undefined
+      // Windows 盘符大小写不稳定(C:\ vs c:\),path.resolve 不规范化大小写,须忽略大小写比较
+      if (dir) {
+        const a = path.resolve(dir).toLowerCase()
+        const b = path.resolve(this.getWorkspaceDirectory()).toLowerCase()
+        if (a !== b) return
+      }
+      void this.fetchAndSendConfigUpdated()
+      // 先强制服务端失效 command/skill/agent 缓存,再重新拉取,保证 slash 列表新鲜
+      void this.reloadConfiguredCaches()
+        .then(() => this.fetchAndSendAgents())
+        .then(() => {
+          this.cachedSkillsMessage = null
+          this.clearCommandsCache()
+          return Promise.all([this.fetchAndSendSkills(), this.fetchAndSendCommands()])
+        })
+        .catch((e) => console.error("[TestAgent] refresh after config.updated failed:", e))
+      if (event.properties.mcp) void this.fetchAndSendMcpStatus().catch((e) => console.error("[TestAgent] fetchAndSendMcpStatus after config.updated failed:", e))
+      if (event.properties.provider) void this.fetchAndSendProviders().catch((e) => console.error("[TestAgent] fetchAndSendProviders after config.updated failed:", e))
+      // 插件字段变化:走 dispose→重建完成 npm install 与插件加载
+      if (event.properties.plugin) void this.reloadForPluginChange()
+      return
+    }
+    // testagent_change end
 
     // Forward relevant events to webview
     // Side effects that must happen before the webview message is sent
@@ -5752,7 +5842,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   private trackDirectory(sessionId: string, dir: string) {
-    if (path.resolve(dir) === path.resolve(this.getRootDirectory())) {
+    // testagent_change - Windows 盘符大小写不稳定,比较前归一(与 config.updated 分支同款)
+    const root = path.resolve(this.getRootDirectory()).toLowerCase()
+    if (path.resolve(dir).toLowerCase() === root) {
       this.sessionDirectories.delete(sessionId)
       return
     }

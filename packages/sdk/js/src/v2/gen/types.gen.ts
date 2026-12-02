@@ -33,6 +33,7 @@ export type Event =
   | EventCommandExecuted
   | EventProjectUpdated
   | EventVcsBranchUpdated
+  | EventConfigUpdated
   | EventWorkspaceReady
   | EventWorkspaceFailed
   | EventWorkspaceStatus
@@ -816,6 +817,7 @@ export type GlobalEvent = {
     | EventCommandExecuted
     | EventProjectUpdated
     | EventVcsBranchUpdated
+    | EventConfigUpdated
     | EventWorkspaceReady
     | EventWorkspaceFailed
     | EventWorkspaceStatus
@@ -2649,6 +2651,17 @@ export type EventVcsBranchUpdated = {
   }
 }
 
+export type EventConfigUpdated = {
+  id: string
+  type: "config.updated"
+  properties: {
+    directory: string
+    mcp: boolean
+    provider: boolean
+    plugin: boolean
+  }
+}
+
 export type EventWorkspaceReady = {
   id: string
   type: "workspace.ready"
@@ -4024,6 +4037,28 @@ export type TestagentYoloSetResponses = {
 }
 
 export type TestagentYoloSetResponse = TestagentYoloSetResponses[keyof TestagentYoloSetResponses]
+
+export type TestagentServerAuthData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/testagent/server/auth"
+}
+
+export type TestagentServerAuthResponses = {
+  /**
+   * 服务器认证凭据（未设置密码时 token 为 null）
+   */
+  200: {
+    username: string
+    token: string
+  }
+}
+
+export type TestagentServerAuthResponse = TestagentServerAuthResponses[keyof TestagentServerAuthResponses]
 
 export type EventSubscribeData = {
   body?: never

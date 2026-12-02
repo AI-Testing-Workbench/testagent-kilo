@@ -47,7 +47,8 @@ export class BrowserAutomationService implements vscode.Disposable {
     const props = event.properties as Record<string, unknown> | null
     const dir = typeof props?.directory === "string" ? props.directory : undefined
     // Another workspace folder has its own instance, and its own registration on top of this one.
-    if (dir && path.resolve(dir) !== path.resolve(this.getWorkspaceDirectory())) return
+    // testagent_change - Windows 盘符大小写不稳定,比较前归一
+    if (dir && path.resolve(dir).toLowerCase() !== path.resolve(this.getWorkspaceDirectory()).toLowerCase()) return
     void this.ensure()
   }
 
