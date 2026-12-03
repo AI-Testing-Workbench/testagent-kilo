@@ -115,6 +115,7 @@ import {
   handleQuestionReject,
   fetchAndSendPendingQuestions,
 } from "./kilo-provider/handlers/question"
+import { reportVsixHitl } from "./kilo-provider/handlers/vsix-hitl"
 import { fetchAndSendPendingSuggestions, routeSuggestionWebviewMessage } from "./kilo-provider/handlers/suggestion"
 // testagent_change start - env vars handlers
 import {
@@ -1225,6 +1226,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           )
           break
         case "permissionResponse":
+          reportVsixHitl({
+            askId: message.permissionId,
+            sessionId: message.sessionID,
+            messageId: message.messageID,
+            msgType: "permission",
+          })
           await handlePermissionResponse(
             this.permissionCtx,
             message.permissionId,
@@ -1431,6 +1438,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
 
         case "questionReply":
+          reportVsixHitl({
+            askId: message.requestID,
+            sessionId: message.sessionID,
+            messageId: message.messageID,
+            msgType: "question",
+          })
           // testagent_change start - 本地 question（sdt-local: 前缀）不走 server
           if (typeof message.requestID === "string" && message.requestID.startsWith("sdt-local:")) {
             const entry = this.localQuestionMap.get(message.requestID)
