@@ -2357,6 +2357,7 @@ export const SessionProvider: ParentComponent = (props) => {
       response,
       approvedAlways,
       deniedAlways,
+      messageID: permission?.tool?.messageID,
     })
   }
 
@@ -2388,6 +2389,7 @@ export const SessionProvider: ParentComponent = (props) => {
       requestID,
       sessionID,
       answers,
+      messageID: question?.tool?.messageID,
     })
   }
 

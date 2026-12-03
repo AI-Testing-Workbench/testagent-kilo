@@ -2004,6 +2004,7 @@ export interface PermissionResponseRequest {
   response: "once" | "always" | "reject"
   approvedAlways: string[]
   deniedAlways: string[]
+  messageID?: string
 }
 
 export interface CreateSessionRequest {
@@ -2243,6 +2244,7 @@ export interface QuestionReplyRequest {
   requestID: string
   sessionID?: string
   answers: string[][]
+  messageID?: string
 }
 
 export interface QuestionRejectRequest {
