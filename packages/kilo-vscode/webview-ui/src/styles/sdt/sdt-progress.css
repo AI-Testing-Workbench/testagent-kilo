@@ -157,8 +157,30 @@
 }
 .sdt-progress-card__stages {
   display: grid;
+  /* 固定行高，保证「最多展示 8 个阶段」的换算稳定 */
+  grid-auto-rows: 18px;
   gap: 6px;
   padding: 10px 12px;
+  /* 8 行 * 18px + 7 个间距 * 6px + 上下 padding 20px */
+  max-height: calc(8 * 18px + 7 * 6px + 20px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sdt-progress-card__stages::-webkit-scrollbar {
+  width: 10px;
+}
+.sdt-progress-card__stages::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sdt-progress-card__stages::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: var(--vscode-scrollbarSlider-background);
+  background-clip: content-box;
+}
+.sdt-progress-card__stages::-webkit-scrollbar-thumb:hover {
+  background: var(--vscode-scrollbarSlider-hoverBackground);
+  background-clip: content-box;
 }
 .sdt-progress-card__stage {
   display: grid;
