@@ -174,7 +174,33 @@
   margin-inline: auto;
 }
 
+/* Tool-linked question docks render bare inside the assistant row
+   (AssistantMessage only wraps the fallback branch in tool-part-wrapper),
+   so lane them directly. */
+.chat-view .vscode-session-turn-assistant > [data-component="question-dock"] {
+  width: 100%;
+  max-width: var(--chat-readable-width);
+  margin-inline: auto;
+}
+
 .chat-view .prompt-input-container {
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: var(--chat-readable-width);
+  margin-inline: auto;
+}
+
+/* Bottom-dock prompts (permission approval, delegated questions, revert
+   confirm, new-task row) live under .chat-input, not the message list;
+   lane them with the same rules so they track the centered column.
+   dock-prompt is a descendant, not a child: PermissionDock wraps it in a
+   focusable div for keyboard handling. The :not guard skips the dock-prompt
+   nested inside question-dock, which is already lamed as a whole. */
+.chat-view .chat-input > .startup-error-banner,
+.chat-view .chat-input [data-component="dock-prompt"]:not([data-component="question-dock"] [data-component="dock-prompt"]),
+.chat-view .chat-input > [data-component="question-dock"],
+.chat-view .chat-input > [data-component="revert-confirm-dock"],
+.chat-view .chat-input > .new-task-button-wrapper {
   box-sizing: border-box;
   width: calc(100% - 32px);
   max-width: var(--chat-readable-width);
