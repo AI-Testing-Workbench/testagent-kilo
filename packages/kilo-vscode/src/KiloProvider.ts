@@ -1710,7 +1710,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           })
           break
         case "toggleMessageLike":
-          void this.like(message.userId, message.messageID, message.sessionID, message.liked)
+          void this.like(message.userId, message.messageID, message.sessionID, message.liked, message.userMessageID)
           break
         case "chatTipAction":
           if (message.command) {
@@ -5156,12 +5156,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     messageID: string,
     sessionID: string,
     liked: boolean,
+    userMessageID?: string,
   ): Promise<void> {
     if (liked === likes.has(messageID)) {
       this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
       return
     }
 
+    const traceId = userMessageID ?? messageID
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 15_000)
     try {
@@ -5171,13 +5173,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               userId,
-              traceId: messageID,
+              traceId,
               sessionId: sessionID,
               likeFlag: 1,
             }),
             signal: controller.signal,
           })
-        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(messageID)}`, {
+        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(traceId)}`, {
             method: "DELETE",
             signal: controller.signal,
           })

@@ -406,12 +406,13 @@ export type WebviewMessage =
         args: Record<string, unknown>
         message: string
         tool?: { messageID: string; callID: string }
+        userMessageID?: string
       }
     }
   | { type: "todoUpdated"; sessionID: string; items: unknown[] }
   | {
       type: "questionRequest"
-      question: { id: string; sessionID: string; questions: unknown[]; blocking?: boolean; tool?: unknown }
+      question: { id: string; sessionID: string; questions: unknown[]; blocking?: boolean; tool?: unknown; userMessageID?: string }
     }
   | { type: "questionResolved"; requestID: string }
   | {
@@ -513,6 +514,7 @@ export function mapSSEEventToWebviewMessage(event: Event, sessionID: string | un
           args: event.properties.metadata,
           message: `Permission required: ${event.properties.permission}`,
           tool: event.properties.tool,
+          userMessageID: event.properties.userMessageID,
         },
       }
     case "permission.replied":
@@ -535,6 +537,7 @@ export function mapSSEEventToWebviewMessage(event: Event, sessionID: string | un
           questions: event.properties.questions,
           blocking: event.properties.blocking,
           tool: event.properties.tool,
+          userMessageID: event.properties.userMessageID,
         },
       }
     case "question.replied":

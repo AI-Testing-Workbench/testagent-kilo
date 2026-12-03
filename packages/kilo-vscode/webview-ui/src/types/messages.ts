@@ -238,6 +238,7 @@ export interface PermissionRequest {
   }
   message?: string
   tool?: { messageID: string; callID: string }
+  userMessageID?: string
 }
 
 // Todo item
@@ -278,6 +279,7 @@ export interface QuestionRequest {
     messageID: string
     callID: string
   }
+  userMessageID?: string
 }
 
 export interface SuggestionAction {

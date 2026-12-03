@@ -252,6 +252,7 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
                       message={msg}
                       readonly={/* testagent_change - hide active tool responses in archives */ props.readonly}
                       showAssistantCopyPartID={showAssistantCopyPartID()}
+                      userMessageID={props.turn.user.id}
                     />
                     <Show when={msg.error && msg.error.name !== "MessageAbortedError"}>
                       <div style={{ position: "relative", margin: "8px 0", padding: "8px" }}>

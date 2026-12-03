@@ -109,6 +109,7 @@ export async function fetchAndSendPendingPermissions(ctx: PermissionContext): Pr
             args: perm.metadata,
             message: `Permission required: ${perm.permission}`,
             tool: perm.tool,
+            userMessageID: perm.userMessageID,
           },
         })
       }
