@@ -69,6 +69,7 @@ interface AssistantMessageProps {
   message: SDKAssistantMessage
   readonly?: boolean
   showAssistantCopyPartID?: string | null
+  userMessageID?: string
 }
 
 function TodoToolCard(props: { part: ToolPart }) {
@@ -428,6 +429,7 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
       type: "toggleMessageLike",
       userId,
       messageID: props.message.id,
+      userMessageID: props.userMessageID,
       sessionID: props.message.sessionID,
       liked: next,
     })
