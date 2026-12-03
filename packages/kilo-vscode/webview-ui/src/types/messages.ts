@@ -14,6 +14,12 @@ import type {
   RequestCloudUploadMessage as CloudRequestUpload,
 } from "./cloud-history"
 // testagent_change end
+import type {
+  MessageLikeResultMessage,
+  MessageLikeStateMessage,
+  RequestMessageLikeState,
+  ToggleMessageLikeRequest,
+} from "./message-like"
 // testagent_change start 增加sdt进度卡片
 import type { SdtFinishedMessage, SdtProgressMessage, SdtStartedMessage } from "./sdt"
 // testagent_change end
@@ -1834,6 +1840,8 @@ export type ExtensionMessage =
   | SuggestionErrorMessage
   | BrowserSettingsLoadedMessage
   | ChatTipsLoadedMessage
+  | MessageLikeStateMessage
+  | MessageLikeResultMessage
   | ClaudeCompatSettingLoadedMessage
   | GitInstalledResultMessage
   | ConfigLoadedMessage
@@ -3095,6 +3103,8 @@ export type WebviewMessage =
   | RequestChatTipsMessage
   | ChatTipActionMessage
   | ChatTipReadManyMessage
+  | RequestMessageLikeState
+  | ToggleMessageLikeRequest
   | RequestClaudeCompatSettingMessage
   | RequestConfigMessage
   | RequestGlobalConfigMessage
