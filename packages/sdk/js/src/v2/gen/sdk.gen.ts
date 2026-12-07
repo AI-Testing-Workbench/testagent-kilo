@@ -5070,7 +5070,7 @@ export class Session2 extends HeyApiClient {
   /**
    * Replay a model step
    *
-   * Replay a recorded model step. Default mode re-runs tools without calling the LLM. Loop mode feeds recorded output through the real agent loop.
+   * Replay a recorded model step. Default mode re-runs tools without calling the LLM. Loop mode feeds recorded output through the real agent loop. Live mode calls the real model from this step.
    */
   public replay<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5079,7 +5079,7 @@ export class Session2 extends HeyApiClient {
       workspace?: string
       messageID?: string
       partID?: string
-      mode?: "tools" | "loop"
+      mode?: "tools" | "loop" | "live"
       script?: {
         text?: string
         reasoning?: string

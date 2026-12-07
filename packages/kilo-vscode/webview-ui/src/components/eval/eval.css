@@ -1,0 +1,773 @@
+.eval-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.eval-view-header {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-weak-base, var(--vscode-widget-border));
+}
+
+.eval-view-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.eval-view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.eval-tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  color: var(--vscode-foreground);
+  opacity: 0.6;
+  transition:
+    opacity 0.1s,
+    background 0.1s;
+  white-space: nowrap;
+}
+
+.eval-tab-btn:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.1));
+}
+
+.eval-tab-btn--active {
+  opacity: 1;
+  background: var(--vscode-toolbar-activeBackground, rgba(128, 128, 128, 0.2));
+  font-weight: 600;
+}
+
+.eval-view-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.eval-view-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-view-hint {
+  margin-top: 6px;
+  opacity: 0.7;
+}
+
+.eval-datasets {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.eval-subtabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
+.eval-subtab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--vscode-descriptionForeground);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.eval-subtab:hover {
+  color: var(--vscode-foreground);
+}
+
+.eval-subtab--active {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+  border-bottom-color: var(--vscode-foreground);
+}
+
+.eval-subtabs--nested {
+  border-bottom: none;
+  padding-top: 4px;
+}
+
+.eval-subtabs--nested .eval-subtab {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.eval-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.eval-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.eval-table th,
+.eval-table td {
+  text-align: left;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  vertical-align: middle;
+}
+
+.eval-table th {
+  font-weight: 600;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.eval-task {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eval-muted {
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.eval-action {
+  appearance: none;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+  color: var(--vscode-textLink-foreground);
+}
+
+.eval-action:hover {
+  text-decoration: underline;
+}
+
+.eval-action--danger {
+  color: var(--vscode-errorForeground, var(--vscode-textLink-foreground));
+}
+
+.eval-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.eval-dialog {
+  max-width: 100%;
+  max-height: min(calc(100vh - 32px), 720px);
+  min-width: 0;
+  overflow: hidden;
+  scrollbar-width: thin;
+  -ms-overflow-style: auto;
+}
+
+.eval-dialog::-webkit-scrollbar {
+  display: block;
+  width: 8px;
+  height: 8px;
+}
+
+[data-component="dialog"] [data-slot="dialog-content"].eval-dialog {
+  max-width: 100%;
+  max-height: min(calc(100vh - 32px), 720px);
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-component="dialog"][data-fit] [data-slot="dialog-content"].eval-dialog {
+  align-self: stretch;
+}
+
+[data-component="dialog"] .eval-dialog [data-slot="dialog-body"] {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+
+.eval-skill-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 24px 12px;
+}
+
+.eval-skill-body,
+.eval-skill-empty {
+  margin: 0;
+  padding: 12px;
+  max-height: 50vh;
+  overflow: auto;
+  background: var(--vscode-textCodeBlock-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-foreground);
+  border: 1px solid var(--border-weak-base, var(--vscode-panel-border));
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.eval-log-body {
+  max-height: 60vh;
+  font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+}
+
+.eval-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+}
+
+.eval-toolbar-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.eval-toolbar-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eval-check {
+  width: 32px;
+}
+
+.eval-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 0 24px 12px;
+}
+
+.eval-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+
+.eval-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.eval-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--vscode-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border-radius: 4px;
+}
+
+.eval-textarea {
+  min-height: 80px;
+  resize: vertical;
+  font-family: var(--vscode-editor-font-family, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+}
+
+.eval-hint {
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-form-error {
+  color: var(--vscode-errorForeground);
+  font-size: 12px;
+}
+
+.eval-import {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 16px 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  border-radius: 6px;
+  background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+.eval-import-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.eval-import .eval-field {
+  flex: 1 1 180px;
+  min-width: 160px;
+}
+
+.eval-import-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eval-import-log-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eval-import-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.08));
+  font-size: 12px;
+  font-family: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace);
+  word-break: break-all;
+}
+
+.eval-import-error {
+  color: var(--vscode-errorForeground, #f14c4c);
+}
+
+.eval-import-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+}
+
+.eval-import-recent-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eval-import-recent-item:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.1));
+}
+
+.eval-import-recent-item--on {
+  border-color: var(--vscode-focusBorder, rgba(128, 128, 128, 0.4));
+  background: var(--vscode-toolbar-activeBackground, rgba(128, 128, 128, 0.16));
+}
+
+.eval-rule-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.eval-rule-pattern {
+  display: block;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 12px;
+  background: var(--vscode-badge-background, rgba(128, 128, 128, 0.2));
+  color: var(--vscode-badge-foreground, var(--vscode-foreground));
+}
+
+.eval-tag--on {
+  background: color-mix(in srgb, var(--vscode-testing-iconPassed, #3fb950) 24%, transparent);
+  color: var(--vscode-testing-iconPassed, #3fb950);
+}
+
+.eval-tag--off {
+  background: color-mix(in srgb, var(--vscode-errorForeground) 18%, transparent);
+  color: var(--vscode-errorForeground);
+}
+
+.eval-radio {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.eval-chip-list,
+.eval-pick-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+.eval-chip,
+.eval-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.eval-chip {
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.12));
+}
+
+.eval-pick-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eval-builtin {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.eval-back {
+  display: inline-flex;
+  margin-bottom: 6px;
+}
+
+.eval-builtin-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 0;
+}
+
+.eval-builtin-pane {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
+.eval-builtin-pane + .eval-builtin-pane {
+  border-left: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
+.eval-builtin-pane .eval-toolbar-title {
+  padding: 10px 16px 0;
+}
+
+.eval-builtin-cron {
+  padding: 4px 16px 8px;
+  font-size: 12px;
+}
+
+.eval-pick-list--tall {
+  max-height: none;
+  flex: 1;
+  padding: 0 16px 16px;
+}
+
+@media (max-width: 720px) {
+  .eval-builtin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .eval-builtin-pane + .eval-builtin-pane {
+    border-left: none;
+  }
+}
+
+.eval-report {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.eval-report-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.eval-report-block .eval-toolbar-title {
+  padding: 10px 16px 0;
+}
+
+.eval-report-note {
+  padding: 4px 16px 8px;
+  font-size: 12px;
+}
+
+.eval-table-wrap--auto {
+  flex: none;
+  overflow: visible;
+}
+
+.eval-score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eval-table th.eval-score {
+  text-align: right;
+}
+
+.eval-score--best {
+  font-weight: 600;
+  color: var(--vscode-charts-green, var(--vscode-testing-iconPassed, var(--vscode-foreground)));
+}
+
+.eval-radar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 20px;
+}
+
+.eval-radar-svg {
+  width: min(100%, 520px);
+  height: auto;
+  overflow: visible;
+}
+
+.eval-radar-grid {
+  fill: none;
+  stroke: var(--vscode-widget-border, var(--vscode-panel-border));
+  stroke-width: 1;
+}
+
+.eval-radar-axis {
+  stroke: var(--vscode-widget-border, var(--vscode-panel-border));
+  stroke-width: 1;
+}
+
+.eval-radar-fill {
+  fill-opacity: 0.2;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.eval-radar-label {
+  fill: var(--vscode-foreground);
+  font-size: 12px;
+}
+
+.eval-radar-tick {
+  fill: var(--vscode-descriptionForeground);
+  font-size: 10px;
+}
+
+.eval-radar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--vscode-foreground);
+}
+
+.eval-radar-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.eval-radar-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.eval-radar--wide .eval-radar-svg {
+  width: min(100%, 760px);
+}
+
+.eval-radar-score {
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
+}
+
+.eval-toolbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.eval-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.eval-input--fit {
+  width: auto;
+  min-width: 168px;
+}
+
+.eval-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.eval-mock {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-agent-note {
+  flex-shrink: 0;
+  padding: 0 16px 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-report-block .eval-toolbar .eval-toolbar-title {
+  padding: 0;
+}
+
+.eval-metrics-table {
+  padding: 0 16px 16px;
+}
+
+.eval-replay-task {
+  white-space: nowrap;
+}
+
+.eval-delta--worse {
+  color: var(--vscode-errorForeground, var(--vscode-charts-red, var(--vscode-foreground)));
+  font-weight: 600;
+}
+
+.eval-delta--better {
+  color: var(--vscode-charts-green, var(--vscode-testing-iconPassed, var(--vscode-foreground)));
+  font-weight: 600;
+}
+
+.eval-agent-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.eval-table--agent {
+  min-width: 980px;
+}
+
+.eval-table--agent th,
+.eval-table--agent td {
+  padding: 10px 12px;
+}
+
+.eval-table--agent th.eval-score {
+  white-space: normal;
+  line-height: 1.3;
+  min-width: 72px;
+  max-width: 96px;
+}
+
+.eval-table--agent th:first-child,
+.eval-table--agent td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
+
+.eval-table--metrics {
+  min-width: 1180px;
+}
+
+.eval-table--metrics th,
+.eval-table--metrics th.eval-score {
+  max-width: none;
+  white-space: nowrap;
+}

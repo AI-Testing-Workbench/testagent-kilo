@@ -179,3 +179,12 @@ export function plan(
     },
   }
 }
+
+export function overlay(script: Script, next?: { text?: string; tools?: Script["tools"] }): Script {
+  if (!next) return script
+  return {
+    ...script,
+    text: next.text !== undefined ? next.text : script.text,
+    tools: next.tools ?? script.tools,
+  }
+}

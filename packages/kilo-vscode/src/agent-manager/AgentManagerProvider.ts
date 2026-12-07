@@ -25,7 +25,7 @@ import { RunController } from "./run/controller"
 import { handleRunMessage } from "./run/message"
 import { forkSession } from "./fork-session"
 import { continueInWorktree } from "./continue-in-worktree"
-import { replayInWorktree, type ReplayArgs } from "./replay-in-worktree"
+import { argsOf, replayInWorktree, type ReplayArgs } from "./replay-in-worktree"
 import { WorktreeDiffController } from "./worktree-diff-controller"
 import { WorktreeImporter } from "./worktree-importer"
 import { diffSummary as localDiffSummary, diffFile as localDiffFile } from "./local-diff"
@@ -315,15 +315,7 @@ export class AgentManagerProvider implements Disposable {
       const sessionId = typeof msg.sessionID === "string" ? msg.sessionID : ""
       const dirs = this.panel?.sessions.getSessionDirectories()
       void this.replayFromSidebar(
-        {
-          sessionId,
-          messageId: typeof msg.messageID === "string" ? msg.messageID : "",
-          partId: typeof msg.partID === "string" ? msg.partID : "",
-          snapshot: typeof msg.snapshot === "string" ? msg.snapshot : "",
-          directory: (sessionId && dirs?.get(sessionId)) || this.getRoot() || "",
-          mode: msg.mode === "loop" ? "loop" : undefined,
-          span: msg.span === "rest" ? "rest" : undefined,
-        },
+        argsOf(msg, (sessionId && dirs?.get(sessionId)) || this.getRoot() || ""),
         (status, detail, error) => {
           this.panel?.postMessage({ type: "continueInWorktreeProgress", status, detail, error })
         },

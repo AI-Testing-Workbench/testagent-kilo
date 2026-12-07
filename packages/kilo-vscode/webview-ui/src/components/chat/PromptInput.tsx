@@ -1155,6 +1155,19 @@ export const PromptInput: Component<PromptInputProps> = (props) => {
             <ModelSelector />
           </div>
           <ThinkingSelector />
+          {/* testagent_change start - 评测调度入口 */}
+          <Tooltip value={language.t("prompt.action.eval")} placement="top">
+            <Button
+              variant="ghost"
+              size="small"
+              icon="checklist"
+              onClick={() => vscode.postMessage({ type: "openEvalPanel" })}
+              aria-label={language.t("prompt.action.eval")}
+            >
+              {language.t("prompt.action.eval")}
+            </Button>
+          </Tooltip>
+          {/* testagent_change end */}
           <Show when={session.hasModelOverride()}>
             <Tooltip value={language.t("prompt.action.resetModel")} placement="top">
               <Button

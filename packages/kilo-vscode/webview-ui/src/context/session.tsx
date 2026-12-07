@@ -251,8 +251,16 @@ interface SessionContextValue {
     messageID: string,
     partID: string,
     snapshot?: string,
-    mode?: "tools" | "loop",
+    mode?: "tools" | "loop" | "live",
     span?: "step" | "rest",
+    extra?: {
+      prompt?: string
+      note?: string
+      script?: {
+        text?: string
+        tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }>
+      }
+    },
   ) => void
   abort: (sessionID?: string) => void
   compact: () => void
@@ -2064,14 +2072,23 @@ export const SessionProvider: ParentComponent = (props) => {
     messageID: string,
     partID: string,
     snapshot?: string,
-    mode?: "tools" | "loop",
+    mode?: "tools" | "loop" | "live",
     span?: "step" | "rest",
+    extra?: {
+      prompt?: string
+      note?: string
+      script?: {
+        text?: string
+        tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }>
+      }
+    },
   ) {
     if (!server.isConnected()) return
     const sid = currentSessionID()
     if (!sid) return
     if (status() !== "idle") return
     if (revert()) return
+    if (config().experimental?.replay !== true) return
     vscode.postMessage({
       type: "replaySession",
       sessionID: sid,
@@ -2080,6 +2097,9 @@ export const SessionProvider: ParentComponent = (props) => {
       snapshot,
       mode,
       span,
+      prompt: extra?.prompt,
+      note: extra?.note,
+      script: extra?.script,
     })
   }
 

@@ -55,7 +55,7 @@ import { isCloudMode } from "./services/cli-backend/cloud-mode" // testagent_cha
 import { slimPart, slimParts } from "./kilo-provider/slim-metadata"
 import { handleContinueInWorktree } from "./kilo-provider/continue-worktree"
 import { handleReplaySession } from "./kilo-provider/replay-worktree"
-import type { ReplayArgs } from "./agent-manager/replay-in-worktree"
+import { argsOf, type ReplayArgs } from "./agent-manager/replay-in-worktree"
 import { parseMessageFiles, type MessageFile } from "./kilo-provider/message-files"
 import { handleFileSearch } from "./kilo-provider/file-search"
 import { getTerminalContents } from "./services/terminal/context"
@@ -75,6 +75,31 @@ import { SdtRunner } from "./testagent/sdt-runner"
 import { handleInteractiveRun } from "./testagent/sdt-interactive-runner"
 import { handleRequestStages } from "./testagent/sdt-stages-handler"
 import { parseCommandArgs } from "./testagent/command-args"
+import {
+  list,
+  remove,
+  review,
+  catalog,
+  listModels,
+  listCfgs,
+  saveCfg,
+  dropCfg,
+  listJobs,
+  listRuns,
+  saveJob,
+  runJob,
+  jobLog,
+  scores,
+  agentScores,
+  agentView,
+  listRules,
+  saveRule,
+  runRule,
+  dropRule,
+  scanSession,
+  getScan,
+  listScans,
+} from "./testagent/eval-platform"
 // testagent_change end
 // legacy-migration start
 import {
@@ -1089,6 +1114,279 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "openSettingsPanel":
           vscode.commands.executeCommand("testagent.new.settingsButtonClicked", message.tab)
           break
+        case "openEvalPanel":
+          vscode.commands.executeCommand("testagent.new.evalButtonClicked", message.tab)
+          break
+        case "requestEvalDatasets": {
+          const kind =
+            message.kind === "review" || message.kind === "skillsbench" || message.kind === "evalscope"
+              ? message.kind
+              : "view"
+          const loaded = await list(kind)
+            .then((items) => ({ items, message: undefined as string | undefined }))
+            .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
+          this.postMessage({
+            type: "evalDatasetsLoaded",
+            kind,
+            items: loaded.items,
+            message: loaded.message,
+          })
+          break
+        }
+        case "deleteEvalDataset": {
+          const result = await remove(message.id)
+          this.postMessage({
+            type: "evalDatasetDeleted",
+            id: message.id,
+            ok: result.ok,
+            message: result.message,
+          })
+          break
+        }
+        case "reviewEvalDataset": {
+          const result = await review(message.id, message.action === "reject" ? "reject" : "approve")
+          this.postMessage({
+            type: "evalDatasetReviewed",
+            id: message.id,
+            ok: result.ok,
+            message: result.message,
+          })
+          break
+        }
+        case "requestEvalCatalog": {
+          const loaded = await catalog()
+            .then((items) => ({ items, message: undefined as string | undefined }))
+            .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
+          this.postMessage({
+            type: "evalCatalogLoaded",
+            items: loaded.items,
+            message: loaded.message,
+          })
+          break
+        }
+        case "requestEvalModels": {
+          if (!this.cachedProvidersMessage) await this.fetchAndSendProviders()
+          const items = await listModels(this.cachedProvidersMessage)
+          this.postMessage({ type: "evalModelsLoaded", items })
+          break
+        }
+        case "requestEvalJobs": {
+          const loaded = await listJobs()
+            .then((items) => ({ items, message: undefined as string | undefined }))
+            .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
+          this.postMessage({
+            type: "evalJobsLoaded",
+            items: loaded.items,
+            message: loaded.message,
+          })
+          break
+        }
+        case "requestEvalJobs_PLACEHOLDER": {
+          const loaded = await listJobs()
+            .then((items) => ({ items, message: undefined as string | undefined }))
+            .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
+          this.postMessage({
+            type: "evalJobsLoaded",
+            items: loaded.items,
+            message: loaded.message,
+          })
+          break
+        }
+        case "requestEvalRuns": {
+          const kind =
+            message.kind === "domain" || message.kind === "skillsbench" || message.kind === "evalscope"
+              ? message.kind
+              : undefined
+          const page = Number.isInteger(message.page) && message.page > 0 ? message.page : 1
+          const limit = Number.isInteger(message.limit) && message.limit > 0 ? Math.min(message.limit, 100) : 20
+          const loaded = await listRuns({ kind, page, limit })
+            .then((row) => ({
+              items: row.items,
+              total: row.total,
+              page: row.page,
+              limit: row.limit,
+              kind: row.kind,
+              message: undefined as string | undefined,
+            }))
+            .catch((err: unknown) => ({
+              items: [],
+              total: 0,
+              page,
+              limit,
+              kind,
+              message: getErrorMessage(err),
+            }))
+          this.postMessage({
+            type: "evalRunsLoaded",
+            items: loaded.items,
+            total: loaded.total,
+            page: loaded.page,
+            limit: loaded.limit,
+            kind: loaded.kind,
+            message: loaded.message,
+          })
+          break
+        }
+        case "saveEvalJob": {
+          const listed = !this.client
+            ? this.cachedProvidersMessage
+            : await this.client.provider
+                .list({ directory: this.getWorkspaceDirectory() })
+                .then((row) => row.data)
+                .catch((err: unknown) => {
+                  console.error("[TestAgent]  Failed to pack eval models:", err)
+                  return this.cachedProvidersMessage
+                })
+          const result = await saveJob({
+            datasetIds: message.datasetIds,
+            modelId: message.modelId,
+            modelIds: message.modelIds,
+            modelNames: message.modelNames,
+            suite: message.suite === "builtin" || message.suite === "skillsbench" ? message.suite : undefined,
+            mode: message.mode === "later" ? "later" : "now",
+            at: message.at,
+            cron: message.cron,
+            play: message.play === "node" || message.play === "call" ? message.play : undefined,
+            listed,
+          })
+          this.postMessage({
+            type: "evalJobSaved",
+            ok: result.ok,
+            job: result.job,
+            message: result.message,
+          })
+          break
+        }
+        case "runEvalJob": {
+          const result = await runJob(message.id)
+          this.postMessage({
+            type: "evalJobRan",
+            ok: result.ok,
+            job: result.job,
+            message: result.message,
+          })
+          break
+        }
+        case "requestEvalJobLog": {
+          const result = await jobLog(message.id)
+          this.postMessage({
+            type: "evalJobLogLoaded",
+            id: message.id,
+            text: result.text,
+            message: result.message,
+          })
+          break
+        }
+        case "requestEvalResults": {
+          const result = await scores(message.jobId)
+          this.postMessage({
+            type: "evalResultsLoaded",
+            report: result.report,
+            message: result.message,
+          })
+          break
+        }
+        case "requestAgentEval": {
+          const view = agentView(message.view)
+          const result = await agentScores({
+            view,
+            agentId: typeof message.agentId === "string" ? message.agentId : undefined,
+            modelId: typeof message.modelId === "string" ? message.modelId : undefined,
+            suiteId: typeof message.suiteId === "string" ? message.suiteId : undefined,
+          })
+          this.postMessage({
+            type: "agentEvalLoaded",
+            report: result.report,
+            choices: result.choices,
+            message: result.message,
+          })
+          break
+        }
+        case "requestEvalRules": {
+          const loaded = await listRules()
+            .then((items) => ({ items, message: undefined as string | undefined }))
+            .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
+          this.postMessage({
+            type: "evalRulesLoaded",
+            items: loaded.items,
+            message: loaded.message,
+          })
+          break
+        }
+        case "saveEvalRule": {
+          const result = await saveRule({
+            id: message.id,
+            name: message.name,
+            pattern: message.pattern,
+            description: message.description,
+            sandboxIds: message.sandboxIds,
+            scheduleIerval: message.scheduleIerval,
+            enabled: message.enabled,
+            runNow: message.runNow,
+          })
+          this.postMessage({
+            type: "evalRuleSaved",
+            ok: result.ok,
+            rule: result.rule,
+            ran: result.ran,
+            message: result.message,
+          })
+          break
+        }
+        case "runEvalRule": {
+          const result = await runRule(message.id)
+          this.postMessage({
+            type: "evalRuleRun",
+            ok: result.ok,
+            rule: result.rule,
+            message: result.message,
+          })
+          break
+        }
+        case "deleteEvalRule": {
+          const result = await dropRule(message.id)
+          this.postMessage({
+            type: "evalRuleDeleted",
+            id: message.id,
+            ok: result.ok,
+            message: result.message,
+          })
+          break
+        }
+        case "scanEvalSession": {
+          const result = await scanSession({
+            sandboxId: message.sandboxId,
+            sessionId: message.sessionId,
+          })
+          this.postMessage({
+            type: "evalSessionScanned",
+            ok: result.ok,
+            scan: result.scan,
+            message: result.message,
+          })
+          break
+        }
+        case "requestEvalScan": {
+          const result = await getScan(message.id)
+          this.postMessage({
+            type: "evalScanLoaded",
+            ok: result.ok,
+            scan: result.scan,
+            message: result.message,
+          })
+          break
+        }
+        case "requestEvalScans": {
+          const loaded = await listScans()
+            .then((items) => ({ items, message: undefined as string | undefined }))
+            .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
+          this.postMessage({
+            type: "evalScansLoaded",
+            items: loaded.items,
+            message: loaded.message,
+          })
+          break
+        }
         case "openConfigFile":
           this.handleOpenConfigFile(message.scope)
           break
@@ -1115,15 +1413,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           handleReplaySession({
             args:
               message.sessionID && message.messageID && message.partID && message.snapshot
-                ? {
-                    sessionId: message.sessionID,
-                    messageId: message.messageID,
-                    partId: message.partID,
-                    snapshot: message.snapshot,
-                    directory: this.getWorkspaceDirectory(message.sessionID),
-                    mode: message.mode === "loop" ? "loop" : undefined,
-                    span: message.span === "rest" ? "rest" : undefined,
-                  }
+                ? argsOf(message as unknown as Record<string, unknown>, this.getWorkspaceDirectory(message.sessionID))
                 : undefined,
             handler: this.replayInWorktreeHandler ?? undefined,
             post: (msg) => this.postMessage(msg),

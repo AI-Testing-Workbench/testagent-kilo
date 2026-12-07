@@ -252,7 +252,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(subAgentViewerProvider)
 
   // Register serializers so settings/diff/sub-agent panels restore on restart
-  const settingsViews = ["settingsPanel", "profilePanel", "marketplacePanel"] as const
+  const settingsViews = ["settingsPanel", "profilePanel", "marketplacePanel", "evalPanel"] as const
   for (const suffix of settingsViews) {
     context.subscriptions.push(
       vscode.window.registerWebviewPanelSerializer(`testagent.new.${suffix}`, {
@@ -578,6 +578,9 @@ export function activate(context: vscode.ExtensionContext) {
     // }), // testagent_change
     vscode.commands.registerCommand("testagent.new.settingsButtonClicked", (tab?: string) => {
       settingsEditorProvider.openPanel("settings", tab)
+    }),
+    vscode.commands.registerCommand("testagent.new.evalButtonClicked", (tab?: string) => {
+      settingsEditorProvider.openPanel("eval", tab)
     }),
     vscode.commands.registerCommand("testagent.new.toggleZhAnswer", async () => {
       const config = vscode.workspace.getConfiguration("testagent.new.notifications")

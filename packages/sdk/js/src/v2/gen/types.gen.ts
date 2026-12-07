@@ -1324,6 +1324,7 @@ export type Config = {
     continue_loop_on_deny?: boolean
     mcp_timeout?: number
     agent_manager?: boolean
+    replay?: boolean
   }
 }
 
@@ -6935,7 +6936,7 @@ export type SessionReplayData = {
   body?: {
     messageID: string
     partID: string
-    mode?: "tools" | "loop"
+    mode?: "tools" | "loop" | "live"
     script?: {
       text?: string
       reasoning?: string
