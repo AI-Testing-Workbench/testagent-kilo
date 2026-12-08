@@ -16,7 +16,7 @@
 
 .sdt-progress-card__summary {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto auto 16px;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto auto 16px;
   align-items: center;
   gap: 3px 8px;
   width: 100%;
@@ -74,8 +74,8 @@
   grid-row: 1;
   color: var(--vscode-descriptionForeground);
 }
+.sdt-progress-card__copy,
 .sdt-progress-card__close {
-  grid-column: 5;
   grid-row: 1;
   display: flex;
   align-items: center;
@@ -93,10 +93,18 @@
     opacity 0.2s,
     background-color 0.2s;
 }
+.sdt-progress-card__copy {
+  grid-column: 4;
+}
+.sdt-progress-card__close {
+  grid-column: 6;
+}
+.sdt-progress-card__copy:hover,
 .sdt-progress-card__close:hover {
   opacity: 1;
   background-color: var(--vscode-toolbar-hoverBackground);
 }
+.sdt-progress-card__copy:focus,
 .sdt-progress-card__close:focus {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: -1px;
@@ -106,19 +114,19 @@
   font-weight: 500;
 }
 .sdt-progress-card__stage-summary {
-  grid-column: 2 / 6;
+  grid-column: 2 / 7;
   grid-row: 2;
   color: var(--vscode-foreground);
 }
 .sdt-progress-card__error {
-  grid-column: 2 / 6;
+  grid-column: 2 / 7;
   grid-row: 3;
   color: var(--vscode-errorForeground);
   white-space: pre-wrap;
   word-break: break-word;
 }
 .sdt-progress-card__chevron {
-  grid-column: 4;
+  grid-column: 5;
   grid-row: 1;
   width: 16px;
   height: 16px;
