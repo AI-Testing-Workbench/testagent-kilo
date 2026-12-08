@@ -31,6 +31,7 @@ import {
   activeUserMessageID as getActiveUserMessageID,
   messageTurns,
   queuedUserMessageIDs,
+  type MessageTurn,
 } from "../../context/session-queue"
 import type { QuestionRequest, SuggestionRequest } from "../../types/messages"
 import { PromptRail } from "./PromptRail"
@@ -42,6 +43,28 @@ import {
   type PromptRailEntry,
   type PromptRailItem,
 } from "./prompt-rail"
+
+// testagent_change start - detect synthetic user message turns (compaction/recovery)
+// Skip a turn when it has a text part with synthetic:true.
+// For such turns the like button should be tied to the nearest real user message.
+type SyntheticPart = { type: string; synthetic?: boolean }
+
+function isSynthetic(parts: SyntheticPart[]): boolean {
+  return parts.some((p) => p.type === "text" && p.synthetic)
+}
+
+function realUserMessageIDs(turns: MessageTurn[], getParts: (id: string) => SyntheticPart[]): Map<string, string> {
+  const map = new Map<string, string>()
+  let last: string | undefined
+  for (const turn of turns) {
+    const parts = getParts(turn.user.id)
+    const text = parts.some((p) => p.type === "text")
+    if (text && !isSynthetic(parts)) last = turn.user.id
+    if (last) map.set(turn.id, last)
+  }
+  return map
+}
+// testagent_change end
 
 interface MessageListProps {
   onSelectSession?: (id: string) => void
@@ -98,6 +121,10 @@ export const MessageList: Component<MessageListProps> = (props) => {
   const visibleTurns = createMemo(() => turns().filter((turn) => !queuedIDs().has(turn.user.id)))
   const queuedTurns = createMemo(() => turns().filter((turn) => queuedIDs().has(turn.user.id)))
   const indexes = createMemo(() => new Map(visibleTurns().map((turn, index) => [turn.id, index])))
+
+  // testagent_change start - map each turn to the nearest real user message ID
+  const realIDs = createMemo(() => realUserMessageIDs(turns(), session.getParts as (id: string) => SyntheticPart[]))
+  // testagent_change end
 
   const activeUserIndex = createMemo(() => {
     const active = activeUserID()
@@ -410,6 +437,7 @@ export const MessageList: Component<MessageListProps> = (props) => {
                       queued={queued()}
                       readonly={props.readonly}
                       onForkMessage={props.readonly ? undefined : props.onForkMessage}
+                      realUserMessageID={realIDs().get(turn.id)}
                     />
                   )
                   // testagent_change end
@@ -424,7 +452,7 @@ export const MessageList: Component<MessageListProps> = (props) => {
             testagent_change end */}
             {/* testagent_change start - keep queued archive messages read-only */}
             <For each={queuedTurns()}>
-              {(turn) => <VscodeSessionTurn turn={turn} queued readonly={props.readonly} />}
+              {(turn) => <VscodeSessionTurn turn={turn} queued readonly={props.readonly} realUserMessageID={realIDs().get(turn.id)} />}
             </For>
             {/* testagent_change end */}
             <WorkingIndicator />

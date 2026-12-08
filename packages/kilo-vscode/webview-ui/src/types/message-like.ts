@@ -2,7 +2,7 @@ export interface ToggleMessageLikeRequest {
   type: "toggleMessageLike"
   userId: string
   messageID: string
-  userMessageID?: string
+  userMessageID: string
   sessionID: string
   liked: boolean
 }

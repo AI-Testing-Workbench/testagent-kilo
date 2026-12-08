@@ -5156,14 +5156,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     messageID: string,
     sessionID: string,
     liked: boolean,
-    userMessageID?: string,
+    userMessageID: string,
   ): Promise<void> {
     if (liked === likes.has(messageID)) {
       this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
       return
     }
 
-    const traceId = userMessageID ?? messageID
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 15_000)
     try {
@@ -5173,13 +5172,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               userId,
-              traceId,
+              traceId: userMessageID,
               sessionId: sessionID,
               likeFlag: 1,
             }),
             signal: controller.signal,
           })
-        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(traceId)}`, {
+        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(userMessageID)}`, {
             method: "DELETE",
             signal: controller.signal,
           })
