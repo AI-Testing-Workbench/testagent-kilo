@@ -38,6 +38,9 @@ export class NodeServerManager {
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly onEnableAutoCompaction?: () => void,
+    // testagent_change start - notify connection service when the server dies unexpectedly
+    private readonly onCrash?: () => void,
+    // testagent_change end
   ) {}
 
   setLogLevel(level: string | undefined) {
@@ -190,7 +193,13 @@ export class NodeServerManager {
       console.log("[TestAgent] NodeServerManager: 🎬 Spawning Node.js server")
 
       const args = [
+        // testagent_change start - raise the CLI server V8 heap cap. NODE_OPTIONS is
+        // not honored by the Electron helper on all platforms (crashes were observed
+        // at the ~1 GB default), so pass the flag as argv like --experimental-sqlite,
+        // which demonstrably works.
+        "--max-old-space-size=8192",
         "--experimental-sqlite",
+        // testagent_change end
         entry,
         "--port",
         String(port),
@@ -204,6 +213,11 @@ export class NodeServerManager {
         cwd: spawnCwd,
         env: {
           ...process.env,
+          // testagent_change start - raise the CLI server V8 heap cap. The default
+          // Electron helper heap (~1.5-2 GB) OOMs on large sessions; long-running
+          // test-orchestration tasks need more headroom.
+          NODE_OPTIONS: [process.env.NODE_OPTIONS, "--max-old-space-size=8192"].filter(Boolean).join(" "),
+          // testagent_change end
           OPENCODE_SERVER_PASSWORD: password,
           OPENCODE_SERVER_USERNAME: "opencode",
           // testagent_change start - cloud 模式下「复制 Web UI 链接」按钮可用，同步开放
@@ -281,8 +295,10 @@ export class NodeServerManager {
         }
       })
 
-      proc.on("exit", (code) => {
-        console.log("[TestAgent] NodeServerManager: 🛑 Process exited with code:", code)
+      proc.on("exit", (code, signal) => {
+        console.log("[TestAgent] NodeServerManager: 🛑 Process exited with code:", code, "signal:", signal)
+        // testagent_change start - a death that was not triggered by dispose() is a crash
+        const crashed = resolved && this.instance?.process === proc
         if (this.instance?.process === proc) {
           this.instance = null
         }
@@ -293,7 +309,13 @@ export class NodeServerManager {
             nodePath,
           )
           reject(new ServerStartupError(userMessage, userDetails))
+          return
         }
+        if (crashed) {
+          console.error("[TestAgent] NodeServerManager: 💀 Server died unexpectedly, requesting self-heal")
+          this.onCrash?.()
+        }
+        // testagent_change end
       })
 
       setTimeout(() => {

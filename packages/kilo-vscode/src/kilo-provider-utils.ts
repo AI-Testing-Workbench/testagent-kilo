@@ -3,6 +3,7 @@ import * as path from "path"
 import { prettifyError } from "zod/v4"
 import type { CloudSessionMessage } from "./services/cli-backend/types"
 import type { PartBatch, PartUpdate } from "./kilo-provider/session-stream-scheduler"
+import { slimPart } from "./kilo-provider/slim-metadata"
 
 export { SessionStreamScheduler } from "./kilo-provider/session-stream-scheduler"
 
@@ -445,7 +446,9 @@ export function mapSSEEventToWebviewMessage(event: Event, sessionID: string | un
         type: "partUpdated",
         sessionID,
         messageID: part.messageID || "",
-        part: event.properties.part,
+        // Cap text/reasoning bodies for display so a runaway part cannot freeze
+        // the extension host or webview (the backend keeps the full content).
+        part: slimPart(event.properties.part),
       }
     }
     case "message.part.delta": {

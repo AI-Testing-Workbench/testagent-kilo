@@ -9,6 +9,7 @@ import {
   buildFamilyTiming,
   collapseCostBreakdown,
   childID,
+  dot,
   inSpan,
 } from "../../webview-ui/src/context/session-utils"
 import type { Part } from "../../webview-ui/src/types/messages"
@@ -507,5 +508,33 @@ describe("inSpan", () => {
   it("treats a running window as open-ended", () => {
     expect(inSpan(150, { start: 100 })).toBe(true)
     expect(inSpan(50, { start: 100 })).toBe(false)
+  })
+})
+
+describe("dot", () => {
+  it("shows error regardless of other signals", () => {
+    expect(dot("error", true, true, true)).toBe("error")
+    expect(dot("error", false, false, false)).toBe("error")
+  })
+
+  it("shows running while the invocation itself is in flight", () => {
+    expect(dot("running", true, true, true)).toBe("running")
+  })
+
+  it("trusts child-session busy for the current invocation", () => {
+    expect(dot("completed", false, true, false)).toBe("running")
+  })
+
+  it("does not revive a card superseded by a later invocation", () => {
+    expect(dot("completed", false, true, true)).toBe("completed")
+  })
+
+  it("shows completed for a finished invocation", () => {
+    expect(dot("completed", false, false, false)).toBe("completed")
+  })
+
+  it("shows idle before anything starts", () => {
+    expect(dot(undefined, false, false, false)).toBe("idle")
+    expect(dot("pending", false, true, true)).toBe("idle")
   })
 })

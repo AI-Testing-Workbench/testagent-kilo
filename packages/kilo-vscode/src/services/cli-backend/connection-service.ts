@@ -107,6 +107,15 @@ export class KiloConnectionService {
    */
   private readonly messageSessionIdsByMessageId: Map<string, string> = new Map()
 
+  // testagent_change start - CLI crash self-heal state
+  /** Workspace dir passed to the last connect(), reused when respawning after a crash. */
+  private workspaceDir: string | null = null
+  /** Timestamps of recent unexpected server deaths, used to stop respawning crash loops. */
+  private crashTimes: number[] = []
+  /** Consecutive SSE errors while disconnected; triggers a health-probed revive as fallback. */
+  private sseFailures = 0
+  // testagent_change end
+
   /** Provider key → single focused session ID. */
   private readonly focused: Map<string, string> = new Map()
   /** Provider key → all open (background) session IDs. */
@@ -121,7 +130,7 @@ export class KiloConnectionService {
     this.serverManager =
       currentRuntime === "bun"
         ? new ServerManager(context, () => this.enableAutoCompaction())
-        : new NodeServerManager(context, () => this.enableAutoCompaction())
+        : new NodeServerManager(context, () => this.enableAutoCompaction(), () => void this.handleServerCrash())
     // testagent_change end
 
     // testagent_change start - sync user ID to CLI whenever auth session changes
@@ -605,6 +614,64 @@ export class KiloConnectionService {
     await this.connect(workspaceDir)
   }
 
+  // testagent_change start - self-heal after the CLI server process dies unexpectedly (e.g. OOM)
+  /**
+   * Called by the server manager when the spawned CLI process exits without a
+   * prior dispose(). Without this the extension host keeps reconnecting SSE to
+   * the dead port forever and every webview silently goes blank. Respawns the
+   * server and reconnects; gives up on a crash loop (3 deaths in 5 minutes).
+   */
+  private async handleServerCrash(): Promise<void> {
+    const now = Date.now()
+    this.crashTimes = this.crashTimes.filter((ts) => now - ts < 5 * 60 * 1000)
+    this.crashTimes.push(now)
+    if (this.crashTimes.length > 3) {
+      console.error("[TestAgent] ConnectionService: 💥 CLI server crashed repeatedly, giving up auto-recovery")
+      this.setState("error")
+      return
+    }
+    console.warn(`[TestAgent] ConnectionService: ♻️ CLI server crashed, respawning (attempt ${this.crashTimes.length}/3)`)
+    this.setState("connecting")
+    this.stopHealthPoll()
+    this.sseClient?.dispose()
+    this.sseClient = null
+    this.client = null
+    this.info = null
+    this.config = null
+    this.connectPromise = null
+    const dir = this.workspaceDir ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+    if (!dir) {
+      console.error("[TestAgent] ConnectionService: ❌ No workspace dir available to respawn CLI server")
+      this.setState("error")
+      return
+    }
+    try {
+      await this.connect(dir)
+      this.crashTimes = []
+      console.log("[TestAgent] ConnectionService: ✅ CLI server respawned after crash")
+    } catch (err) {
+      console.error("[TestAgent] ConnectionService: ❌ CLI server respawn failed:", err)
+      this.setState("error")
+    }
+  }
+
+  /**
+   * Fallback path: SSE keeps failing but no exit event fired (detached daemon
+   * death, missed spawn event). Probe health; if the server is unreachable,
+   * dispose the cached instance and respawn through the crash handler.
+   */
+  private async tryReviveServer(): Promise<void> {
+    this.sseFailures = 0
+    const cfg = this.config
+    if (!cfg) return
+    const alive = await this.checkHealth(cfg.baseUrl, cfg.password)
+    if (alive) return
+    console.error("[TestAgent] ConnectionService: 🪦 Server unreachable after repeated SSE errors, forcing respawn")
+    this.serverManager.dispose()
+    await this.handleServerCrash()
+  }
+  // testagent_change end
+
   // testagent_change start - switch runtime
   /**
    * Switch between Bun and Node.js runtime and restart the server.
@@ -630,7 +697,7 @@ export class KiloConnectionService {
     this.serverManager =
       runtime === "bun"
         ? new ServerManager(context, () => this.enableAutoCompaction())
-        : new NodeServerManager(context, () => this.enableAutoCompaction())
+        : new NodeServerManager(context, () => this.enableAutoCompaction(), () => void this.handleServerCrash())
 
     // Reconnect - use workspace dir if available, otherwise use temp dir
     const workspaceDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? require("os").tmpdir()
@@ -780,6 +847,7 @@ export class KiloConnectionService {
   }
 
   private async doConnect(workspaceDir: string): Promise<void> {
+    this.workspaceDir = workspaceDir // testagent_change - remember for crash respawn
     // If we reconnect, ensure the previous SSE connection is cleaned up first.
     this.stopHealthPoll()
     this.sseClient?.dispose()
@@ -827,6 +895,12 @@ export class KiloConnectionService {
       rejectConnected?.(error)
       resolveConnected = null
       rejectConnected = null
+      // testagent_change start - fallback when the server dies without an exit
+      // event (e.g. detached daemon): repeated SSE failures against a dead
+      // port would otherwise loop forever and every webview goes blank.
+      this.sseFailures++
+      if (this.sseFailures >= 8) void this.tryReviveServer()
+      // testagent_change end
     })
 
     // Wire SSE state → broadcast to all registered state listeners
@@ -835,9 +909,10 @@ export class KiloConnectionService {
 
       if (sseState === "connected") {
         didConnect = true
+        this.sseFailures = 0 // testagent_change
         // testagent_change start - SSE just (re)connected, so any health
         // failures accumulated while the stream was down are now stale.
-        // Without this reset the health poll keeps its counter and forces
+        // Without this the health poll keeps its counter and forces
         // another SSE reconnect shortly after a successful self-heal.
         this.resetHealthFailures()
         // testagent_change end

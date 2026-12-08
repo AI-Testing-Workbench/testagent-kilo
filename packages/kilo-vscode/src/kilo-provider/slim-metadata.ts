@@ -17,6 +17,18 @@
 // Max chars to keep for truncated output fields (bash metadata.output etc.)
 const OUTPUT_CAP = 4000
 
+// Max chars of a text/reasoning part sent to the webview. The backend keeps the
+// full content; the display layer only carries the tail so a runaway stream can
+// never freeze the extension host or the webview with hundreds of MB per part.
+export const TEXT_DISPLAY_CAP = 512 * 1024
+const TEXT_DISPLAY_MARK = `…[内容过长，仅显示末尾 ${TEXT_DISPLAY_CAP / 1024}KB，完整内容已保存]\n`
+
+/** Truncate a text/reasoning display body to the tail window; pass-through otherwise. */
+export function capDisplayText(text: string): string {
+  if (text.length <= TEXT_DISPLAY_CAP) return text
+  return TEXT_DISPLAY_MARK + text.slice(-TEXT_DISPLAY_CAP)
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -174,11 +186,19 @@ const slimmers: Record<string, (state: Record<string, unknown>) => Record<string
   bash: slimBash,
 }
 
-/** Strip heavy metadata from a single tool part; pass-through for non-tool parts. */
-export function slimPart<T>(part: T): T {
+/** Strip heavy metadata from a single tool part and cap text bodies; pass-through otherwise. */
+export function slimPart<T>(part: T, slimTools = true): T {
   if (!part || typeof part !== "object") return part
 
   const obj = part as Record<string, unknown>
+
+  // Text/reasoning bodies are always capped for display. See TEXT_DISPLAY_CAP.
+  if (obj.type === "text" || obj.type === "reasoning") {
+    if (typeof obj.text !== "string" || obj.text.length <= TEXT_DISPLAY_CAP) return part
+    return { ...obj, text: capDisplayText(obj.text) } as T
+  }
+
+  if (!slimTools) return part
   if (obj.type !== "tool") return part
 
   const tool = obj.tool
@@ -194,6 +214,6 @@ export function slimPart<T>(part: T): T {
 }
 
 /** Slim every part in an array. */
-export function slimParts<T>(parts: T[]): T[] {
-  return parts.map((part) => slimPart(part))
+export function slimParts<T>(parts: T[], slimTools = true): T[] {
+  return parts.map((part) => slimPart(part, slimTools))
 }

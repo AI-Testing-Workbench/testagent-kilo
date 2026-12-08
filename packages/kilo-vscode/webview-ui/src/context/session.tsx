@@ -1327,7 +1327,23 @@ export const SessionProvider: ParentComponent = (props) => {
     }
   }
 
-  function handlePartUpdated(
+// Display-only cap for streamed text/reasoning bodies. The backend keeps the
+// full content; the webview only retains a tail window so a runaway stream can
+// never freeze the UI or balloon the Solid store.
+const DISPLAY_TEXT_CAP = 512 * 1024
+const DISPLAY_TEXT_MARK = "…[内容过长，仅显示末尾 512KB，完整内容已保存]\n"
+function capDisplay(text: string): string {
+  if (text.length <= DISPLAY_TEXT_CAP) return text
+  return DISPLAY_TEXT_MARK + text.slice(-DISPLAY_TEXT_CAP)
+}
+function capPart<T extends { type?: string; text?: string }>(part: T): T {
+  if ((part.type === "text" || part.type === "reasoning") && typeof part.text === "string" && part.text.length > DISPLAY_TEXT_CAP) {
+    return { ...part, text: capDisplay(part.text) }
+  }
+  return part
+}
+
+function handlePartUpdated(
     sessionID: string | undefined,
     messageID: string | undefined,
     part: Part,
@@ -1368,15 +1384,15 @@ export const SessionProvider: ParentComponent = (props) => {
             delta.textDelta &&
             (existing.type === "text" || existing.type === "reasoning")
           ) {
-            // Append text delta to text or reasoning parts
-            ;(existing as { text: string }).text += delta.textDelta
+            // Append text delta to text or reasoning parts, keeping a display cap
+            ;(existing as { text: string }).text = capDisplay((existing as { text: string }).text + delta.textDelta)
           } else {
             // Replace entire part
-            parts[effectiveMessageID][existingIndex] = part
+            parts[effectiveMessageID][existingIndex] = capPart(part)
           }
         } else {
           // Add new part
-          parts[effectiveMessageID].push(part)
+          parts[effectiveMessageID].push(capPart(part))
         }
       }),
     )

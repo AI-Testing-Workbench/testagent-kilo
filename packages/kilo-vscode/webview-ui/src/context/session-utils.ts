@@ -61,6 +61,19 @@ export function inSpan(start: number | undefined, span?: { start?: number; end?:
 }
 
 /**
+ * testagent_change - 计算 task 卡片的状态点。
+ * busy 是子会话的实时状态：子会话被后续 task 调用复用（task_id 恢复）后，
+ * busy 不再代表本次调用，必须被 stale（本卡片已被后续调用取代）挡住，否则旧卡片会“复活”。
+ * running 已限定 part 状态为 pending/running，属于本次调用的信号，不受 stale 影响。
+ */
+export function dot(status: string | undefined, running: boolean, busy: boolean, stale: boolean) {
+  if (status === "error") return "error"
+  if (running || (busy && !stale)) return "running"
+  if (status === "completed") return "completed"
+  return "idle"
+}
+
+/**
  * Derive a human-readable status string from the last streaming part.
  * Returns undefined for part types that don't map to a status.
  */

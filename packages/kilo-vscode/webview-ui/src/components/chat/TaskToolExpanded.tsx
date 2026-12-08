@@ -19,7 +19,7 @@ import { useI18n } from "@kilocode/kilo-ui/context/i18n"
 import { createAutoScroll } from "@kilocode/kilo-ui/hooks"
 import { useSession } from "../../context/session"
 import { useVSCode } from "../../context/vscode"
-import { childID, inSpan } from "../../context/session-utils"
+import { childID, dot, inSpan } from "../../context/session-utils"
 import type { ToolPart, Message as SDKMessage } from "@kilocode/sdk/v2"
 
 /** Collect all tool parts from all assistant messages in a given session. */
@@ -62,17 +62,22 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
   })
   const running = createMemo(() => (props.status === "pending" || props.status === "running") && busy())
 
+  // testagent_change - 本次调用结束后子会话又被后续 task 调用复用（task_id 恢复）。
+  // 此时旧卡片不能再镜像子会话的实时状态：不提供“打开子任务”入口，状态点也不得被 busy 复活
+  const superseded = createMemo(() => {
+    const id = childSessionId()
+    const end = props.time?.end
+    if (!id || !end) return false
+    const msgs = (data.store.message as Record<string, SDKMessage[]> | undefined)?.[id] ?? []
+    return msgs.some((m) => (m.time?.created ?? 0) > end)
+  })
+
   // testagent_change start - sub-agent status indicator
   // 子 agent 窗口上的状态点：运行中(脉冲) / 已结束 / 失败 / 等待。
-  // 信号源：父会话 task part 状态(running) ∪ 子会话实时 SSE 状态(busy)。
+  // 信号源：父会话 task part 状态(running) ∪ 子会话实时 SSE 状态(busy，被 superseded 时失效)。
   // handleSubtask 在 prompt.ts 里把 part 从 running 翻到 completed/error，
   // 两个信号任一为真即视为仍在运行，避免 SSE 抖动导致早翻完成态(误判已结束)。
-  const dotState = createMemo<"running" | "completed" | "idle" | "error">(() => {
-    if (props.status === "error") return "error"
-    if (running() || busy()) return "running"
-    if (props.status === "completed") return "completed"
-    return "idle"
-  })
+  const dotState = createMemo(() => dot(props.status, running(), busy(), superseded()))
   const dotLabel = createMemo(() => {
     switch (dotState()) {
       case "running":
@@ -147,17 +152,6 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
   // testagent_change - 只有「本次调用在飞」才可停止：同一个子会话可能被多次调用复用，
   // 已结束的旧卡片不应再给出停止按钮（否则点任一张都会停掉同一个子会话）
   const stoppable = () => running()
-
-  // testagent_change - 本次调用结束后子会话又被后续调用复用（task_id 恢复）。
-  // 此时不能再提供“打开子任务”入口：那边展示的是子会话的最新状态（还在跑、还在计时），
-  // 与这张已结束的卡片不是同一次运行
-  const superseded = createMemo(() => {
-    const id = childSessionId()
-    const end = props.time?.end
-    if (!id || !end) return false
-    const msgs = (data.store.message as Record<string, SDKMessage[]> | undefined)?.[id] ?? []
-    return msgs.some((m) => (m.time?.created ?? 0) > end)
-  })
 
   const trigger = () => (
     <div data-slot="basic-tool-tool-info-structured">

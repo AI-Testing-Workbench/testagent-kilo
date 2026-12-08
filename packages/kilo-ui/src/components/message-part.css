@@ -3,6 +3,24 @@
 [data-component="text-part"] {
   margin-top: 8px;
 
+  /* testagent_change start - expand/collapse control for oversized completed parts */
+  [data-slot="text-part-expand"] {
+    display: block;
+    margin: 0 0 8px;
+    padding: 4px 10px;
+    border: 1px solid var(--border-weak-base);
+    border-radius: 6px;
+    background: var(--background-stronger);
+    color: var(--text-base);
+    font-size: var(--font-size-small, 12px);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--background-strong);
+    }
+  }
+  /* testagent_change end */
+
   [data-slot="text-part-body"] {
     margin-top: 0;
   }

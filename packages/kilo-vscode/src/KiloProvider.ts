@@ -700,13 +700,15 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   // Strip edit-tool metadata.filediff.before/after (multi-MB for edit-heavy
   // sessions) to keep session switches fast. Logic in kilo-provider/slim-metadata.ts.
   private slimPart<T>(part: T): T {
-    if (!this.slimEditMetadata) return part
-    return slimPart(part)
+    // Text/reasoning display capping always applies; tool metadata slimming is
+    // gated by the setting.
+    return slimPart(part, this.slimEditMetadata)
   }
 
   private slimParts<T>(parts: T[]) {
-    if (!this.slimEditMetadata) return parts
-    return slimParts(parts)
+    // Text/reasoning display capping always applies; tool metadata slimming is
+    // gated by the setting.
+    return slimParts(parts, this.slimEditMetadata)
   }
 
   private get forkCtx() {
@@ -4381,6 +4383,31 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         code: error?.code,
         stack: error?.stack,
       })
+      // testagent_change start - if the CLI server died and the crash-respawn never
+      // fired, resume would keep hitting a dead port. Revive the backend once
+      // (restart disposes the cached instance and respawns) and retry, so
+      // "恢复任务" is not a dead end against a dead server.
+      const state = this.connectionService.getConnectionState()
+      if (state !== "connected") {
+        console.warn(`[TestAgent] 🔌 Backend not connected (state=${state}) — reviving CLI server and retrying resume`)
+        try {
+          const dir = this.getWorkspaceDirectory(sessionID)
+          await this.connectionService.restart(dir)
+          await this.client!.session.resume({
+            sessionID,
+            messageID,
+            directory: dir,
+            thinkingEnabled,
+            ...(providerID && modelID ? { model: { providerID, modelID } } : {}),
+          })
+          console.log("[TestAgent] ✅ Resume retried after backend revive")
+        } catch (reviveErr) {
+          console.error("[TestAgent] ❌ Backend revive + resume retry failed:", reviveErr)
+        }
+      } else {
+        console.warn("[TestAgent] ⚠️ Resume failed while backend is connected — treating as business error, no revive")
+      }
+      // testagent_change end
     } finally {
       // testagent_change - 自愈兜底：resume 结束（含失败/取消窗口竞态）后与后端对账，
       // 保证 webview 的按钮状态最终与真实会话状态一致
@@ -4405,16 +4432,34 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       return
     }
 
+    // testagent_change start - optimistic UI update: drop the queued stream deltas
+    // and mark the session idle BEFORE the backend roundtrip. When the CLI event
+    // loop is saturated (huge streaming output, GC pauses) or the process is dead
+    // (OOM), the abort HTTP call hangs or fails — without this the UI stays busy
+    // forever and the webview keeps rendering queued deltas.
+    this.streams.drop(targetSessionID)
+    this.postMessage({ type: "sessionStatus", sessionID: targetSessionID, status: "idle" })
+    // testagent_change end
+
     try {
       console.log("触发了abort  掉后端接口")
-      await abortSession({
-        client: this.client,
-        sessionID: targetSessionID,
-        dir: this.getWorkspaceDirectory(targetSessionID),
-        queuedMessageIDs,
-        reason: reason as "completed" | "user_abort" | "error" | undefined,
-        scope, // testagent_change - 透传取消范围
-      })
+      // testagent_change start - bound the abort roundtrip so a wedged backend
+      // cannot block the UI path; the optimistic idle above already stands.
+      await Promise.race([
+        abortSession({
+          client: this.client,
+          sessionID: targetSessionID,
+          dir: this.getWorkspaceDirectory(targetSessionID),
+          queuedMessageIDs,
+          reason: reason as "completed" | "user_abort" | "error" | undefined,
+          scope,
+        }),
+        new Promise<void>((_, reject) => {
+          const timer = setTimeout(() => reject(new Error("abort request timed out")), 5000)
+          timer.unref()
+        }),
+      ])
+      // testagent_change end
       // testagent_change start - reconcile session status after abort
       // The session.status:idle event may be lost if SSE drops during abort,
       // so we query the backend to get the current status and update the UI.
@@ -5097,8 +5142,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    * Reveal the webview (sidebar or panel).
    */
   private revealWebview(): void {
-    // Focus the TestAgent sidebar view
-    vscode.commands.executeCommand("testagent.new.focus")
+    // Focus the TestAgent sidebar view (view ID is testagent.SidebarProvider,
+    // so the focus command is `<viewId>.focus` — "testagent.new.focus" does not exist)
+    void vscode.commands.executeCommand(`${KiloProvider.viewType}.focus`)
   }
 
   /**

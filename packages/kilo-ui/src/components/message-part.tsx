@@ -1384,6 +1384,14 @@ PART_MAPPING["compaction"] = function CompactionPartDisplay() {
   )
 }
 
+// Tail window rendered while an assistant text part is still streaming.
+const STREAM_RENDER_WINDOW = 64 * 1024
+// Completed parts longer than this render collapsed to a tail window behind an
+// expand button: a multi-hundred-KB single part produces a DOM so large that
+// Chromium's rasterizer corrupts the paint (overlapping lines, squashed code
+// blocks), and re-parsing/re-measuring it on every scroll is unusable anyway.
+const COLLAPSE_PART_THRESHOLD = 256 * 1024
+
 PART_MAPPING["text"] = function TextPartDisplay(props) {
   const data = useData()
   const i18n = useI18n()
@@ -1392,7 +1400,26 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
 
 
   const displayText = () => (part().text ?? "").trim()
-  const throttledText = createThrottledValue(displayText)
+  // Enable the Markdown streaming path (heal + morphdom guards) and cap what gets
+  // rendered while the part is still growing: Markdown re-parses the full text on
+  // every update, so a multi-MB stream saturates the main thread and breaks the
+  // virtua layout (overlapping text). Rendering a constant-size tail window keeps
+  // each parse cheap; the finished message renders in full exactly once.
+  const streaming = createMemo(
+    () => props.message.role === "assistant" && typeof (props.message as AssistantMessage).time.completed !== "number",
+  )
+  const [expanded, setExpanded] = createSignal(false)
+  const huge = createMemo(() => displayText().length > COLLAPSE_PART_THRESHOLD)
+  const shownText = createMemo(() => {
+    const text = displayText()
+    if (streaming()) {
+      if (text.length <= STREAM_RENDER_WINDOW) return text
+      return `…\n${text.slice(-STREAM_RENDER_WINDOW)}`
+    }
+    if (!huge() || expanded()) return text
+    return `…\n${text.slice(-COLLAPSE_PART_THRESHOLD)}`
+  })
+  const throttledText = createThrottledValue(shownText)
   const summary = createMemo(() => {
     if (props.message.role !== "assistant") return
     if (!props.showTurnDiffSummary) return
@@ -1454,8 +1481,13 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
     <Show when={throttledText()}>
       <Show when={!isCompaction()} fallback={<CompactionSummary text={displayText()} done={"finish" in props.message && props.message.finish === "stop"} label={compactionLabel()} />}>
       <div data-component="text-part">
+        <Show when={huge() && !streaming()}>
+          <button data-slot="text-part-expand" onClick={() => setExpanded((v) => !v)}>
+            {expanded() ? "收起输出" : `显示完整输出（${Math.round(displayText().length / 1024)} KB）`}
+          </button>
+        </Show>
         <div data-slot="text-part-body">
-          <Markdown text={throttledText()} cacheKey={part().id} onClick={handleMarkdownClick} />
+          <Markdown text={throttledText()} cacheKey={part().id} streaming={streaming()} onClick={handleMarkdownClick} />
         </div>
         <Show when={showCopy()}>
           <div data-slot="assistant-copy-wrapper">
@@ -1596,7 +1628,7 @@ PART_MAPPING["reasoning"] = function ReasoningPartDisplay(props: MessagePartProp
           </Collapsible.Trigger>
           <Collapsible.Content>
             <div data-slot="reasoning-content" ref={ref} onScroll={onScroll} onWheel={onWheel}>
-              <Markdown text={display()} cacheKey={id} />
+              <Markdown text={display()} cacheKey={id} streaming={!done()} />
             </div>
           </Collapsible.Content>
         </Collapsible>
