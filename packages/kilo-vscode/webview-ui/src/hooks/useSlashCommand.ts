@@ -199,6 +199,11 @@ export function useSlashCommand(vscode: VSCodeContext, exclude?: Set<string>): S
       hints: ["testflow", "run", "stage"],
     },
     {
+      name: "sdt-yolo-run",
+      description: "无人值守执行指定任务的某个阶段（等价 /sdt-run --unattended）",
+      hints: ["testflow", "yolo", "unattended", "stage"],
+    },
+    {
       name: "sdt-run:continue",
       description: "继续执行因 AI 异常中断的任务阶段",
       hints: ["testflow", "continue", "resume"],
