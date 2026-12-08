@@ -85,6 +85,9 @@ interface VscodeSessionTurnProps {
   queued?: boolean
   readonly?: boolean // testagent_change - archived turns disable mutations
   onForkMessage?: (sessionId: string, messageId: string) => void
+  // testagent_change - for synthetic turns (compaction/recovery), the ID of the
+  // nearest preceding real user message so likes are attributed correctly
+  realUserMessageID?: string
 }
 
 export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
@@ -252,7 +255,7 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
                       message={msg}
                       readonly={/* testagent_change - hide active tool responses in archives */ props.readonly}
                       showAssistantCopyPartID={showAssistantCopyPartID()}
-                      userMessageID={props.turn.user.id}
+                      userMessageID={props.realUserMessageID ?? props.turn.user.id}
                     />
                     <Show when={msg.error && msg.error.name !== "MessageAbortedError"}>
                       <div style={{ position: "relative", margin: "8px 0", padding: "8px" }}>
