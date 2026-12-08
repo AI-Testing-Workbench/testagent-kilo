@@ -51,6 +51,7 @@ export class TestflowMessageBridge {
     errorMessage: string | null
   } | null = null
   private finished = false
+  private lastError: string | null = null
   private post: ((msg: unknown) => void) | null = null
 
   start(opts: BridgeOpts): void {
@@ -63,6 +64,7 @@ export class TestflowMessageBridge {
     this.startedAt = Date.now()
     this.latestProgress = null
     this.finished = false
+    this.lastError = null
 
     this.post({
       type: "sdt.started",
@@ -280,6 +282,7 @@ export class TestflowMessageBridge {
   }
 
   onLog(level: string, message: string): void {
+    if (level === "error" && message.trim()) this.lastError = message
     this.appendLog(`${level === "error" ? "! " : ""}${message}`)
   }
 
@@ -288,6 +291,7 @@ export class TestflowMessageBridge {
   }
 
   onError(error: string): void {
+    if (error.trim()) this.lastError = error
     this.appendLog(`! ${error}`)
   }
 
@@ -297,6 +301,11 @@ export class TestflowMessageBridge {
    */
   onResult(payload: Record<string, unknown>): void {
     const kind = (payload.kind as string) ?? "unknown"
+    // 早于任何 sdt_progress 的错误（如配置解析失败）记下来，
+    // 由 onDone 交给 sdt.finished，卡片红色错误行才有内容可展示
+    if (kind === "error" && typeof payload.error === "string" && payload.error.trim()) {
+      this.lastError = payload.error
+    }
     const titles: Record<string, string> = {
       init: "初始化 TestFlow 框架",
       new: "创建测试任务",
@@ -335,7 +344,10 @@ export class TestflowMessageBridge {
 
   onDone(exitCode: number, summary?: string): void {
     if (summary) this.appendLog(summary)
-    this.onFinished(exitCode === 0 ? "completed" : "failed", summary ?? null)
+    // 失败且无显式摘要时，把此前记录的错误文本交给 sdt.finished：
+    // 配置解析等早失败不会发 sdt_progress，卡片只能从这里拿到红色错误内容
+    const detail = summary ?? (exitCode === 0 ? null : this.lastError)
+    this.onFinished(exitCode === 0 ? "completed" : "failed", detail)
 
     const now = Date.now()
     // Close the assistant message with a completed timestamp

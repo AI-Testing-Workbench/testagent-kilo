@@ -4062,8 +4062,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const runner = this.getSdtRunner(resolved.sid)
 
     // testagent_change start
-    // ===== 交互式分支：/sdt-run 无 stage_id 参数，弹出阶段选择面板 =====
-    if (cmd === "run" && args.length === 0) {
+    // ===== 交互式分支：/sdt-run 或 /sdt-yolo-run 无 stage_id 参数，弹出阶段选择面板 =====
+    // yolo-run 选中后以无人值守语义执行（等价 /sdt-run <stage> --unattended）
+    if ((cmd === "run" || cmd === "yolo-run") && args.length === 0) {
       await handleInteractiveRun(
         {
           sdtRunner: runner,
@@ -4075,6 +4076,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         resolved,
         serverConfig,
         { providerID, modelID, agent, messageID, sessionID },
+        cmd,
       )
       return
     }

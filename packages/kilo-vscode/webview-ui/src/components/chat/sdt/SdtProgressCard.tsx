@@ -1,5 +1,6 @@
 // testagent_change - new file
 import { Icon, type IconProps } from "@kilocode/kilo-ui/icon"
+import { showToast } from "@kilocode/kilo-ui/toast"
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type Component } from "solid-js"
 import type { SdtProgressState, SdtStage } from "../../../types/sdt"
 import { LoadingSpinner } from "./LoadingSpinner"
@@ -61,6 +62,7 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
   const [expanded, setExpanded] = createSignal(false)
   const [exiting, setExiting] = createSignal(false)
   const [now, setNow] = createSignal(Date.now())
+  const [copied, setCopied] = createSignal(false)
 
   const hasRunning = createMemo(() =>
     props.progress.stages.some(
@@ -135,6 +137,23 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
     if (props.progress.status === "aborted") return "当前阶段：已终止"
     return "当前阶段：等待执行"
   })
+  const copy = async (e: MouseEvent | KeyboardEvent) => {
+    e.stopPropagation()
+    const msg = errorFull()
+    if (!msg) return
+    try {
+      await navigator.clipboard.writeText(msg)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch (err) {
+      showToast({ variant: "error", title: "复制错误信息失败", description: (err as Error).message })
+    }
+  }
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return
+    e.preventDefault()
+    void copy(e)
+  }
   const progress = () => Math.max(0, Math.min(100, props.progress.percent))
   const stageCount = () => {
     const completed = props.progress.completedCount
@@ -191,6 +210,20 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
         <span class="sdt-progress-card__metrics">
           第 {stageCount()} / {props.progress.totalCount} 阶段 · {progress()}%
         </span>
+        {/* 外层是 button，这里不能用 button，否则 Solid 的模板解析会被提前闭合导致崩溃 */}
+        <Show when={errorFull()}>
+          <span
+            class="sdt-progress-card__copy"
+            role="button"
+            tabindex={0}
+            title={copied() ? "已复制错误信息" : "复制完整错误信息"}
+            aria-label="复制完整错误信息"
+            onClick={(e) => void copy(e)}
+            onKeyDown={key}
+          >
+            <Icon name={copied() ? "check" : "copy"} style={{ width: "14px", height: "14px" }} />
+          </span>
+        </Show>
         <Icon
           name="chevron-down"
           class="sdt-progress-card__chevron"

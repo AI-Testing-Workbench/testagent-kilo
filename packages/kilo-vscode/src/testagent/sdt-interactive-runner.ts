@@ -41,13 +41,14 @@ export interface InteractiveRunMeta {
 
 /**
  * 交互式运行 /sdt-run：自动查询阶段列表 → 让用户选择 → 执行
- * 仅在 /sdt-run 不带 stage_id 参数时触发
+ * 仅在 /sdt-run（cmd='run'）或 /sdt-yolo-run（cmd='yolo-run'）不带 stage_id 参数时触发
  */
 export async function handleInteractiveRun(
   ctx: InteractiveRunContext,
   resolved: { dir: string; sid: string },
   serverConfig: { baseUrl: string; password: string },
   meta: InteractiveRunMeta,
+  cmd: "run" | "yolo-run" = "run",
 ): Promise<void> {
   // 1. 查询阶段列表（testflow stages 自动从 .sdt_config.yaml 解析当前任务名）
   let stages: { stage_id: string; stage_name: string; description: string }[]
@@ -82,7 +83,7 @@ export async function handleInteractiveRun(
   // 2. 只有一个阶段 → 直接执行，跳过选择
   if (stages.length === 1) {
     ctx.sdtRunner.run({
-      cmd: 'run',
+      cmd,
       args: [stages[0].stage_id],
       cwd: resolved.dir,
       env: {
@@ -92,11 +93,11 @@ export async function handleInteractiveRun(
         OPENCODE_PROVIDER_ID: meta.providerID || '',
         OPENCODE_MODEL_ID: meta.modelID || '',
         OPENCODE_AGENT: meta.agent,
-        SDT_USER_TEXT: `/sdt-run ${stages[0].stage_id}`,
+        SDT_USER_TEXT: `/sdt-${cmd} ${stages[0].stage_id}`,
         SDT_BRANCH: ctx.sdtBranch,
       },
       sessionID: resolved.sid,
-      userText: `/sdt-run ${stages[0].stage_id}`,
+      userText: `/sdt-${cmd} ${stages[0].stage_id}`,
       userMessageID: meta.messageID,
       post: (msg) => ctx.postMessage(msg),
     })
@@ -131,7 +132,7 @@ export async function handleInteractiveRun(
     type: 'text' as const,
     id: crypto.randomUUID(),
     messageID: userMsgID,
-    text: `/sdt-run`,
+    text: `/sdt-${cmd}`,
   }
   ctx.postMessage({
     type: 'messageCreated',
@@ -182,7 +183,7 @@ export async function handleInteractiveRun(
 
   // 6. 执行选中的阶段
   ctx.sdtRunner.run({
-    cmd: 'run',
+    cmd,
     args: [selectedStageId],
     cwd: resolved.dir,
     env: {
@@ -192,10 +193,10 @@ export async function handleInteractiveRun(
       OPENCODE_PROVIDER_ID: meta.providerID || '',
       OPENCODE_MODEL_ID: meta.modelID || '',
       OPENCODE_AGENT: meta.agent,
-      SDT_USER_TEXT: `/sdt-run ${selectedStageId}`,
+      SDT_USER_TEXT: `/sdt-${cmd} ${selectedStageId}`,
     },
     sessionID: resolved.sid,
-    userText: `/sdt-run ${selectedStageId}`,
+    userText: `/sdt-${cmd} ${selectedStageId}`,
     userMessageID: userMsgID,
     post: (msg) => ctx.postMessage(msg),
   })
