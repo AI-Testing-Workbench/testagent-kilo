@@ -200,7 +200,7 @@ export function useSlashCommand(vscode: VSCodeContext, exclude?: Set<string>): S
     },
     {
       name: "sdt-yolo-run",
-      description: "无人值守执行指定任务的某个阶段（等价 /sdt-run --unattended）",
+      description: "SDT无人值守模式执行",
       hints: ["testflow", "yolo", "unattended", "stage"],
     },
     {
