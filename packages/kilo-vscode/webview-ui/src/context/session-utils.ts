@@ -11,6 +11,7 @@ export type TimingMessage = {
     created: number
     completed?: number
     llm?: number
+    permissionWait?: number
   }
 }
 
@@ -365,8 +366,12 @@ export function buildFamilyTiming(
           }
         }
       }
+      // 落盘的权限等待（插件重开后仍可用）
+      const stored = m.time?.permissionWait ?? 0
+      wait += stored
+      permissionWait += stored
     }
-    // 累加 permission 等待耗时
+    // 内存累计：仅覆盖尚未落盘的权限等待（当前会话未完成的确认）
     wait += permissionWaits[sid] ?? 0
     permissionWait += permissionWaits[sid] ?? 0
   }
