@@ -312,14 +312,13 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
               const pct = (v: number) => t().total > 0 ? `(${((v / t().total) * 100).toFixed(1)}%)` : ""
               const copyTiming = () => {
                 const info = t()
-                const overhead = info.total - info.llm - info.tool - info.wait
+                const overhead = Math.max(0, info.total - info.llm - info.wait)
                 const lines = [
                   `累计耗时统计: ${fmtDuration(info.total)}`,
                   "累计各轮实际执行时间，不包含轮次间等待；重叠的父子会话时间只计一次",
                   `实际执行: ${fmtDuration(info.actual)} ${pct(info.actual)}`,
-                  `工具执行: ${fmtDuration(info.tool)} ${pct(info.tool)}`,
                   `LLM 耗时: ${fmtDuration(info.llm)} ${pct(info.llm)}`,
-                  "累计所有模型回复消息的模型处理时长，即模型开始生成到生成完成所用的时间",
+                  "累计模型请求发出到收到响应的时长，不含工具执行、权限确认和问题等待",
                 ]
                 if (info.wait > 0) {
                   lines.push(
@@ -332,10 +331,10 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                 if (overhead > 0) {
                   lines.push(
                     `其他开销: ${fmtDuration(overhead)} ${pct(overhead)}`,
-                    "通常包含网络延迟、消息存储、session 管理等其他未单独统计的开销",
+                    "包含工具执行，以及网络延迟、消息存储、session 管理等其他未单独统计的开销",
                   )
                 }
-                lines.push("LLM、工具和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮")
+                lines.push("LLM 和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮")
                 navigator.clipboard.writeText(lines.join("\n"))
                 setTimingCopied(true)
                 setTimeout(() => setTimingCopied(false), 2000)
@@ -345,36 +344,14 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                   <div style={{ display: "flex", "align-items": "center", gap: "4px", "flex-wrap": "wrap" }}>
                     <span class="task-header-tokens-label" style={{ "margin-right": '10px' }}>累计执行耗时统计</span>
                     <For each={segments()}>
-                      {(seg, index) => {
-                        const isTool = seg.key === "tool"
-                        const breakdown = t().toolBreakdown
-                        const toolEntries = (() => {
-                          if (!isTool || !breakdown) return []
-                          return Object.entries(breakdown).sort((a, b) => b[1] - a[1])
-                        })()
-                        return (
-                          <>
-                            {index() !== 0 && <span style={{ opacity: 0.4 }}>|</span>}
-                            <Show when={isTool && toolEntries.length > 0} fallback={
-                              <span style={{ color: seg.color, "font-size": "11px" }}>
-                                {seg.label}: {fmtDuration(seg.duration)}
-                              </span>
-                            }>
-                              <Tooltip value={
-                                <div style={{ "text-align": "left", "white-space": "nowrap" }}>
-                                  <For each={toolEntries}>
-                                    {(entry) => <div>{entry[0]}: {fmtDuration(entry[1])}</div>}
-                                  </For>
-                                </div>
-                              } placement="bottom">
-                                <span style={{ color: seg.color, "font-size": "11px" }}>
-                                  {seg.label}: {fmtDuration(seg.duration)}
-                                </span>
-                              </Tooltip>
-                            </Show>
-                          </>
-                        )
-                      }}
+                      {(seg, index) => (
+                        <>
+                          {index() !== 0 && <span style={{ opacity: 0.4 }}>|</span>}
+                          <span style={{ color: seg.color, "font-size": "11px" }}>
+                            {seg.label}: {fmtDuration(seg.duration)}
+                          </span>
+                        </>
+                      )}
                     </For>
                     <span style={{ opacity: 0.4 }}>|</span>
                     <Tooltip
@@ -386,12 +363,10 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                           <hr style={{ margin: "2px 0", border: "none", "border-top": "1px solid currentColor", opacity: 0.3 }} />
 
                           <div>● 实际执行:   {fmtDuration(t().actual)} {pct(t().actual)}</div>
-                          <div>● 工具执行:   {fmtDuration(t().tool)} {pct(t().tool)}
-                            <div>● LLM 耗时:   {fmtDuration(t().llm)} {pct(t().llm)}
-                              <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
-                                累计所有模型回复消息的模型处理时长，即模型开始生成到生成完成所用的时间
-                              </span>
-                            </div>
+                          <div>● LLM 耗时:   {fmtDuration(t().llm)} {pct(t().llm)}
+                            <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
+                              累计模型请求发出到收到响应的时长，不含工具执行、权限确认和问题等待
+                            </span>
                           </div>
                           <Show when={t().wait > 0}>
                             <div>● 等待用户:   {fmtDuration(t().wait)} {pct(t().wait)}  <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
@@ -404,16 +379,16 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                               <div style={{ "margin-left": "12px" }}>问题等待: {fmtDuration(t().questionWait)} {pct(t().questionWait)}</div>
                             </Show>
                           </Show>
-                          <Show when={t().total > t().llm + t().tool + t().wait}>
-                            <div>● 其他开销:   {fmtDuration(t().total - t().llm - t().tool - t().wait)} {pct(t().total - t().llm - t().tool - t().wait)}
+                          <Show when={t().total > t().llm + t().wait}>
+                            <div>● 其他开销:   {fmtDuration(t().total - t().llm - t().wait)} {pct(t().total - t().llm - t().wait)}
                               <span style={{ "font-size": "10px", opacity: 0.6, "margin-left": "10px", }}>
-                                通常包含网络延迟、消息存储、session 管理等其他未单独统计的开销
+                                包含工具执行，以及网络延迟、消息存储、session 管理等其他未单独统计的开销
                               </span>
                             </div>
                           </Show>
                           <hr style={{ margin: "4px 0", border: "none", "border-top": "1px solid currentColor", opacity: 0.3 }} />
                           <div style={{ "font-size": "10px", opacity: 0.6, "margin-top": "4px", "text-wrap": "wrap" }}>
-                            LLM、工具和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮
+                            LLM 和等待明细按每次执行分别累加，并行时分类之和可能高于累计耗时；本轮耗时仅统计当前一轮
                           </div>
                         </div>
                       }

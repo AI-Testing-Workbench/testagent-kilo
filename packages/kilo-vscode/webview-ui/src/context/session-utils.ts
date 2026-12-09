@@ -11,6 +11,7 @@ export type TimingMessage = {
     created: number
     completed?: number
     llm?: number
+    permissionWait?: number
   }
 }
 
@@ -310,7 +311,6 @@ export function buildFamilyTiming(
   permissionWaits: Record<string, number> = {},
   busySince: Record<string, number> = {},
 ): TimingInfo | undefined {
-  let llm = 0
   let wait = 0
   let tool = 0
   let permissionWait = 0
@@ -366,8 +366,12 @@ export function buildFamilyTiming(
           }
         }
       }
+      // 落盘的权限等待（插件重开后仍可用）
+      const stored = m.time?.permissionWait ?? 0
+      wait += stored
+      permissionWait += stored
     }
-    // 累加 permission 等待耗时
+    // 内存累计：仅覆盖尚未落盘的权限等待（当前会话未完成的确认）
     wait += permissionWaits[sid] ?? 0
     permissionWait += permissionWaits[sid] ?? 0
   }
@@ -377,7 +381,7 @@ export function buildFamilyTiming(
   if (!has) return undefined
 
   // LLM/工具按时间区间并集去重：并行/嵌套会话重叠的执行时间只计一次
-  llm = union(llmSpans)
+  const llm = union(llmSpans)
   tool = union(toolSpans)
   if (llm === 0) return undefined
 
@@ -394,21 +398,20 @@ export function buildFamilyTiming(
   const finalTotal = elapsed || accumulated
 
   const actual = Math.max(0, finalTotal - wait)
-
-  return { total: finalTotal, llm, wait, actual, tool, permissionWait, questionWait, toolBreakdown }
+  // 旧会话 time.llm 含权限/问题等待，限制在实际执行时间内；新数据 llm 已是纯请求到响应
+  return { total: finalTotal, llm: Math.min(llm, actual), wait, actual, tool, permissionWait, questionWait, toolBreakdown }
 }
 
 /**
  * Compute timing segments for the breakdown bar display.
- * Segments are: LLM, 工具执行, 等待用户, 其他开销.
- * "实际执行" (total - wait) is only shown in tooltip, not as a bar segment.
+ * Segments are: LLM, 等待用户, 其他开销.
+ * Tool time is folded into overhead; "实际执行" (total - wait) is tooltip-only.
  */
-export function buildTimingSegments(info: Pick<TimingInfo, "total" | "llm" | "tool" | "wait">): TimingSegment[] {
+export function buildTimingSegments(info: Pick<TimingInfo, "total" | "llm" | "wait">): TimingSegment[] {
   const pct = (v: number) => (info.total > 0 ? (v / info.total) * 100 : 0)
-  const overhead = Math.max(0, info.total - info.llm - info.tool - info.wait)
+  const overhead = Math.max(0, info.total - info.llm - info.wait)
   return [
     { key: "llm", label: "LLM", duration: info.llm, percent: pct(info.llm), width: pct(info.llm), color: "var(--syntax-property)" },
-    { key: "tool", label: "工具执行", duration: info.tool, percent: pct(info.tool), width: pct(info.tool), color: "var(--syntax-info)" },
     { key: "wait", label: "等待用户", duration: info.wait, percent: pct(info.wait), width: pct(info.wait), color: "var(--syntax-warning, #d2a106)" },
     { key: "overhead", label: "其他开销", duration: overhead, percent: pct(overhead), width: pct(overhead), color: "var(--syntax-muted, #888)" },
   ].filter((s) => s.duration > 0)

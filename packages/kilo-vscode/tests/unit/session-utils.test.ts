@@ -7,6 +7,7 @@ import {
   buildFamilyLabels,
   buildCostBreakdown,
   buildFamilyTiming,
+  buildTimingSegments,
   collapseCostBreakdown,
   childID,
   inSpan,
@@ -477,6 +478,75 @@ describe("buildFamilyTiming", () => {
     // tool spans: [3500,4000] ∪ [3800,4300] = 800（Σ=1000 被去重）
     expect(result?.tool).toBe(800)
     expect(result?.total).toBe(4_000)
+  })
+
+  it("does not count permission or question wait as llm time", () => {
+    const result = buildFamilyTiming(
+      new Set(["s1"]),
+      {
+        s1: [{ id: "a1", role: "assistant", time: { created: 1_000, completed: 10_000, llm: 9_000 } }],
+      },
+      {
+        a1: [{ id: "p1", type: "tool", tool: "question", state: { status: "completed", time: { start: 2_000, end: 9_000 } } }],
+      },
+      { s1: 1_000 },
+    )
+
+    expect(result?.wait).toBe(8_000)
+    expect(result?.actual).toBe(1_000)
+    expect(result?.llm).toBe(1_000)
+  })
+
+  it("reconstructs permission wait from persisted message time after reload", () => {
+    const result = buildFamilyTiming(
+      new Set(["s1"]),
+      {
+        s1: [
+          {
+            id: "a1",
+            role: "assistant",
+            time: { created: 1_000, completed: 10_000, llm: 500, permissionWait: 8_000 },
+          },
+        ],
+      },
+      {
+        a1: [{ id: "p1", type: "tool", tool: "bash", state: { status: "completed", time: { start: 2_000, end: 2_500 } } }],
+      },
+    )
+
+    expect(result?.permissionWait).toBe(8_000)
+    expect(result?.wait).toBe(8_000)
+    expect(result?.actual).toBe(1_000)
+    expect(result?.llm).toBe(500)
+  })
+
+  it("adds live pending permission wait on top of persisted wait", () => {
+    const result = buildFamilyTiming(
+      new Set(["s1"]),
+      {
+        s1: [
+          {
+            id: "a1",
+            role: "assistant",
+            time: { created: 1_000, completed: 10_000, llm: 500, permissionWait: 2_000 },
+          },
+        ],
+      },
+      {},
+      { s1: 3_000 },
+    )
+
+    expect(result?.permissionWait).toBe(5_000)
+    expect(result?.wait).toBe(5_000)
+  })
+})
+
+describe("buildTimingSegments", () => {
+  it("omits tool execution from the breakdown", () => {
+    const segs = buildTimingSegments({ total: 1_000, llm: 200, wait: 300 })
+
+    expect(segs.map((s) => s.key)).toEqual(["llm", "wait", "overhead"])
+    expect(segs.find((s) => s.key === "overhead")?.duration).toBe(500)
   })
 })
 

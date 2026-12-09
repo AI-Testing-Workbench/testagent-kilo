@@ -160,7 +160,7 @@ export interface Message {
   content?: string
   parts?: Part[]
   createdAt: string
-  time?: { created: number; completed?: number; llm?: number }
+  time?: { created: number; completed?: number; llm?: number; permissionWait?: number }
   agent?: string
   model?: { providerID: string; modelID: string }
   providerID?: string
