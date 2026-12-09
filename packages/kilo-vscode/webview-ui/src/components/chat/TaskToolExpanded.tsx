@@ -23,16 +23,13 @@ import { childID, dot, inSpan } from "../../context/session-utils"
 import type { ToolPart, Message as SDKMessage } from "@kilocode/sdk/v2"
 
 /** Collect all tool parts from all assistant messages in a given session. */
-function getSessionToolParts(store: ReturnType<typeof useData>["store"], sessionId: string): ToolPart[] {
+function getSessionToolParts(getParts: (messageID: string) => any[], store: ReturnType<typeof useData>["store"], sessionId: string): ToolPart[] {
   const messages = (store.message?.[sessionId] as SDKMessage[] | undefined)?.filter((m) => m.role === "assistant")
   if (!messages) return []
   const parts: ToolPart[] = []
   for (const m of messages) {
-    const msgParts = store.part?.[m.id]
-    if (msgParts) {
-      for (const p of msgParts) {
-        if (p && p.type === "tool") parts.push(p as ToolPart)
-      }
+    for (const p of getParts(m.id) ?? []) {
+      if (p && p.type === "tool") parts.push(p as ToolPart)
     }
   }
   return parts
@@ -126,10 +123,32 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
   const childToolParts = createMemo(() => {
     const id = childSessionId()
     if (!id) return []
-    return getSessionToolParts(data.store, id).filter((p) =>
+    return getSessionToolParts(session.getParts, data.store, id).filter((p) =>
       inSpan("time" in p.state ? p.state.time.start : undefined, props.time),
     )
   })
+
+  // testagent_change start - 子会话的纯文本回复：无工具项的 task（如一句话演示）
+  // 过去只渲染空滚动框；现在取时间窗内最后一条 assistant 文本作为摘要行
+  const childText = createMemo(() => {
+    const id = childSessionId()
+    if (!id) return undefined
+    const msgs = (data.store.message as Record<string, SDKMessage[]> | undefined)?.[id]?.filter(
+      (m) => m.role === "assistant",
+    )
+    if (!msgs) return undefined
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      const msg = msgs[i]!
+      if (!inSpan(msg.time?.created, props.time)) continue
+      const parts = session.getParts(msg.id) as { type: string; text?: string; synthetic?: boolean }[]
+      for (let j = parts.length - 1; j >= 0; j -= 1) {
+        const p = parts[j]
+        if (p?.type === "text" && !p.synthetic && p.text?.trim()) return p.text.trim()
+      }
+    }
+    return undefined
+  })
+  // testagent_change end
 
   const autoScroll = createAutoScroll({
     working: running,
@@ -212,14 +231,16 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
   return (
     <div data-component="tool-part-wrapper">
       <BasicTool icon="task" status={props.status} trigger={trigger()} defaultOpen>
-        <div ref={autoScroll.scrollRef} onScroll={autoScroll.handleScroll} data-component="tool-output" data-scrollable>
-          <div ref={autoScroll.contentRef} data-component="task-tools">
-            <Show when={running() && childToolParts().length === 0}>
-              <div data-slot="task-tool-item" data-state="starting">
-                <span data-slot="task-tool-title">{language.t("session.messages.taskStarting")}</span>
-              </div>
-            </Show>
-            <For each={childToolParts()}>
+        {/* testagent_change - 无工具、无文本且未运行时不渲染空滚动框 */}
+        <Show when={running() || childToolParts().length > 0 || childText()}>
+          <div ref={autoScroll.scrollRef} onScroll={autoScroll.handleScroll} data-component="tool-output" data-scrollable>
+            <div ref={autoScroll.contentRef} data-component="task-tools">
+              <Show when={running() && childToolParts().length === 0}>
+                <div data-slot="task-tool-item" data-state="starting">
+                  <span data-slot="task-tool-title">{language.t("session.messages.taskStarting")}</span>
+                </div>
+              </Show>
+              <For each={childToolParts()}>
               {(item) => {
                 const info = createMemo(() => getToolInfo(item.tool, item.state?.input))
                 const subtitle = createMemo(() => {
@@ -241,8 +262,18 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
                 )
               }}
             </For>
+            {/* testagent_change - 文本行仅在无工具项时兜底展示：
+                有工具列表时文本混排会破坏时序，完整交错内容由子任务页承担 */}
+            <Show when={childToolParts().length === 0 && childText()}>
+              {(text) => (
+                <div data-slot="task-tool-item">
+                  <span data-slot="task-tool-title">{text()}</span>
+                </div>
+              )}
+            </Show>
           </div>
         </div>
+        </Show>
       </BasicTool>
     </div>
   )
