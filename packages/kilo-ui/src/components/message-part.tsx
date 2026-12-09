@@ -1483,7 +1483,7 @@ PART_MAPPING["text"] = function TextPartDisplay(props) {
       <div data-component="text-part">
         <Show when={huge() && !streaming()}>
           <button data-slot="text-part-expand" onClick={() => setExpanded((v) => !v)}>
-            {expanded() ? "收起输出" : `显示完整输出（${Math.round(displayText().length / 1024)} KB）`}
+            {expanded() ? "收起" : `展开显示窗口（${Math.round(displayText().length / 1024)} KB）`}
           </button>
         </Show>
         <div data-slot="text-part-body">

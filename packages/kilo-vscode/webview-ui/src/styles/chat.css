@@ -3612,6 +3612,17 @@ html[data-theme="kilo-vscode"]
   [data-slot="basic-tool-tool-title"] {
   color: var(--vscode-inputValidation-warningBorder, #cc7a00);
 }
+
+/* The trigger's hover surface bleeds -6px past the wrapper by default; inside
+   the timeout ring that square bleed breaks the 8px rounded border on hover.
+   Inset the trigger so the hover stays within the ring. */
+html[data-theme="kilo-vscode"]
+  [data-component="tool-part-wrapper"][data-part-type="tool"][data-tool="bash"][data-variant="timeout"]
+  [data-slot="collapsible-trigger"] {
+  margin-inline: 0;
+  width: 100%;
+  border-radius: 8px;
+}
 /* testagent_change end */
 
 /* ============================================

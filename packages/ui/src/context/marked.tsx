@@ -549,9 +549,18 @@ export async function deferredHighlight(
     return
   }
 
+  // testagent_change start - cap blocks highlighted per pass. Each replacement
+  // mutates layout, and on slower machines (Windows office boxes) a 100-block
+  // pass turns into a visible jitter storm as the message list re-measures on
+  // every swap. Highlight the tail only — the region the user is looking at;
+  // older blocks stay plain monospace, which is still readable.
+  const HIGHLIGHT_LIMIT = 30
+  const targets = blocks.length > HIGHLIGHT_LIMIT ? blocks.slice(-HIGHLIGHT_LIMIT) : blocks
+  // testagent_change end
+
   const highlighter = await getSharedHighlighter({ themes: ["Kilo"], langs: [] })
 
-  for (const block of blocks) {
+  for (const block of targets) {
     // Short-circuit if the container is unmounted or the caller cancelled this run
     // (e.g., a newer streaming token triggered a fresh deferredHighlight call).
     if (!container.isConnected || signal?.aborted) break
