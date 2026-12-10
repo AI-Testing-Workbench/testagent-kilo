@@ -112,18 +112,18 @@ describe("timing rows", () => {
   })
 
   it("does not appear while the turn is active and not closed", () => {
-    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({}), { idle: false })
+    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({ u1: [text("pt1", "u1", "提问")] }), { idle: false })
     expect(rows.some((row) => row.type === "timing")).toBe(false)
   })
 
   it("appears once the session goes idle on a final step", () => {
-    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({}), { idle: true })
+    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({ u1: [text("pt1", "u1", "提问")] }), { idle: true })
     const timing = rows.find((row) => row.type === "timing")
     expect(timing?.type === "timing" && timing.stats).toEqual({ duration: "1分30秒", totalTokens: 150 })
   })
 
   it("appears for closed turns even while the session is busy", () => {
-    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({}), {
+    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({ u1: [text("pt1", "u1", "提问")] }), {
       idle: false,
       closed: new Set(["u1"]),
     })
@@ -132,13 +132,19 @@ describe("timing rows", () => {
 
   it("stays hidden for intermediate tool-call steps even when idle", () => {
     const step = assistant("a1", "u1", { finish: "tool-calls", time: { created: 1000, completed: 5000 } })
-    const rows = transcriptRows([turn("u1", [user("u1"), step])], partsOf({}), { idle: true })
+    const rows = transcriptRows([turn("u1", [user("u1"), step])], partsOf({ u1: [text("pt1", "u1", "提问")] }), { idle: true })
+    expect(rows.some((row) => row.type === "timing")).toBe(false)
+  })
+
+  it("stays hidden for synthetic user messages (compaction markers / auto-continue)", () => {
+    const synthetic = [{ id: "pt1", sessionID: "session", messageID: "u1", type: "text", text: "Continue if you have next steps.", synthetic: true }]
+    const rows = transcriptRows([turn("u1", [user("u1"), settled])], partsOf({ u1: synthetic }), { idle: true })
     expect(rows.some((row) => row.type === "timing")).toBe(false)
   })
 
   it("treats provider-reported stop on intermediate steps as unsettled while busy", () => {
     const quirk = assistant("a1", "u1", { finish: "stop", time: { created: 1000, completed: 5000 } })
-    const rows = transcriptRows([turn("u1", [user("u1"), quirk])], partsOf({}), { idle: false })
+    const rows = transcriptRows([turn("u1", [user("u1"), quirk])], partsOf({ u1: [text("pt1", "u1", "提问")] }), { idle: false })
     expect(rows.some((row) => row.type === "timing")).toBe(false)
   })
 })

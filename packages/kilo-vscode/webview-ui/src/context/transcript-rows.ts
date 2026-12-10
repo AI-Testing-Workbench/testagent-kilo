@@ -270,7 +270,12 @@ export function transcriptRows(
         rows.push({ ...meta, type: "error", key: `${turn.id}:error:${msg.id}`, message: msg, error: msg.error })
       }
     }
-    const stats = timing(turn, opts.closed?.has(turn.id) === true, opts.idle === true)
+    // testagent_change - 合成 user 消息（压缩标记/自动续跑指令）的 turn 不出耗时行：
+    // 这些内部 turn 的 user 行本身不渲染，耗时属于内部开销而非用户的"本轮对话"
+    const shown = getParts(turn.user.id).some(
+      (p) => (p.type === "text" && !(p as { synthetic?: boolean }).synthetic && (p as { text?: string }).text?.trim()) || p.type === "file",
+    )
+    const stats = shown ? timing(turn, opts.closed?.has(turn.id) === true, opts.idle === true) : undefined
     if (stats) {
       rows.push({ ...meta, type: "timing", key: `${turn.id}:timing`, message: turn.user, stats })
     }

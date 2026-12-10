@@ -102,6 +102,19 @@ export const TranscriptRowView: Component<TranscriptRowViewProps> = (props) => {
 
   const busy = createMemo(() => !!user()?.answered && !session.revert() && session.status() !== "idle")
 
+  // testagent_change start - 无可见内容（非 synthetic 文本/文件）的 user 消息不渲染行。
+  // 覆盖自动压缩的合成消息（仅 compaction part）：压缩事件的视觉表达由紧随其后的
+  // summary assistant 渲染（"压缩会话"折叠块 + compaction-summary-separator），
+  // 这里再造分隔线属于重复表达。
+  const blank = createMemo(() => {
+    const u = user()
+    if (!u) return false
+    return !u.parts.some(
+      (p) => (p.type === "text" && !(p as { synthetic?: boolean }).synthetic && p.text?.trim()) || p.type === "file",
+    )
+  })
+  // testagent_change end
+
   return (
     <div
       class="vscode-session-turn"
@@ -111,7 +124,7 @@ export const TranscriptRowView: Component<TranscriptRowViewProps> = (props) => {
       data-turn={props.row.turn}
       data-live={props.row.live ? "" : undefined}
     >
-      <Show when={user()}>
+      <Show when={blank() ? undefined : user()}>
         {(row) => (
           <div
             class="vscode-session-turn-user"
