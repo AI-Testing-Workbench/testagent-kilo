@@ -99,6 +99,7 @@ export async function handleInteractiveRun(
       sessionID: resolved.sid,
       userText: `/sdt-${cmd} ${stages[0].stage_id}`,
       userMessageID: meta.messageID,
+      unattended: cmd === "yolo-run",
       post: (msg) => ctx.postMessage(msg),
     })
     return
@@ -198,6 +199,7 @@ export async function handleInteractiveRun(
     sessionID: resolved.sid,
     userText: `/sdt-${cmd} ${selectedStageId}`,
     userMessageID: userMsgID,
+    unattended: cmd === "yolo-run",
     post: (msg) => ctx.postMessage(msg),
   })
 }

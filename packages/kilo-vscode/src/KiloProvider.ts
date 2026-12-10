@@ -4086,6 +4086,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       sessionID: resolved.sid,
       userText: text,
       userMessageID: messageID,
+      unattended: cmd === "yolo-run" || args.includes("--unattended"),
       // branch switch/new/fork 的 result 回传新绑定的 branch，更新本 session 的绑定
       onBranch: (branch) => this.sdtBranchBySession.set(resolved.sid, branch),
       post: (msg) => this.postMessage(msg),

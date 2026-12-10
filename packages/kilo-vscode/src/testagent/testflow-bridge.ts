@@ -25,6 +25,8 @@ export interface BridgeOpts {
   /** When provided, reuse this ID for the user message instead of generating a new one.
    *  This prevents a duplicate turn when the webview already created an optimistic message. */
   userMessageID?: string
+  /** --unattended：卡片展示无人值守徽标（自动推进 + 全权限） */
+  unattended?: boolean
   post: (msg: unknown) => void
 }
 
@@ -52,6 +54,7 @@ export class TestflowMessageBridge {
   } | null = null
   private finished = false
   private lastError: string | null = null
+  private unattended = false
   private post: ((msg: unknown) => void) | null = null
 
   start(opts: BridgeOpts): void {
@@ -65,6 +68,7 @@ export class TestflowMessageBridge {
     this.latestProgress = null
     this.finished = false
     this.lastError = null
+    this.unattended = opts.unattended === true
 
     this.post({
       type: "sdt.started",
@@ -72,6 +76,7 @@ export class TestflowMessageBridge {
       runID: this.runID,
       taskName: opts.userText,
       startedAt: this.startedAt,
+      unattended: this.unattended,
     })
 
     const now = this.startedAt
@@ -194,6 +199,7 @@ export class TestflowMessageBridge {
       nextHint,
       exceptionHint,
       errorMessage,
+      unattended: this.unattended,
     })
   }
 
@@ -216,6 +222,7 @@ export class TestflowMessageBridge {
       stages: latest?.stages ?? [],
       detail,
       errorMessage: latest?.errorMessage ?? detail,
+      unattended: this.unattended,
     })
   }
 

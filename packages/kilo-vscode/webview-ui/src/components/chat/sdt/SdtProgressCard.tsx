@@ -59,7 +59,13 @@ const statusLabel = (status: SdtProgressState["status"]) => {
 }
 
 export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
-  const [expanded, setExpanded] = createSignal(false)
+  // ChatView 里的 <Show when={sdtProgress()}> 只判断真假，切换会话 tab 时不会重建本组件，
+  // 组件级的 expanded 信号会串到另一个会话。这里按 sessionID:runID 区分展开态，
+  // 让每个会话各自的 SDT 卡片互不影响。
+  const runKey = () => `${props.progress.sessionID}:${props.progress.runID}`
+  const [expandedKey, setExpandedKey] = createSignal<string | null>(null)
+  const expanded = () => expandedKey() === runKey()
+  const toggleExpanded = () => setExpandedKey((value) => (value === runKey() ? null : runKey()))
   const [exiting, setExiting] = createSignal(false)
   const [now, setNow] = createSignal(Date.now())
   const [copied, setCopied] = createSignal(false)
@@ -189,7 +195,7 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
         class="sdt-progress-card__summary"
         type="button"
         aria-expanded={expanded()}
-        onClick={() => setExpanded((value) => !value)}
+        onClick={toggleExpanded}
       >
         <span
           class="sdt-progress-card__indicator"
@@ -201,10 +207,25 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
           aria-hidden="true"
         />
         <span class="sdt-progress-card__title">
-          SDT 任务 · {statusLabel(props.progress.status)} · {props.progress.taskName}
-          <Show when={props.progress.branch && props.progress.branch !== "default"}>
-            {" · branch "}
-            <code>{props.progress.branch!}</code>
+          <span class="sdt-progress-card__title-text">
+            SDT 任务 · {statusLabel(props.progress.status)} · {props.progress.taskName}
+            <Show when={props.progress.branch && props.progress.branch !== "default"}>
+              {" · branch "}
+              <code>{props.progress.branch!}</code>
+            </Show>
+          </span>
+          <Show when={props.progress.unattended}>
+            <span
+              class="sdt-progress-card__unattended"
+              classList={{
+                "sdt-progress-card__unattended--active":
+                  props.progress.status === "starting" || props.progress.status === "running",
+              }}
+              title="无人值守模式：阶段自动推进，工具调用全权限放行（--unattended）"
+            >
+              <span class="sdt-progress-card__unattended-dot" aria-hidden="true" />
+              无人值守
+            </span>
           </Show>
         </span>
         <span class="sdt-progress-card__metrics">
@@ -294,7 +315,7 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
                     {(info) => (
                       <span
                         class="sdt-progress-card__stage-tokens"
-                        title={`输入 ${info().input} / 输出 ${info().output} tokens`}
+                        title={`单次输入 ${info().input} / 单次输出 ${info().output} tokens`}
                       >
                         ↑{fmtTokens(info().input)} ↓{fmtTokens(info().output)}
                       </span>

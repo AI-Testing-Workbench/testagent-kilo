@@ -30,6 +30,8 @@ export interface SdtProgressState {
   taskName: string
   /** 本次执行所属的 testflow branch（缺省 default） */
   branch?: string | null
+  /** 本次执行是否带 --unattended（无人值守模式） */
+  unattended: boolean
   status: "starting" | "running" | "completed" | "failed" | "aborted"
   sequence: number
   startedAt: number
@@ -52,6 +54,7 @@ export interface SdtStartedMessage {
   runID: string
   taskName: string
   startedAt: number
+  unattended?: boolean
 }
 
 export interface SdtProgressMessage {
@@ -70,6 +73,7 @@ export interface SdtProgressMessage {
   nextHint: string | null
   exceptionHint: string | null
   errorMessage: string | null
+  unattended?: boolean
 }
 
 export interface SdtFinishedMessage {
@@ -87,4 +91,5 @@ export interface SdtFinishedMessage {
   stages: SdtStage[]
   detail: string | null
   errorMessage: string | null
+  unattended?: boolean
 }
