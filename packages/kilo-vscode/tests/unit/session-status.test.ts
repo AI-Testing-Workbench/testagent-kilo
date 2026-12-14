@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test"
-import { seedSessionStatuses, getBusySessionCount } from "../../src/session-status"
+import { hasActiveSessions, seedSessionStatuses } from "../../src/session-status"
 import type { SessionStatus } from "@kilocode/sdk/v2/client"
 
 /**
@@ -198,21 +198,16 @@ describe("seedSessionStatuses", () => {
 })
 
 // ---------------------------------------------------------------------------
-// getBusySessionCount
+// hasActiveSessions
 // ---------------------------------------------------------------------------
 
-describe("getBusySessionCount", () => {
-  it("returns 0 for empty map", () => {
-    expect(getBusySessionCount(new Map())).toBe(0)
+describe("hasActiveSessions", () => {
+  it("空闲或无会话时允许操作", () => {
+    expect(hasActiveSessions([])).toBe(false)
+    expect(hasActiveSessions(["idle"])).toBe(false)
   })
 
-  it("counts only busy entries, not idle or retry", () => {
-    const map = new Map<string, SessionStatus["type"]>([
-      ["a", "busy"],
-      ["b", "idle"],
-      ["c", "retry"],
-      ["d", "busy"],
-    ])
-    expect(getBusySessionCount(map)).toBe(2)
+  it.each(["busy", "retry"] as const)("%s 会话需要保护", (status) => {
+    expect(hasActiveSessions(["idle", status])).toBe(true)
   })
 })

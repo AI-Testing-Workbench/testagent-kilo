@@ -377,6 +377,13 @@ export function activate(context: vscode.ExtensionContext) {
   )
 
   // Register toolbar button command handlers
+  const reload = (target: "skills" | "mcp") => {
+    const panel = KiloProvider.activePanel
+    if (panel) return panel.reload(target)
+    const uri = vscode.window.activeTextEditor?.document.uri
+    const dir = uri?.scheme === "file" ? vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath : undefined
+    return provider.reload(target, dir)
+  }
   context.subscriptions.push(
     vscode.commands.registerCommand("testagent.new.plusButtonClicked", () => {
       const tab = activeTabProvider()
@@ -403,34 +410,8 @@ export function activate(context: vscode.ExtensionContext) {
       })
     }),
     // testagent_change end
-    // testagent_change 增加reloadSkills
-    vscode.commands.registerCommand("testagent.new.reloadSkills", async () => {
-      try {
-        console.log("[TestAgent] Reload skills command triggered")
-        await provider.reloadSkills()
-        return { success: true }
-      } catch (error) {
-        console.error("[TestAgent] Failed to reload skills:", error)
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        }
-      }
-    }),
-    // testagent_change 增加reloadMcp
-    vscode.commands.registerCommand("testagent.new.reloadMcp", async () => {
-      try {
-        console.log("[TestAgent] Reload MCP command triggered")
-        await Promise.all([provider.reloadMcp(), settingsEditorProvider.reloadMcp()])
-        return { success: true }
-      } catch (error) {
-        console.error("[TestAgent] Failed to reload MCP:", error)
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        }
-      }
-    }),
+    vscode.commands.registerCommand("testagent.new.reloadSkills", () => reload("skills")),
+    vscode.commands.registerCommand("testagent.new.reloadMcp", () => reload("mcp")),
     // testagent_change start - 外部插件命令：开启/关闭 YOLO 模式（广播到所有 provider 实例）
     vscode.commands.registerCommand("testagent.new.setYolo", async (enabled?: boolean) => {
       // if (!isCloudMode()) {

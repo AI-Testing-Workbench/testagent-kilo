@@ -2,4 +2,10 @@
 "TestAgent": minor
 ---
 
-Hot-reload config files while the server is running: edits to global or project opencode.json/testagent.json, plus agent/command/skill markdown under .opencode/.testagent, now apply without restarting. MCP servers and provider config reconnect automatically when their fields change, and plugin list changes trigger an automatic instance rebuild (with npm install) when no task is running.
+热重载全局和项目配置，以及代理、命令和技能文件，无需重启实例。仅调整 JSON/JSONC 格式或 `$schema` 不触发重载；语法错误时沿用该文件上次的有效设置，删除文件则回退到其余配置。保存全局配置会等待各已加载目录处理变更。
+
+自动更新 MCP（模型上下文协议）服务时，只调整配置有变化的连接，保留运行时注册的配置；手动重载则强制刷新所选目录的连接。插件由服务端在该目录空闲时重新加载，不中断会话。扩展收到变更只重取配置和相应列表，包括模型提供商列表；手动重载技能或 MCP 失败时报告错误，不销毁实例。
+
+保留外部插件使用的重载命令和接口；手动刷新技能不再丢失插件命令，手动重连 MCP 后可立即读取新的提示词列表。
+
+在配置自动重载完成后显示一条包含项目目录的 VS Code 通知；同一批变更不会因打开多个面板而重复提醒。

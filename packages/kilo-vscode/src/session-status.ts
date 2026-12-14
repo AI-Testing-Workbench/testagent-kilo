@@ -1,15 +1,11 @@
 import type { KiloClient, SessionStatus } from "@kilocode/sdk/v2/client"
 
-/**
- * Returns the number of sessions currently in "busy" state.
- * Used to warn users before operations that will interrupt running sessions.
- */
-export function getBusySessionCount(map: Map<string, SessionStatus["type"]>): number {
-  let count = 0
-  for (const status of map.values()) {
-    if (status === "busy") count++
+/** 等待重试的会话仍在运行，不能视为空闲。 */
+export function hasActiveSessions(statuses: Iterable<SessionStatus["type"]>): boolean {
+  for (const status of statuses) {
+    if (status !== "idle") return true
   }
-  return count
+  return false
 }
 
 /**

@@ -14,6 +14,7 @@
  */
 
 import { $ } from "bun"
+import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { existsSync } from "node:fs"
 import { promises as fs } from "node:fs"
@@ -97,154 +98,64 @@ await fs.cp(serverDist, TARGET, { recursive: true })
 // Step 3: Install dependencies (for native node-pty bindings)
 console.log("Step 3: Installing nodejs-server dependencies...")
 
-// testagent_change - check if node_modules already exists (from cache)
-const nodeModulesPath = join(TARGET, "node_modules")
-const hasNodeModules = existsSync(nodeModulesPath)
+const modules = join(TARGET, "node_modules")
+const file = join(TARGET, "package-lock.json")
+if (!existsSync(modules) || !existsSync(file)) {
+  await $`npm install --package-lock=true --omit=dev --omit=optional`.cwd(TARGET)
+}
 
-if (hasNodeModules) {
-  console.log("✅ node_modules found (from cache), skipping installation")
-  console.log("Step 3: Verifying cached dependencies...")
-} else {
-  console.log("📥 node_modules not found, installing dependencies...")
-
-  // testagent_change start - install platform-specific binaries based on target
-  console.log("Step 3.1: Installing base dependencies...")
-  await $`cd ${TARGET} && npm install --omit=dev --omit=optional`
-
-  // testagent_change - map VS Code target to platform names
-  const targetMap: Record<string, string[]> = {
-    "linux-x64": ["linux-x64"],
-    "linux-arm64": ["linux-arm64"],
-    "alpine-x64": ["linux-x64"],
-    "alpine-arm64": ["linux-arm64"],
-    "darwin-x64": ["darwin-x64"],
-    "darwin-arm64": ["darwin-arm64"],
-    "win32-x64": ["win32-x64"],
-    "win32-arm64": ["win32-arm64"],
-  }
-
-  // jieba uses -msvc suffix on win32
-  const jiebaPlatformMap: Record<string, string[]> = {
-    "linux-x64": ["linux-x64-gnu"],
-    "linux-arm64": ["linux-arm64-gnu"],
-    "alpine-x64": ["linux-x64-gnu"],
-    "alpine-arm64": ["linux-arm64-gnu"],
-    "darwin-x64": ["darwin-x64"],
-    "darwin-arm64": ["darwin-arm64"],
-    "win32-x64": ["win32-x64-msvc"],
-    "win32-arm64": ["win32-arm64-msvc"],
-  }
-
-  const platforms = targetPlatform ? targetMap[targetPlatform] || [] : Object.values(targetMap).flat()
-  const uniquePlatforms = [...new Set(platforms)]
-
-  console.log(`Step 3.2: Manually downloading platform binaries for: ${uniquePlatforms.join(", ")}...`)
-
-  for (const platform of uniquePlatforms) {
-    const packages = [
-      { name: `@lydell/node-pty-${platform}`, version: "1.2.0-beta.10" },
-      { name: `@parcel/watcher-${platform}`, version: "2.5.0" },
+// npm 只会安装宿主平台的原生模块；从同一份锁文件取各发布目标的版本和完整性摘要。
+const lock: { packages: Record<string, { version: string; resolved: string; integrity: string }> } = await Bun.file(file).json()
+const targets = [
+  "linux-x64",
+  "linux-arm64",
+  "alpine-x64",
+  "alpine-arm64",
+  "darwin-x64",
+  "darwin-arm64",
+  "win32-x64",
+  "win32-arm64",
+]
+if (targetPlatform && !targets.includes(targetPlatform)) throw new Error(`不支持的扩展目标：${targetPlatform}`)
+const packages = new Set(
+  (targetPlatform ? [targetPlatform] : targets).flatMap((target) => {
+    const platform = target.replace("alpine-", "linux-")
+    const linux = target.startsWith("linux-")
+    const alpine = target.startsWith("alpine-")
+    return [
+      `@lydell/node-pty-${platform}`,
+      `@parcel/watcher-${platform}${alpine ? "-musl" : linux ? "-glibc" : ""}`,
+      `@node-rs/jieba-${platform}${alpine ? "-musl" : linux ? "-gnu" : target.startsWith("win32-") ? "-msvc" : ""}`,
     ]
-
-    const jiebaPlatform = targetPlatform ? (jiebaPlatformMap[targetPlatform] || [])[0] : platform
-    if (jiebaPlatform) {
-      packages.push({ name: `@node-rs/jieba-${jiebaPlatform}`, version: "2.0.1" })
-    }
-
-    for (const pkg of packages) {
-      const tarballUrl = `https://registry.npmjs.org/${pkg.name}/-/${pkg.name.split("/")[1]}-${pkg.version}.tgz`
-      const targetDir = join(TARGET, "node_modules", pkg.name)
-
-      console.log(`  Downloading ${pkg.name}@${pkg.version}...`)
-
-      try {
-        // Download tarball
-        const response = await fetch(tarballUrl)
-        if (!response.ok) {
-          throw new Error(`Failed to download ${pkg.name}: ${response.status}`)
-        }
-
-        const tarballPath = join(TARGET, `${pkg.name.replace("/", "-")}.tgz`)
-        await fs.writeFile(tarballPath, Buffer.from(await response.arrayBuffer()))
-
-        // Extract tarball
-        await fs.mkdir(targetDir, { recursive: true })
-        await $`cd ${targetDir} && tar -xzf ${tarballPath} --strip-components=1`
-        await fs.unlink(tarballPath)
-
-        console.log(`  ✓ Installed ${pkg.name}`)
-      } catch (err) {
-        console.warn(`  ⚠️  Failed to install ${pkg.name}: ${err}`)
-      }
-    }
+  }),
+)
+for (const name of packages) {
+  const pkg = lock.packages[`node_modules/${name}`]
+  if (!pkg?.integrity || !pkg.resolved) throw new Error(`锁文件缺少目标原生依赖：${name}`)
+  const dir = join(modules, name)
+  const manifest = join(dir, "package.json")
+  const ready = async () =>
+    existsSync(manifest) &&
+    (await Bun.file(manifest).json()).version === pkg.version &&
+    !new Bun.Glob("**/*.node").scanSync({ cwd: dir }).next().done
+  if (await ready()) continue
+  process.stdout.write(`安装原生依赖 ${name}@${pkg.version}\n`)
+  const response = await fetch(pkg.resolved)
+  if (!response.ok) throw new Error(`下载 ${name} 失败：HTTP ${response.status}`)
+  const data = Buffer.from(await response.arrayBuffer())
+  if (`sha512-${createHash("sha512").update(data).digest("base64")}` !== pkg.integrity) {
+    throw new Error(`原生依赖完整性校验失败：${name}`)
   }
-}
-
-// Verify critical platform packages were installed
-console.log("Step 3.3: Verifying platform binaries...")
-const platformMap: Record<string, string[]> = {
-  "linux-x64": ["linux-x64"],
-  "linux-arm64": ["linux-arm64"],
-  "alpine-x64": ["linux-x64"],
-  "alpine-arm64": ["linux-arm64"],
-  "darwin-x64": ["darwin-x64"],
-  "darwin-arm64": ["darwin-arm64"],
-  "win32-x64": ["win32-x64"],
-  "win32-arm64": ["win32-arm64"],
-}
-const jiebaPlatformMap: Record<string, string[]> = {
-  "linux-x64": ["linux-x64-gnu"],
-  "linux-arm64": ["linux-arm64-gnu"],
-  "alpine-x64": ["linux-x64-gnu"],
-  "alpine-arm64": ["linux-arm64-gnu"],
-  "darwin-x64": ["darwin-x64"],
-  "darwin-arm64": ["darwin-arm64"],
-  "win32-x64": ["win32-x64-msvc"],
-  "win32-arm64": ["win32-arm64-msvc"],
-}
-const platforms = targetPlatform ? platformMap[targetPlatform] || [] : Object.values(platformMap).flat()
-const uniquePlatforms = [...new Set(platforms)]
-
-const missing = []
-for (const platform of uniquePlatforms) {
-  const pkgPath = join(TARGET, "node_modules", `@lydell/node-pty-${platform}`)
-  if (!existsSync(pkgPath)) {
-    missing.push(platform)
-    console.log(`  ✗ node-pty-${platform} NOT FOUND`)
-  } else {
-    console.log(`  ✓ node-pty-${platform}`)
+  const archive = join(TARGET, `${name.replace("/", "-")}.tgz`)
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(archive, data)
+  try {
+    await $`tar -xzf ${archive} --strip-components=1`.cwd(dir)
+  } finally {
+    await fs.unlink(archive)
   }
+  if (!(await ready())) throw new Error(`原生依赖不完整：${name}`)
 }
-
-if (targetPlatform) {
-  const jiebaPlatforms = jiebaPlatformMap[targetPlatform] || []
-  for (const platform of jiebaPlatforms) {
-    const pkgPath = join(TARGET, "node_modules", `@node-rs/jieba-${platform}`)
-    if (!existsSync(pkgPath)) {
-      missing.push(`jieba-${platform}`)
-      console.log(`  ✗ jieba-${platform} NOT FOUND`)
-    } else {
-      console.log(`  ✓ jieba-${platform}`)
-    }
-  }
-}
-
-if (missing.length > 0 && targetPlatform) {
-  const nodeptyMissing = missing.filter((m) => !String(m).startsWith("jieba"))
-  const jiebaMissing = missing.filter((m) => String(m).startsWith("jieba"))
-  if (nodeptyMissing.length > 0) {
-    console.error(`\n❌ Error: Missing node-pty binaries for: ${nodeptyMissing.join(", ")}`)
-    console.error("   Extension will not work on these platforms!")
-  }
-  if (jiebaMissing.length > 0) {
-    console.error(`\n❌ Error: Missing jieba binaries: ${jiebaMissing.join(", ")}`)
-  }
-  process.exit(1)
-} else if (missing.length > 0) {
-  console.warn(`\n⚠️  Warning: Missing binaries: ${missing.join(", ")}`)
-  console.warn("   Extension may not work on these platforms!")
-}
-// testagent_change end
 
 // Step 4: Build extension with testagent-nodejs backend
 if (!skipVsix) {
@@ -254,10 +165,8 @@ if (!skipVsix) {
   // Step 5: Package VSIX
   console.log("Step 5: Packaging VSIX...")
   // testagent_change - support target platform for VSIX naming
-  const vsixName = targetPlatform
-    ? `testagent-nodejs-tscode-${targetPlatform}.vsix`
-    : "testagent-nodejs-tscode.vsix"
-  
+  const vsixName = targetPlatform ? `testagent-nodejs-tscode-${targetPlatform}.vsix` : "testagent-nodejs-tscode.vsix"
+
   // Build vsce command with proper argument handling
   if (targetPlatform) {
     await $`cd ${ROOT} && npx @vscode/vsce package --no-dependencies --target ${targetPlatform} -o ${vsixName}`
@@ -269,8 +178,6 @@ if (!skipVsix) {
 console.log("\n✅ Node.js Server VSIX build complete!")
 console.log(`   Server dir: ${TARGET}`)
 if (!skipVsix) {
-  const vsixName = targetPlatform
-    ? `testagent-nodejs-tscode-${targetPlatform}.vsix`
-    : "testagent-nodejs-tscode.vsix"
+  const vsixName = targetPlatform ? `testagent-nodejs-tscode-${targetPlatform}.vsix` : "testagent-nodejs-tscode.vsix"
   console.log(`   VSIX: ${join(ROOT, vsixName)}`)
 }

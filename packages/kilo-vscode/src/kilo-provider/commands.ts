@@ -3,8 +3,8 @@ import { retry } from "../services/cli-backend/retry"
 
 const promises = new Map<string, Promise<unknown>>()
 
-export function clearCommandsCache(): void {
-  promises.clear()
+export function clearCommandsCache(dir: string): void {
+  promises.delete(dir)
 }
 
 export async function loadCommands(client: KiloClient, dir: string): Promise<unknown> {
@@ -25,10 +25,7 @@ export async function loadCommands(client: KiloClient, dir: string): Promise<unk
   try {
     return await promise
   } finally {
-    // Clear the cache entry once the request settles so subsequent calls
-    // fetch fresh data. Identity check guards against clear-then-restart
-    // races: if clearCommandsCache() wiped the map and a new loadCommands()
-    // already stored a fresh promise, don't delete its entry.
+    // 目录重载后可能已有更新的请求，旧请求完成时不能删除它。
     if (promises.get(dir) === promise) promises.delete(dir)
   }
 }

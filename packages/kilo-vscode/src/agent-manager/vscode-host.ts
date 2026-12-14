@@ -86,7 +86,7 @@ export class VscodeHost implements Host {
     if (this.diffVirtual) {
       provider.setDiffVirtualProvider(this.diffVirtual)
     }
-    provider.attachToWebview(panel.webview, {
+    provider.attachToWebview(panel, {
       onBeforeMessage: opts.onBeforeMessage,
     })
 

@@ -49,7 +49,7 @@ import { getWorkspaceRoot } from "./review-utils"
 import { MarketplaceService, type MarketplaceItem, type RemoveResult } from "./services/marketplace"
 import type { RemoteStatusService } from "./services/RemoteStatusService"
 import { resolveProjectDirectory } from "./project-directory"
-import { getBusySessionCount, seedSessionStatuses } from "./session-status"
+import { hasActiveSessions, seedSessionStatuses } from "./session-status"
 import { retry } from "./services/cli-backend/retry"
 import { isCloudMode } from "./services/cli-backend/cloud-mode" // testagent_change
 import { downloadPsBash, isInstalled, psBashPath } from "./services/cli-backend/ps-bash-installer" // testagent_change
@@ -372,6 +372,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   public static readonly viewType = "testagent.SidebarProvider" // testagent_change
   // testagent_change start - 所有存活实例，供外部命令广播 yolo 等全局状态
   public static readonly instances = new Set<KiloProvider>()
+  public static get activePanel() {
+    return [...this.instances].find((provider) => provider.panel?.active)
+  }
   // testagent_change end
   // testagent_change start - rediscover projects after a Git repository is created in an open folder
   private static readonly refreshing = new Set<string>()
@@ -417,6 +420,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private webviewType: "sidebar" | "panel" | "unknown" = "unknown" // testagent_change
 
   private webview: vscode.Webview | null = null
+  private panel?: vscode.WebviewPanel
   private webviewView: vscode.WebviewView | null = null // testagent_change - store view reference for visibility check
   // testagent_change start - cache cloud history service per provider
   private readonly history: History
@@ -448,8 +452,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private cachedAgentsMessage: unknown = null
   /** Cached skillsLoaded payload so requestSkills can be served before client is ready */
   private cachedSkillsMessage: unknown = null
-  /** 插件热重载 in-flight 去重标志:全局配置一次变更会被多个实例各发一次事件 */
-  private pluginReloadInFlight = false
   /** Cached commandsLoaded payload so requestCommands can be served before client is ready */
   private cachedCommandsMessage: unknown = null
   /** Cached configLoaded payload so requestConfig can be served before client is ready */
@@ -660,6 +662,20 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (this.projectDirectory === directory) return
     this.projectDirectory = directory
     this.postMessage({ type: "workspaceDirectoryChanged", directory: directory ?? "" })
+    this.resetConfigViews()
+  }
+
+  private resetConfigViews(): void {
+    this.cachedConfigMessage = null
+    this.cachedAgentsMessage = null
+    this.cachedSkillsMessage = null
+    this.cachedCommandsMessage = null
+    this.cachedProvidersMessage = null
+    this.cachedMcpStatusMessage = null
+    if (this.pending) this.postMessage({ type: "configUpdateFailed", message: "目录已切换，请在原目录核对保存结果" })
+    if (this.isWebviewReady && this.connectionState === "connected") {
+      void this.refreshConfigViews({ mcp: true, provider: true }, true)
+    }
   }
 
   public setDiffVirtualProvider(provider: import("./DiffVirtualProvider").DiffVirtualProvider): void {
@@ -851,6 +867,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     // WebviewPanel can be restored/reloaded; ensure we don't treat it as ready prematurely.
     this.isWebviewReady = false
     this.webview = panel.webview
+    this.panel = panel
     this.webviewType = "panel" // testagent_change
 
     panel.webview.options = {
@@ -873,9 +890,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    * Sets currentSession, adds to trackedSessionIds, and notifies the webview.
    */
   public registerSession(session: Session): void {
+    const dir = this.configDirectory
     this.currentSession = session
     this.contextSessionID = session.id
     this.trackedSessionIds.add(session.id)
+    if (!this.matchesDirectory(dir)) this.resetConfigViews()
     this.postMessage({
       type: "sessionCreated",
       session: this.sessionToWebview(session),
@@ -1109,13 +1128,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   public attachToWebview(
-    webview: vscode.Webview,
+    panel: vscode.WebviewPanel,
     options?: { onBeforeMessage?: (msg: Record<string, unknown>) => Promise<Record<string, unknown> | null> },
   ): void {
     this.isWebviewReady = false
-    this.webview = webview
+    this.panel = panel
+    this.webview = panel.webview
     this.onBeforeMessage = options?.onBeforeMessage ?? null
-    this.setupWebviewMessageHandler(webview)
+    this.setupWebviewMessageHandler(panel.webview)
     this.initializeConnection()
   }
 
@@ -1655,10 +1675,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
         // testagent_change start - reload commands
         case "reloadSkills":
-          void vscode.commands.executeCommand("testagent.new.reloadSkills")
+          void this.reload("skills")
           break
         case "reloadMcp":
-          void vscode.commands.executeCommand("testagent.new.reloadMcp")
+          void this.reload("mcp")
           break
         // testagent_change end
         case "deleteSession":
@@ -2216,9 +2236,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.client.session
       .get({ sessionID, directory: dir })
       .then((r) => {
-        if (r.data && !signal?.aborted) {
+        if (r.data && !signal?.aborted && this.contextSessionID === sessionID) {
+          const previous = this.configDirectory
           this.currentSession = r.data
           this.contextSessionID = r.data.id
+          if (!this.matchesDirectory(previous)) this.resetConfigViews()
         }
       })
       .catch((e: unknown) => console.warn("[TestAgent]  getSession failed (non-critical):", e))
@@ -2246,9 +2268,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   ): Promise<void> {
     const mode = options.mode ?? "replace"
     if (mode !== "prepend") {
+      const previous = this.configDirectory
       this.trackedSessionIds.add(sessionID)
       this.focusSession(sessionID)
       this.contextSessionID = sessionID
+      if (!this.matchesDirectory(previous)) this.resetConfigViews()
     }
     if (!this.client) {
       this.postMessage({ type: "error", message: "Not connected to CLI backend", sessionID })
@@ -2584,9 +2608,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             this.postMessage(this.cachedProvidersMessage)
           return
         }
+        const dir = this.configDirectory
         try {
-          const { response, authMethods, authStates } = await fetchProviderData(client, this.getWorkspaceDirectory())
-          if (generation !== this.providersGeneration || client !== this.client) {
+          const { response, authMethods, authStates } = await fetchProviderData(client, dir)
+          if (generation !== this.providersGeneration || client !== this.client || !this.matchesDirectory(dir)) {
             if (!this.providersQueued) return
             generation = this.providersGeneration
             continue
@@ -2608,7 +2633,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           this.cachedProvidersMessage = message
           this.postMessage(message)
         } catch (error) {
-          if (generation !== this.providersGeneration) {
+          if (generation !== this.providersGeneration || !this.matchesDirectory(dir)) {
             if (!this.providersQueued) return
             generation = this.providersGeneration
             continue
@@ -2653,7 +2678,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.client,
       (m) => this.postMessage(m),
       getErrorMessage,
-      this.getWorkspaceDirectory(),
+      this.configDirectory,
       () => this.fetchAndSendProviders(),
     )
     const set = (m: unknown) => {
@@ -2691,7 +2716,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   /**
    * Fetch agents (modes) from the backend and send to webview.
    */
-  private async fetchAndSendAgents(): Promise<void> {
+  private async fetchAndSendAgents(directory = this.configDirectory): Promise<void> {
     if (!this.client) {
       if (this.cachedAgentsMessage) {
         this.postMessage(this.cachedAgentsMessage)
@@ -2700,10 +2725,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
 
     try {
-      const workspaceDir = this.getWorkspaceDirectory()
       const { data: agents } = await retry(() =>
-        this.client!.app.agents({ directory: workspaceDir }, { throwOnError: true }),
+        this.client!.app.agents({ directory }, { throwOnError: true }),
       )
+      if (!this.matchesDirectory(directory)) return
 
       const { visible, defaultAgent } = filterVisibleAgents(agents)
 
@@ -2716,6 +2741,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.cachedAgentsMessage = message
       this.postMessage(message)
     } catch (error) {
+      if (!this.matchesDirectory(directory)) return
       console.error("[TestAgent]  Failed to fetch agents:", error)
       this.postMessage({ type: "error", message: `Failed to fetch agents: ${getConfigErrorMessage(error)}` }) // testagent_change
       this.connectionState = "error" // testagent_change
@@ -2723,40 +2749,52 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
   }
 
-  /**
-   * Reload skills from disk (for external plugins that install skills)
-   * Public API that can be called via VS Code commands
-   */
-  public async reloadSkills(): Promise<void> {
-    console.log("[TestAgent] Reloading skills...")
-
-    // Clear frontend cache first
-    this.cachedSkillsMessage = null
-    this.clearCommandsCache() // testagent_change - also clear commands cache
-
-    // testagent_change start - dispose instance to clear all caches including skills
-    if (this.client) {
-      try {
-        const dir = this.getWorkspaceDirectory()
-        // 使用已有的 instance.dispose API 来清除所有缓存（包括 skills）
-        await this.client.instance.dispose({ directory: dir })
-        console.log("[TestAgent] Backend instance cache cleared")
-
-        // 等待足够长的时间确保后端完全重建状态
-        // 这个延迟很重要，因为 InstanceState 需要时间重新初始化
-        await new Promise((resolve) => setTimeout(resolve, 500))
-      } catch (error) {
-        console.warn("[TestAgent] Backend cache clear failed (non-critical):", error)
+  public async reload(target: "skills" | "mcp", directory = this.configDirectory) {
+    const name = target === "skills" ? "技能" : "MCP 服务器"
+    const client = this.client
+    try {
+      if (!client || this.connectionState !== "connected") throw new Error("未连接到后端服务")
+      if (this.projectDirectory === null) throw new Error("请先选择目标项目目录")
+      if (target === "mcp") {
+        // 刚打开的面板可能还没有收到其他会话的状态事件。
+        const blocked = "有任务正在运行或等待重试"
+        if (hasActiveSessions(this.sessionStatusMap.values())) throw new Error(blocked)
+        const { data } = await client.session.status({ directory }, { throwOnError: true })
+        if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("无法确认目标目录的会话状态")
+        if (hasActiveSessions(Object.values(data).map((s) => s.type))) throw new Error(blocked)
       }
-    }
-    // testagent_change end
 
-    // testagent_change start - fetch skills first, then commands (commands depend on skills)
-    await this.fetchAndSendSkills()
-    await this.fetchAndSendCommands()
-    // testagent_change end
-    vscode.window.showInformationMessage("skills已重新加载")
-    console.log("[TestAgent] Skills and commands reloaded successfully")
+      const result =
+        target === "skills" ? await client.app.reloadSkills({ directory }) : await client.mcp.reload({ directory })
+      const status = result.response?.status
+      if (status === 404 || status === 405) throw new Error(`定向重载接口不可用（HTTP ${status}），请升级服务端`)
+      if (result.response?.ok && result.data?.success === false) {
+        const hint = target === "mcp" ? "请等待目标目录中的任务结束后重试" : "请稍后重试"
+        throw new Error(`服务端未执行重载，${hint}`)
+      }
+      if (result.data?.success !== true || !result.response?.ok) {
+        const detail = result.error ? getErrorMessage(result.error) : "服务端未确认重载成功"
+        throw new Error(status ? `HTTP ${status}：${detail}` : detail)
+      }
+      this.clearCommandsCache(directory)
+      const refresh = (view: KiloProvider, strict = false) =>
+        Promise.all([
+          view.fetchAndSendCommands(directory, strict),
+          target === "skills" ? view.fetchAndSendSkills(directory, strict) : view.fetchAndSendMcpStatus(directory, strict),
+          target === "mcp" && view.fetchAndSendConfig(directory, strict ? "manual" : "event"),
+        ])
+      for (const view of KiloProvider.instances) {
+        if (view === this || view.connectionService !== this.connectionService || !view.isWebviewReady) continue
+        if (view.matchesDirectory(directory)) void refresh(view)
+      }
+      await refresh(this, true)
+      void vscode.window.showInformationMessage(`${name}已重新加载：${directory}`)
+      return { success: true }
+    } catch (err) {
+      const error = `无法重新加载${name}：${getErrorMessage(err)}`
+      void vscode.window.showErrorMessage(error)
+      return { success: false, error }
+    }
   }
 
   /**
@@ -2768,143 +2806,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.postMessage({ type: "enableThinkingsLoaded", enableThinkings })
   }
 
-  /**
-   * Reload MCP servers from config (for external plugins that modify config)
-   * Public API that can be called via VS Code commands
-   * testagent_change
-   *
-   * Uses the backend's dedicated /mcp/reload endpoint to reload only MCP servers
-   * without affecting other services (Sessions, Plugins, Skills, etc.)
-   */
-  // testagent_change start
-  /**
-   * plugin 字段热重载:服务端 watcher 不做 npm install(重操作,且插件 config() 钩子
-   * 会级联改配置),这里复用设置面板同款 dispose→重建链路,新插件在下一次请求
-   * 装配时完成安装加载;任务运行中则跳过,避免打断进行中的请求。
-   */
-  private async reloadForPluginChange(): Promise<void> {
-    if (!this.client) return
-    // 全局配置被每个实例各监听一份,一次保存会产生多个 config.updated 事件
-    // (多窗口/盘符大小写变体实例),in-flight 标志保证同一窗口只处理一次
-    if (this.pluginReloadInFlight) return
-    if (this.getBusySessionCount() > 0) {
-      vscode.window.showWarningMessage("插件配置已变更,将在任务结束后自动完成重载,可稍后手动执行「重新加载技能」")
-      return
-    }
-    this.pluginReloadInFlight = true
-    const dir = this.getWorkspaceDirectory()
-    try {
-      await this.client.instance.dispose({ directory: dir })
-      console.log("[TestAgent] instance disposed for plugin hot reload")
-    } catch (e) {
-      console.warn("[TestAgent] instance dispose after plugin change failed:", e)
-    }
-    // 预热:dispose 后立即在后台触发实例重建(含 npm install),把耗时从「用户首条消息」
-    // 挪到「保存配置」时刻;进度通知让用户可预期首条消息可能的短暂等待。
-    try {
-      await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: "插件配置已变更,正在后台安装加载…", cancellable: false },
-        async () => {
-          await this.client!.config.get({ directory: dir }).catch(() => undefined)
-          await this.reloadAfterAuthChange().catch((e) => console.error("[TestAgent] reloadAfterAuthChange after plugin change failed:", e))
-        },
-      )
-    } finally {
-      this.pluginReloadInFlight = false
-    }
-  }
-  // testagent_change end
-
-  public async reloadMcp(): Promise<void> {
-    console.log("[TestAgent] Reloading MCP servers from config...")
-
-    // Clear frontend cache
-    this.cachedMcpStatusMessage = null
-    this.cachedConfigMessage = null
-    this.cachedAgentsMessage = null
-
-    if (!this.client || this.connectionState !== "connected") {
-      console.warn("[TestAgent] Cannot reload MCP: not connected to CLI backend")
-      vscode.window.showWarningMessage("无法重新加载 MCP 服务器：未连接到后端服务")
-      return
-    }
-
-    if (this.getBusySessionCount() > 0) {
-      vscode.window.showWarningMessage("无法在任务运行期间重新加载 MCP 服务器")
-      return
-    }    try {
-      // Get the underlying SDK client to access its request method
-      const sdkClient = (this.client as any).client
-      if (!sdkClient || typeof sdkClient.post !== "function") {
-        throw new Error("SDK client not available or invalid")
-      }
-
-      // Call the backend /mcp/reload endpoint using SDK's post method
-      // This uses the SDK's built-in authentication, avoiding 401 errors
-      const response = await sdkClient.post({
-        url: "/mcp/reload",
-        body: {},
-      })
-
-      if (response.error) {
-        throw new Error(response.error.message || String(response.error))
-      }
-
-      const result = response.data as { success?: boolean }
-      if (!result?.success) {
-        throw new Error("Backend returned success: false")
-      }
-
-      console.log("[TestAgent] Backend MCP reload completed")
-
-      // Invalidate backend config cache to ensure fresh config is loaded
-      // This is critical for picking up changes from both global and project config files
-      const dir = this.getWorkspaceDirectory()
-      console.log("[TestAgent] Invalidating backend config cache for directory:", dir)
-
-      // Invalidate global config cache
-      await this.client.global.config.update({ config: {} }).catch((e: unknown) => {
-        console.warn("[TestAgent] global.config.update after MCP reload failed:", e)
-      })
-
-      // Dispose instance to force rebuild from fresh config
-      await this.client.instance.dispose({ directory: dir }).catch((e: unknown) => {
-        console.warn("[TestAgent] instance.dispose after MCP reload failed:", e)
-      })
-
-      // Wait for backend to rebuild state
-      console.log("[TestAgent] Waiting for backend to rebuild state...")
-      await new Promise((resolve) => setTimeout(resolve, 500))
-
-      // testagent_change: both /mcp/reload and the instance disposal above rebuild MCP state
-      // from the config file, which drops runtime-registered servers. Let their owners
-      // register themselves again now that the backend has settled.
-      this.connectionService.notifyMcpReloaded()
-
-      // Refresh all relevant data in UI
-      console.log("[TestAgent] Fetching fresh data from backend...")
-      await Promise.all([this.fetchAndSendMcpStatus(), this.fetchAndSendConfig(true), this.fetchAndSendAgents()])
-
-      console.log("[TestAgent] MCP servers reloaded successfully")
-      vscode.window.showInformationMessage("MCP 服务器已重新加载")
-    } catch (error) {
-      console.error("[TestAgent] Failed to reload MCP servers:", error)
-      const message = error instanceof Error ? error.message : String(error)
-      vscode.window.showErrorMessage(`重新加载 MCP 服务器失败: ${message}`)
-
-      // Fallback: try to refresh UI anyway
-      try {
-        this.cachedConfigMessage = null
-        this.cachedAgentsMessage = null
-        await Promise.all([this.fetchAndSendMcpStatus(), this.fetchAndSendConfig(true), this.fetchAndSendAgents()])
-      } catch (fetchError) {
-        console.error("[TestAgent] Failed to fetch data after reload error:", fetchError)
-      }
-    }
-  }
-
-  private async fetchAndSendSkills(): Promise<void> {
+  private async fetchAndSendSkills(directory = this.configDirectory, strict = false): Promise<void> {
     if (!this.client) {
+      if (strict) throw new Error("读取技能时后端已断开连接")
       if (this.cachedSkillsMessage) {
         this.postMessage(this.cachedSkillsMessage)
       }
@@ -2912,11 +2816,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
 
     try {
-      const workspaceDir = this.getWorkspaceDirectory()
       const { data: skills } = await retry(() =>
-        this.client!.app.skills({ directory: workspaceDir }, { throwOnError: true }),
+        this.client!.app.skills({ directory }, { throwOnError: true }),
       )
-
+      if (!this.matchesDirectory(directory)) return
       const message = {
         type: "skillsLoaded",
         skills,
@@ -2924,17 +2827,19 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.cachedSkillsMessage = message
       this.postMessage(message)
     } catch (error) {
+      if (strict) throw error
       console.error("[TestAgent]  Failed to fetch skills:", error)
     }
   }
 
-  private clearCommandsCache(): void {
-    this.cachedCommandsMessage = null
-    clearCommandsCache()
+  private clearCommandsCache(dir = this.configDirectory): void {
+    if (this.matchesDirectory(dir)) this.cachedCommandsMessage = null
+    clearCommandsCache(dir)
   }
 
-  private async fetchAndSendCommands(): Promise<void> {
+  private async fetchAndSendCommands(directory = this.configDirectory, strict = false): Promise<void> {
     if (!this.client) {
+      if (strict) throw new Error("读取命令时后端已断开连接")
       if (this.cachedCommandsMessage) {
         this.postMessage(this.cachedCommandsMessage)
       }
@@ -2942,12 +2847,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
 
     try {
-      const dir = this.getWorkspaceDirectory()
-      const message = await loadCommands(this.client, dir)
+      const message = await loadCommands(this.client, directory)
+      if (!this.matchesDirectory(directory)) return
 
       this.cachedCommandsMessage = message
       this.postMessage(message)
     } catch (error) {
+      if (strict) throw error
       console.error("[TestAgent]  Failed to fetch commands:", error)
     }
   }
@@ -2964,11 +2870,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
   }
 
-  /**
-   * Remove a skill from disk, then refresh the CLI-backed skill/command state.
-   * Returns true on success, false on failure.
-   * On failure, re-fetches skills so the webview reverts to the authoritative state.
-   */
+  /** 成功删除后由文件监听器更新；失败时读回技能以恢复界面的乐观删除。 */
   private async removeSkill(location: string): Promise<boolean> {
     if (!this.client) return false
 
@@ -2979,7 +2881,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
 
     try {
-      const dir = this.getWorkspaceDirectory()
       const file = path.resolve(location)
       const root = path.parse(file).root
       const base = path.dirname(file)
@@ -3004,16 +2905,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       }
 
       await fs.promises.rm(base, { recursive: true, force: true })
-      await this.client.instance.dispose({ directory: dir }).catch((error: unknown) => {
-        console.warn("[TestAgent] instance.dispose after skill removal failed:", error)
-      })
     } catch (error) {
       console.error("[TestAgent] Failed to remove skill:", error)
       await refresh()
       return false
     }
 
-    await refresh()
     return true
   }
 
@@ -3034,7 +2931,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
 
     try {
-      const dir = this.getWorkspaceDirectory()
       const file = path.resolve(location.startsWith("file://") ? fileURLToPath(location) : location)
 
       if (!isManagedPluginLocation(file)) {
@@ -3051,16 +2947,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       }
 
       await fs.promises.rm(file, { force: true })
-      await this.client.instance.dispose({ directory: dir }).catch((error: unknown) => {
-        console.warn("[TestAgent] instance.dispose after plugin removal failed:", error)
-      })
     } catch (error) {
       console.error("[TestAgent] Failed to remove plugin:", error)
       await refresh()
       return false
     }
 
-    await refresh()
     return true
   }
 
@@ -3112,7 +3004,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   private async handleRemoveMcp(name: string): Promise<void> {
-    if (this.getBusySessionCount() > 0) {
+    if (hasActiveSessions(this.sessionStatusMap.values())) {
       vscode.window.showWarningMessage("无法在任务运行期间删除 MCP 服务器")
       return
     }
@@ -3175,8 +3067,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     return removed
   }
 
-  private async fetchAndSendMcpStatus(): Promise<void> {
+  private async fetchAndSendMcpStatus(directory = this.configDirectory, strict = false): Promise<void> {
     if (!this.client) {
+      if (strict) throw new Error("读取 MCP 状态时后端已断开连接")
       if (this.cachedMcpStatusMessage) {
         this.postMessage(this.cachedMcpStatusMessage)
       }
@@ -3184,26 +3077,25 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     }
 
     try {
-      const directory = this.getWorkspaceDirectory()
-      const { data } = await retry(() => this.client!.mcp.status({ directory }))
-      if (data) {
-        const message = { type: "mcpStatusLoaded", status: data }
-        this.cachedMcpStatusMessage = message
-        this.postMessage(message)
-      }
+      const { data } = await retry(() => this.client!.mcp.status({ directory }, { throwOnError: true }))
+      if (!this.matchesDirectory(directory)) return
+      const message = { type: "mcpStatusLoaded", status: data }
+      this.cachedMcpStatusMessage = message
+      this.postMessage(message)
     } catch (error) {
+      if (strict) throw error
       console.error("[TestAgent]  Failed to fetch MCP status:", error)
     }
   }
 
   private async handleConnectMcp(name: string): Promise<void> {
     if (!this.client) return
-    if (this.getBusySessionCount() > 0) {
+    if (hasActiveSessions(this.sessionStatusMap.values())) {
       vscode.window.showWarningMessage("无法在任务运行期间连接 MCP 服务器")
       return
     }
     try {
-      const directory = this.getWorkspaceDirectory()
+      const directory = this.configDirectory
       await this.client.mcp.connect({ name, directory })
       await this.fetchAndSendMcpStatus()
     } catch (error) {
@@ -3214,12 +3106,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
   private async handleDisconnectMcp(name: string): Promise<void> {
     if (!this.client) return
-    if (this.getBusySessionCount() > 0) {
+    if (hasActiveSessions(this.sessionStatusMap.values())) {
       vscode.window.showWarningMessage("无法在任务运行期间断开 MCP 服务器")
       return
     }
     try {
-      const directory = this.getWorkspaceDirectory()
+      const directory = this.configDirectory
       await this.client.mcp.disconnect({ name, directory })
       await this.fetchAndSendMcpStatus()
     } catch (error) {
@@ -3349,15 +3241,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   /**
    * Fetch backend config and send to webview.
    */
-  private async fetchAndSendConfig(refresh = false): Promise<void> {
-    console.log(
-      "[TestAgent]  📋 fetchAndSendConfig called, connectionState:",
-      this.connectionState,
-      "refresh:",
-      refresh,
-    ) // testagent_change
+  private async fetchAndSendConfig(
+    directory = this.configDirectory,
+    mode?: "manual" | "event" | "switch",
+  ): Promise<void> {
     if (!this.client || this.connectionState !== "connected") {
-      console.log("[TestAgent]  ⚠️ Not connected, cachedConfigMessage:", this.cachedConfigMessage) // testagent_change
+      if (mode === "manual") throw new Error("读取配置时后端已断开连接")
+      if (mode) return
       if (this.cachedConfigMessage) {
         this.postMessage(this.cachedConfigMessage)
       }
@@ -3366,28 +3256,22 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
     // Skip if handleUpdateConfig is in flight — sending a configLoaded now
     // would race with the write and potentially overwrite optimistic webview state.
-    if (this.pending > 0) {
-      console.log("[TestAgent]  ⏳ Skipping config fetch, pending operations:", this.pending) // testagent_change
-      return
-    }
+    if (this.pending > 0 && !mode) return
 
     try {
-      const workspaceDir = this.getWorkspaceDirectory()
-      console.log("[TestAgent]  🔍 Fetching config for directory:", workspaceDir) // testagent_change
       const { data: config } = await retry(() =>
-        this.client!.config.get({ directory: workspaceDir }, { throwOnError: true }),
+        this.client!.config.get({ directory }, { throwOnError: true }),
       )
-
-      console.log("[TestAgent]  ✅ Config fetched successfully, keys:", Object.keys(config || {}).length) // testagent_change
-      const message: { type: "configLoaded"; config: unknown; refresh?: boolean } = {
-        type: "configLoaded",
-        config,
-      }
-      if (refresh) message.refresh = true
+      if (!this.matchesDirectory(directory)) return
+      const message = { type: "configLoaded", config }
       this.cachedConfigMessage = message
-      this.postMessage(message)
+      // 只有保存方能发 configUpdated 确认；目录切换时不要把旧目录的草稿覆盖到新配置上。
+      this.postMessage(mode === "switch" ? { ...message, refresh: true } : message)
     } catch (error) {
+      if (mode === "manual") throw error
+      if (!this.matchesDirectory(directory)) return
       console.error("[TestAgent]  Failed to fetch config:", error)
+      if (mode) return
       this.postMessage({ type: "error", message: `Failed to fetch config: ${getConfigErrorMessage(error)}` }) // testagent_change
       this.connectionState = "error" // testagent_change
       this.postMessage({ type: "connectionState", state: "error", error: getConfigErrorMessage(error) }) // testagent_change
@@ -3416,7 +3300,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    */
   private async seedSessionStatusMap(reconcile = true): Promise<void> {
     if (!this.client || this.connectionState !== "connected") return
-    const dir = this.getWorkspaceDirectory()
+    const dir = this.configDirectory
     await seedSessionStatuses(this.client, dir, this.sessionStatusMap, (msg) => this.postMessage(msg), reconcile)
   }
 
@@ -3426,7 +3310,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   // backend so the webview stops showing a stuck busy state / running timer.
   private async reconcileSessionStatusesOnReconnect(): Promise<void> {
     if (!this.client || this.connectionState !== "connected") return
-    const dir = this.getWorkspaceDirectory()
+    const dir = this.configDirectory
     try {
       const result = await this.client.session.status({ directory: dir })
       if (!result.data) return
@@ -3483,41 +3367,19 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   // testagent_change end
   // testagent_change end
 
-  /**
-   * Fetch the latest merged config and push it as configUpdated.
-   * Called when global.config.updated SSE fires (config changed without a full dispose).
-   */
-  private async fetchAndSendConfigUpdated(): Promise<void> {
-    if (!this.client || this.connectionState !== "connected") return
-    try {
-      const dir = this.getWorkspaceDirectory()
-      const { data: config } = await retry(() => this.client!.config.get({ directory: dir }, { throwOnError: true }))
-      this.cachedConfigMessage = { type: "configLoaded", config }
-      this.postMessage({ type: "configUpdated", config })
-    } catch (error) {
-      console.error("[TestAgent]  Failed to fetch config after update:", error)
-    }
+  private async refreshConfigViews(flags: { mcp: boolean; provider: boolean }, reset = false): Promise<void> {
+    const dir = this.configDirectory
+    this.clearCommandsCache(dir)
+    await Promise.all([
+      this.fetchAndSendConfig(dir, reset ? "switch" : "event").then(() => {
+        if (flags.provider && this.matchesDirectory(dir)) return this.fetchAndSendProviders()
+      }),
+      this.fetchAndSendAgents(dir),
+      this.fetchAndSendSkills(dir),
+      this.fetchAndSendCommands(dir),
+      flags.mcp && this.fetchAndSendMcpStatus(dir),
+    ])
   }
-
-  // testagent_change start
-  /**
-   * 纵深防御:收到 config.updated 事件时主动失效服务端 command/skill/agent 缓存,
-   * 不依赖 watcher 扇出是否覆盖全部投影关系(如 skills 会投影进 slash 命令列表)。
-   */
-  private async reloadConfiguredCaches(): Promise<void> {
-    if (!this.client || this.connectionState !== "connected") return
-    const sdkClient = (this.client as any).client
-    if (!sdkClient || typeof sdkClient.post !== "function") return
-    for (const url of ["/command/reload", "/skill/reload", "/agent/reload"]) {
-      try {
-        const response = await sdkClient.post({ url, body: {} })
-        if (response.error) console.warn(`[TestAgent] ${url} failed:`, response.error)
-      } catch (err) {
-        console.warn(`[TestAgent] ${url} failed:`, err)
-      }
-    }
-  }
-  // testagent_change end
 
   /**
    * Fetch config warnings from the server and display a single consolidated
@@ -3534,7 +3396,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       return
     }
     try {
-      const dir = this.getWorkspaceDirectory()
+      const dir = this.configDirectory
       console.log("[TestAgent]  checking config warnings", { from, dir })
       const result = await this.client.config.warnings({ directory: dir })
 
@@ -3704,13 +3566,17 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     // Walk up from dir to find project config files.
     type FileContent = { file: string; parsed: Record<string, unknown> }
     const found: FileContent[] = []
-    for (const subdir of [".testagent", ".opencode"]) {
-      const names =
-        subdir === ".testagent" ? ["testagent.jsonc", "testagent.json"] : ["opencode.jsonc", "opencode.json"]
-      let current = dir
+    const start = await fs.promises.realpath(dir)
+    for (const [subdir, name] of [
+      [".testagent", "testagent"],
+      [".opencode", "opencode"],
+      ["", "testagent"],
+      ["", "opencode"],
+    ] as const) {
+      let current = start
       while (true) {
-        for (const name of names) {
-          const f = path.join(current, subdir, name)
+        for (const ext of ["jsonc", "json"]) {
+          const f = path.join(current, subdir, `${name}.${ext}`)
           try {
             const raw = fs.readFileSync(f, "utf-8")
             const parsed = jsonc.parse(raw)
@@ -3726,7 +3592,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           }
         }
         const parent = path.dirname(current)
-        if (parent === current) break
+        // 工作树的 .git 也可能是文件；父仓库中的配置不属于该实例的监听范围。
+        if (parent === current || fs.existsSync(path.join(current, ".git"))) break
         current = parent
       }
     }
@@ -3820,11 +3687,6 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     console.info("[TestAgent] writeConfigFile done", { file })
   }
 
-  /** Returns the number of sessions currently in "busy" state. */
-  private getBusySessionCount(): number {
-    return getBusySessionCount(this.sessionStatusMap)
-  }
-
   /**
    * Handle config update request from the webview.
    * Routes writes to project config files when keys originate from there,
@@ -3836,8 +3698,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       hasMcp: partial.mcp !== undefined,
     })
 
-    if (!this.client || this.connectionState !== "connected") {
-      this.postMessage({ type: "configUpdateFailed", message: "Not connected to CLI backend" })
+    const client = this.client
+    if (!client || this.connectionState !== "connected") {
+      this.postMessage({ type: "configUpdateFailed", message: "未连接到后端服务" })
       return
     }
 
@@ -3848,102 +3711,56 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
     const isMcpOnly = partial.mcp !== undefined && Object.keys(partial).length === 1
 
-    if (isMcpOnly && this.getBusySessionCount() > 0) {
+    if (partial.mcp !== undefined && hasActiveSessions(this.sessionStatusMap.values())) {
       this.postMessage({
         type: "configUpdateFailed",
-        message: "无法在任务运行期间修改 MCP 配置",
-        details: "Task is currently running. MCP configuration changes are not allowed during task execution.",
+        message: "有任务正在运行或等待重试，暂时无法修改 MCP 配置",
       })
       return
     }
 
     this.pending++
 
-    // Phase 1: write. Route keys to project or global based on where they live.
+    const dir = this.configDirectory
     try {
-      const dir = this.getWorkspaceDirectory()
-      console.info("[TestAgent] handleUpdateConfig routing writes", {
-        dir,
-        keys: Object.keys(partial as Record<string, unknown>),
-      })
-      const { project, global } = await this.routeConfigToSource(partial as Record<string, unknown>, dir)
-
-      for (const [file, patch] of Object.entries(project)) {
-        console.info("[TestAgent] handleUpdateConfig writing to project file", { file })
+      const { project, global } =
+        this.projectDirectory === null ? { project: {}, global: partial } : await this.routeConfigToSource(partial, dir)
+      const files = Object.entries(project).filter(([, patch]) => Object.keys(patch).length)
+      const base = files.length
+        ? ((this.cachedConfigMessage as { config?: Config } | null)?.config ??
+          (await client.config.get({ directory: dir }, { throwOnError: true })).data)
+        : undefined
+      for (const [file, patch] of files) {
         await this.writeConfigFile(file, patch)
       }
 
       if (Object.keys(global).length > 0) {
-        console.info("[TestAgent] handleUpdateConfig writing to global", { keys: Object.keys(global) })
-        await this.client.global.config.update({ config: global }, { throwOnError: true })
+        await client.global.config.update({ config: global }, { throwOnError: true })
       }
+      if (!this.matchesDirectory(dir)) return
+
+      // 项目直接写盘只确认保存。监听器会在变更生效后推送权威配置和连接状态。
+      if (base) {
+        const config = removeNulls(deepMerge(base, partial))
+        this.cachedConfigMessage = { type: "configLoaded", config }
+        this.postMessage({ type: "configUpdated", config })
+        return
+      }
+
+      // 全局纯 MCP 的 PATCH 已等待各实例应用配置，无需再强制重连。
+      const { data: config } = await retry(() => client.config.get({ directory: dir }, { throwOnError: true }))
+      if (!this.matchesDirectory(dir)) return
+      this.cachedConfigMessage = { type: "configLoaded", config }
+      this.postMessage({ type: "configUpdated", config })
+      if (isMcpOnly) await this.fetchAndSendMcpStatus(dir)
+      if (refreshProviders) await this.fetchAndSendProviders()
     } catch (error) {
-      console.error("[TestAgent]  Failed to update config:", error)
+      if (!this.matchesDirectory(dir)) return
       this.postMessage({
         type: "configUpdateFailed",
-        message: getErrorMessage(error) || "Failed to update config",
+        message: getErrorMessage(error) || "无法确认配置更新",
         details: getConfigErrorDetails(error),
       })
-      this.pending--
-      return
-    }
-
-    // testagent_change: For MCP-only changes, reload MCP servers via /mcp/reload
-    if (isMcpOnly) {
-      try {
-        this.cachedMcpStatusMessage = null
-        const sdkClient = (this.client as any).client
-        if (sdkClient && typeof sdkClient.post === "function") {
-          await sdkClient.post({ url: "/mcp/reload", body: {} })
-          // testagent_change: reload rebuilds MCP state from the config file, which drops
-          // runtime-registered servers. Let their owners register themselves again.
-          this.connectionService.notifyMcpReloaded()
-        }
-      } catch (e) {
-        console.warn("[TestAgent] MCP reload after config update failed:", e)
-      }
-    }
-
-    // Phase 2: refresh. Send the updated config to the webview.
-    try {
-      if (isMcpOnly) {
-        const cached = (this.cachedConfigMessage as { config?: Record<string, unknown> } | null)?.config
-        if (cached && typeof cached === "object") {
-          const base = { ...cached }
-          if (partial.mcp) {
-            base.mcp = { ...((base.mcp as Record<string, unknown>) ?? {}) }
-            for (const [name, value] of Object.entries(partial.mcp)) {
-              if (value === null) {
-                delete (base.mcp as Record<string, unknown>)[name]
-              } else {
-                ;(base.mcp as Record<string, unknown>)[name] = value
-              }
-            }
-          }
-          this.cachedConfigMessage = { type: "configLoaded", config: base }
-          this.postMessage({ type: "configUpdated", config: base })
-        } else {
-          const dir = this.getWorkspaceDirectory()
-          const { data: merged } = await retry(() =>
-            this.client!.config.get({ directory: dir }, { throwOnError: true }),
-          )
-          this.cachedConfigMessage = { type: "configLoaded", config: merged }
-          this.postMessage({ type: "configUpdated", config: merged })
-        }
-        await this.fetchAndSendMcpStatus()
-      } else {
-        const dir = this.getWorkspaceDirectory()
-        const { data: merged } = await retry(() => this.client!.config.get({ directory: dir }, { throwOnError: true }))
-        this.cachedConfigMessage = { type: "configLoaded", config: merged }
-        this.postMessage({ type: "configUpdated", config: merged })
-        if (refreshProviders) await this.fetchAndSendProviders()
-      }
-    } catch (error) {
-      console.error("[TestAgent]  Config write succeeded but post-write refresh failed:", error)
-      const cached = (this.cachedConfigMessage as { config?: unknown } | null)?.config
-      const optimistic =
-        cached && typeof cached === "object" ? { ...(cached as Record<string, unknown>), ...partial } : partial
-      this.postMessage({ type: "configUpdated", config: optimistic })
     } finally {
       this.pending--
     }
@@ -5348,7 +5165,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    * Handle SSE events from the CLI backend.
    * Filters events by project ID and tracked session IDs so each webview only sees its own sessions.
    */
-  private handleEvent(event: Event): void {
+  private handleEvent(event: Event): void | Promise<void> {
     if ((event as any).type === "kilo-sessions.remote-status-changed") {
       const ev = event as any
       this.remoteService?.updateFromEvent({ enabled: ev.properties.enabled, connected: ev.properties.connected })
@@ -5541,48 +5358,32 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (event.type === "server.instance.disposed") {
       const props = event.properties as Record<string, unknown> | null
       const dir = typeof props?.directory === "string" ? props.directory : undefined
-      // testagent_change - Windows 盘符大小写不稳定(C:\ vs c:\),比较须忽略大小写
-      if (dir && path.resolve(dir).toLowerCase() !== path.resolve(this.getWorkspaceDirectory()).toLowerCase()) return
+      if (dir && !this.matchesDirectory(dir)) return
       void this.reloadAfterAuthChange()
       return
     }
 
     // Config was updated without a full dispose (e.g. permission-only save).
     // Fetch and push the updated config so the Settings panel reflects the change.
-    if ((event as any).type === "global.config.updated") {
-      void this.fetchAndSendConfigUpdated()
-      return
+    if ((event.type as string) === "global.config.updated") {
+      const props = event.properties as { directory?: string; reason?: string }
+      if (props?.directory && !this.matchesDirectory(props.directory)) return
+      if (props?.reason === "hot-reload-complete") {
+        if (!props.directory || notifiedEventIds.has(event.id)) return
+        notifiedEventIds.add(event.id)
+        setTimeout(() => notifiedEventIds.delete(event.id), 1000)
+        void vscode.window.showInformationMessage(`TestAgent 配置已自动重载：${props.directory}`)
+        return
+      }
+      // 插件可能在任务结束后才生效，此时再读取新插件提供的命令、模式和模型。
+      if (props?.reason === "plugin-status") return this.refreshConfigViews({ mcp: false, provider: true })
+      return this.fetchAndSendConfig(this.configDirectory, "event")
     }
 
-    // testagent_change start
-    // Config hot reload: server-side file watcher already invalidated caches, reloaded
-    // agents/commands/skills/providers and restarted MCP (mcp flag) on its own.
-    // The extension only refreshes the UI-facing data.
     if (event.type === "config.updated") {
-      const dir = typeof event.properties.directory === "string" ? event.properties.directory : undefined
-      // Windows 盘符大小写不稳定(C:\ vs c:\),path.resolve 不规范化大小写,须忽略大小写比较
-      if (dir) {
-        const a = path.resolve(dir).toLowerCase()
-        const b = path.resolve(this.getWorkspaceDirectory()).toLowerCase()
-        if (a !== b) return
-      }
-      void this.fetchAndSendConfigUpdated()
-      // 先强制服务端失效 command/skill/agent 缓存,再重新拉取,保证 slash 列表新鲜
-      void this.reloadConfiguredCaches()
-        .then(() => this.fetchAndSendAgents())
-        .then(() => {
-          this.cachedSkillsMessage = null
-          this.clearCommandsCache()
-          return Promise.all([this.fetchAndSendSkills(), this.fetchAndSendCommands()])
-        })
-        .catch((e) => console.error("[TestAgent] refresh after config.updated failed:", e))
-      if (event.properties.mcp) void this.fetchAndSendMcpStatus().catch((e) => console.error("[TestAgent] fetchAndSendMcpStatus after config.updated failed:", e))
-      if (event.properties.provider) void this.fetchAndSendProviders().catch((e) => console.error("[TestAgent] fetchAndSendProviders after config.updated failed:", e))
-      // 插件字段变化:走 dispose→重建完成 npm install 与插件加载
-      if (event.properties.plugin) void this.reloadForPluginChange()
-      return
+      if (!this.matchesDirectory(event.properties.directory)) return
+      return this.refreshConfigViews(event.properties)
     }
-    // testagent_change end
 
     // Forward relevant events to webview
     // Side effects that must happen before the webview message is sent
@@ -5833,6 +5634,27 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     })
   }
 
+  private get configDirectory(): string {
+    if (this.projectDirectory !== undefined) return this.projectDirectory ?? this.getRootDirectory()
+    const sid = this.contextSessionID ?? this.currentSession?.id
+    const dir = sid && this.sessionDirectories.get(sid)
+    return (
+      dir ?? (sid === this.currentSession?.id ? this.currentSession?.directory : undefined) ?? this.getRootDirectory()
+    )
+  }
+
+  private matchesDirectory(dir: string): boolean {
+    if (typeof dir !== "string" || !dir) return false
+    const current = this.configDirectory
+    if (path.relative(current, dir) === "") return true
+    // 文件监听事件使用真实路径，面板则可能由符号链接打开。
+    try {
+      return path.relative(fs.realpathSync.native(current), dir) === ""
+    } catch {
+      return false
+    }
+  }
+
   private getRootDirectory(): string {
     const workspaceFolders = vscode.workspace.workspaceFolders
     if (workspaceFolders && workspaceFolders.length > 0) {
@@ -5842,9 +5664,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   }
 
   private trackDirectory(sessionId: string, dir: string) {
-    // testagent_change - Windows 盘符大小写不稳定,比较前归一(与 config.updated 分支同款)
-    const root = path.resolve(this.getRootDirectory()).toLowerCase()
-    if (path.resolve(dir).toLowerCase() === root) {
+    if (path.relative(this.getRootDirectory(), dir) === "") {
       this.sessionDirectories.delete(sessionId)
       return
     }

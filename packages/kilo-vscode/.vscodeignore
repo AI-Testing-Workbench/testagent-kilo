@@ -19,6 +19,8 @@ AGENTS.md
 .prettierignore
 .env
 .env.*
+*.vsix
+*.vsix.zip
 
 # Include dist/ directory for compiled extension (production)
 !dist/**
