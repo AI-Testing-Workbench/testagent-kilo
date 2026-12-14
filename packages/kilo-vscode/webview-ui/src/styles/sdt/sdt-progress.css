@@ -40,9 +40,9 @@
   background: var(--vscode-progressBar-background);
   animation: sdt-progress-pulse 1.2s ease-in-out infinite;
 }
-/* 无人值守运行中：标题前的指示点改为绿色呼吸灯，与普通运行的蓝色区分 */
+/* 无人值守运行中：标题前的指示点改为主题图表绿（跟随主题），与普通运行的蓝色区分 */
 .sdt-progress-card__indicator--running.sdt-progress-card__indicator--unattended {
-  background: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen));
+  background: var(--vscode-charts-green, var(--vscode-terminal-ansiGreen));
 }
 
 .sdt-progress-card__indicator--completed {
