@@ -40,6 +40,10 @@
   background: var(--vscode-progressBar-background);
   animation: sdt-progress-pulse 1.2s ease-in-out infinite;
 }
+/* 无人值守运行中：标题前的指示点改为绿色呼吸灯，与普通运行的蓝色区分 */
+.sdt-progress-card__indicator--running.sdt-progress-card__indicator--unattended {
+  background: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen));
+}
 
 .sdt-progress-card__indicator--completed {
   background: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen));
@@ -75,7 +79,7 @@
   white-space: nowrap;
 }
 
-/* 无人值守徽标：运行中呼吸描边 + 流光扫过 + 脉冲圆点，结束后静默保留 */
+/* 无人值守徽标：运行中呼吸描边 + 流光扫过 */
 .sdt-progress-card__unattended {
   position: relative;
   display: inline-flex;
@@ -83,7 +87,7 @@
   align-items: center;
   gap: 4px;
   height: 17px;
-  padding: 0 7px 0 6px;
+  padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--vscode-badge-background) 45%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--vscode-badge-background) 14%, transparent);
@@ -115,18 +119,6 @@
   pointer-events: none;
   animation: sdt-unattended-sheen 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
-.sdt-progress-card__unattended-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--vscode-badge-foreground, currentColor);
-  opacity: 0.7;
-}
-.sdt-progress-card__unattended--active .sdt-progress-card__unattended-dot {
-  background: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen, #4ec9b0));
-  opacity: 1;
-  animation: sdt-unattended-pulse 1.8s ease-out infinite;
-}
 
 @keyframes sdt-unattended-breathe {
   0%,
@@ -145,17 +137,6 @@
   88%,
   100% {
     transform: translateX(130%);
-  }
-}
-@keyframes sdt-unattended-pulse {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen)) 65%, transparent);
-  }
-  70% {
-    box-shadow: 0 0 0 3px transparent;
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
   }
 }
 .sdt-progress-card__metrics,
@@ -432,8 +413,7 @@
   .sdt-progress-card__indicator--running,
   .sdt-progress-card__stage-icon--running,
   .sdt-progress-card__unattended--active,
-  .sdt-progress-card__unattended--active::after,
-  .sdt-progress-card__unattended--active .sdt-progress-card__unattended-dot {
+  .sdt-progress-card__unattended--active::after {
     animation: none;
   }
 

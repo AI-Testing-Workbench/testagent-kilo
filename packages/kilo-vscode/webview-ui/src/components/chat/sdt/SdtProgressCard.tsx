@@ -202,6 +202,7 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
           classList={{
             "sdt-progress-card__indicator--running":
               props.progress.status === "starting" || props.progress.status === "running",
+            "sdt-progress-card__indicator--unattended": props.progress.unattended === true,
             [`sdt-progress-card__indicator--${props.progress.status}`]: true,
           }}
           aria-hidden="true"
@@ -223,7 +224,6 @@ export const SdtProgressCard: Component<SdtProgressCardProps> = (props) => {
               }}
               title="无人值守模式：阶段自动推进，工具调用全权限放行（--unattended）"
             >
-              <span class="sdt-progress-card__unattended-dot" aria-hidden="true" />
               无人值守
             </span>
           </Show>
