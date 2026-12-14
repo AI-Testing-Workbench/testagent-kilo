@@ -498,6 +498,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   // testagent_change start - testflow integration
   private readonly sdtRunners = new Map<string, SdtRunner>()
   /**
+   * 每个 session 最近一条 assistant 消息 ID。阶段失败时 testflow 的失败红字与结果卡
+   * 挂到这条消息的结尾，而不是单独开一个位于 /sdt 命令下的消息。
+   */
+  private readonly lastAsstBySession = new Map<string, string>()
+  /**
    * 每个 session 绑定的 testflow 执行 branch。CLI 侧不落 active_branch，
    * 绑定只活在宿主内存里，随下一次 spawn 注入 SDT_BRANCH（缺省 default）。
    */
@@ -2521,6 +2526,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.lastReconciledAt.delete(sessionID)
       this.sdtRunners.delete(sessionID)
       this.sdtBranchBySession.delete(sessionID)
+      this.lastAsstBySession.delete(sessionID)
       this.connectionService.pruneSession(sessionID)
       if (this.currentSession?.id === sessionID) {
         this.currentSession = null
@@ -4057,6 +4063,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           sdtRunner: runner,
           localQuestionMap: this.localQuestionMap,
           sdtBranch: this.getSdtBranch(resolved.sid),
+          anchor: () => this.lastAsstBySession.get(resolved.sid) ?? null,
           postMessage: (msg) => this.postMessage(msg),
           showErrorMessage: (msg) => void vscode.window.showErrorMessage(msg),
         },
@@ -4087,6 +4094,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       userText: text,
       userMessageID: messageID,
       unattended: cmd === "yolo-run" || args.includes("--unattended"),
+      // 阶段失败信息挂到阶段输出（最后一条 assistant 消息）的结尾
+      anchor: () => this.lastAsstBySession.get(resolved.sid) ?? null,
       // branch switch/new/fork 的 result 回传新绑定的 branch，更新本 session 的绑定
       onBranch: (branch) => this.sdtBranchBySession.set(resolved.sid, branch),
       post: (msg) => this.postMessage(msg),
@@ -5476,6 +5485,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       return
     }
 
+    // testagent_change start - 记录当前 session 最近一条 assistant 消息，
+    // 供 testflow 阶段失败时把红字/结果卡追加到阶段输出的结尾
+    if (event.type === "message.updated" && sessionID) {
+      const info = event.properties.info as { id?: string; role?: string }
+      if (info?.id && info.role === "assistant") this.lastAsstBySession.set(sessionID, info.id)
+    }
+    // testagent_change end
+
     // Refresh provider and agent lists when the server signals a state disposal
     if (event.type === "global.disposed") {
       void this.reloadAfterAuthChange()
@@ -5898,6 +5915,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.webviewMessageDisposable?.dispose()
     this.streams.dispose()
     this.sdtRunners.clear()
+    this.lastAsstBySession.clear()
     this.isWebviewReady = false
     this.promptRecoveryQueued = false
     clearNetworkWaits(this.trackedSessionIds)
