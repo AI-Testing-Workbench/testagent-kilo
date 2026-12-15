@@ -143,6 +143,35 @@ describe("sanitizeCustomProviderConfig", () => {
 
     expect("error" in result ? result.error : "").toContain("mcpServer")
   })
+
+  it("preserves the variant disabled flag", () => {
+    const result = sanitizeCustomProviderConfig({
+      name: "Custom Provider",
+      options: { baseURL: "https://example.com/v1" },
+      models: {
+        "model-1": {
+          name: "Model One",
+          reasoning: true,
+          variants: { high: { disabled: true, reasoningEffort: "high" } },
+        },
+      },
+    })
+
+    expect(result).toEqual({
+      value: {
+        npm: "@ai-sdk/openai-compatible",
+        name: "Custom Provider",
+        options: { baseURL: "https://example.com/v1" },
+        models: {
+          "model-1": {
+            name: "Model One",
+            reasoning: true,
+            variants: { high: { disabled: true, reasoningEffort: "high" } },
+          },
+        },
+      },
+    })
+  })
 })
 
 describe("withCustomProviderDeletions", () => {

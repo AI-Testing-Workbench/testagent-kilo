@@ -12,6 +12,7 @@ export const EnvSchema = z
   .regex(/^[A-Z_][A-Z0-9_]*$/, INVALID_ENV)
 
 const VariantConfigSchema = z.object({
+  disabled: z.boolean().optional(),
   enable_thinking: z.boolean().optional(),
   thinking: z.object({ type: z.enum(["enabled", "disabled", "adaptive"]) }).optional(),
   reasoning_split: z.boolean().optional(),

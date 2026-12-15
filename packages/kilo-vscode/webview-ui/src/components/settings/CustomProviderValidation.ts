@@ -110,6 +110,7 @@ function checkProviderID(id: string, editing: boolean, disabled: string[], exist
 
 function serializeVariant(v: VariantEntry): [string, Record<string, unknown>] {
   const cfg: Record<string, unknown> = {}
+  if (v.disabled !== undefined) cfg.disabled = v.disabled
   if (v.enableThinking !== undefined) cfg.enable_thinking = v.enableThinking
   if (v.thinking !== undefined) cfg.thinking = { type: v.thinking }
   if (v.splitReasoning !== undefined) cfg.reasoning_split = v.splitReasoning

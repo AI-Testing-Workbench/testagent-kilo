@@ -144,6 +144,18 @@ describe("validateCustomProvider – variant name validation", () => {
     const saved = out.result!.config.models["model-1"] as Record<string, unknown>
     expect(saved.variants).toEqual({ eco: { enable_thinking: true, reasoningEffort: "low" } })
   })
+
+  it("preserves the disabled flag so editing other fields does not drop it", () => {
+    const form = base()
+    form.models[0].reasoning = true
+    form.models[0].variants = [
+      { name: "high", disabled: true, enableThinking: undefined, thinking: undefined, reasoningEffort: "high", chatTemplateArgs: undefined },
+    ]
+    const out = validateCustomProvider(args(form))
+    expect(out.result).toBeDefined()
+    const saved = out.result!.config.models["model-1"] as Record<string, unknown>
+    expect(saved.variants).toEqual({ high: { disabled: true, reasoningEffort: "high" } })
+  })
 })
 
 describe("validateCustomProvider – message serialization", () => {
