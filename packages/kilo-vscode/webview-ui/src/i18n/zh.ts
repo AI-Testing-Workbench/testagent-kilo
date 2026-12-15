@@ -101,6 +101,7 @@ export const dict = {
   "revert.banner.hint": "发送新消息以使此更改永久生效",
   "revert.disabled.agentBusy": "等待智能体完成",
   "revert.confirm.warning": "若重置此检查点，则文件变更也同样撤销，请谨慎操作！",
+  "revert.confirm.warning.conversationOnly": "由于检查点快照功能未启用，重置此检查点仅撤销对话内容，文件变更不会被还原。",
   "revert.confirm.confirm": "确定",
   "revert.confirm.cancel": "取消",
   "command.session.compact": "压缩上下文",
