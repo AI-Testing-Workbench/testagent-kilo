@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test"
 import {
+  estimatedCache,
   getMeasurement,
   getScroll,
   layoutFingerprint,
+  rememberSizes,
   resolveAnchor,
   rowFingerprint,
   setMeasurement,
@@ -65,5 +67,27 @@ describe("resolveAnchor", () => {
     expect(resolveAnchor({ type: "bottom" }, ["k1"])).toBeUndefined()
     expect(resolveAnchor(undefined, ["k1"])).toBeUndefined()
     expect(resolveAnchor({ type: "anchor", key: "gone", offset: 1 }, ["k1"])).toBeUndefined()
+  })
+})
+
+describe("estimatedCache", () => {
+  it("gives every index a size so virtua never leaves a row hidden", () => {
+    const keys = ["ra", "rb", "rc"]
+    const cache = estimatedCache(keys) as unknown as [number[], number]
+    expect(cache[0]).toHaveLength(keys.length)
+    for (const size of cache[0]) expect(size).toBeGreaterThan(0)
+  })
+
+  it("prefers remembered heights over the average fallback", () => {
+    rememberSizes(["k1", "k2"], [[120, 60], 90] as never)
+    const cache = estimatedCache(["k1", "k2", "k3"]) as unknown as [number[], number]
+    expect(cache[0][0]).toBe(120)
+    expect(cache[0][1]).toBe(60)
+    expect(cache[0][2]).toBe(90)
+    expect(cache[1]).toBe(90)
+  })
+
+  it("returns undefined for an empty key set", () => {
+    expect(estimatedCache([])).toBeUndefined()
   })
 })

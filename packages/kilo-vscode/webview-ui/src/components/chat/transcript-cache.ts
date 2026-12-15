@@ -80,3 +80,42 @@ export function resolveAnchor(state: ScrollState | undefined, keys: readonly str
   if (index < 0) return undefined
   return { index, offset: state.offset }
 }
+
+// testagent_change start - per-row measured heights, keyed by row key (not index,
+// so they survive insertions). virtua hides any item whose size is still the -1
+// sentinel until a ResizeObserver pass fills it in; on a long transcript the
+// mount burst delays that pass, so freshly scrolled-to rows stay blank for ~1s.
+// Feeding a cache where every index already has a size makes rows visible on the
+// first frame; ResizeObserver still corrects the estimate afterwards.
+const heights = new Map<string, number>()
+const HEIGHT_LIMIT = 5000
+const FALLBACK_HEIGHT = 96
+
+export function rememberSizes(keys: readonly string[], cache: CacheSnapshot) {
+  const [sizes] = cache as unknown as [number[], number]
+  for (let i = 0; i < keys.length && i < sizes.length; i += 1) {
+    const size = sizes[i]
+    if (size !== undefined && size > 0) heights.set(keys[i]!, size)
+  }
+  while (heights.size > HEIGHT_LIMIT) {
+    const oldest = heights.keys().next().value
+    if (oldest === undefined) break
+    heights.delete(oldest)
+  }
+}
+
+export function estimatedCache(keys: readonly string[]): CacheSnapshot | undefined {
+  if (keys.length === 0) return undefined
+  let total = 0
+  let seen = 0
+  for (const key of keys) {
+    const size = heights.get(key)
+    if (size === undefined) continue
+    total += size
+    seen += 1
+  }
+  const fallback = seen > 0 ? Math.round(total / seen) : FALLBACK_HEIGHT
+  const sizes = keys.map((key) => heights.get(key) ?? fallback)
+  return [sizes, fallback] as unknown as CacheSnapshot
+}
+// testagent_change end

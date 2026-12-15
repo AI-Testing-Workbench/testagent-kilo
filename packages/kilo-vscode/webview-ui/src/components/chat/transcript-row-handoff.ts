@@ -23,8 +23,11 @@ export function createRowHandoff() {
     const slot = document.createElement("div")
     slot.dataset.slot = "transcript-row-slot"
     slot.style.display = "contents"
+    // testagent_change - synchronous move, idempotent: deferring the move to a
+    // microtask made virtua measure the new slot while still empty, then jump
+    // when the row landed in it (scroll flicker).
+    if (entry.node.parentNode !== slot) slot.append(entry.node)
     entry.slot = slot
-    slot.append(entry.node)
 
     onCleanup(() => {
       if (entry.slot !== slot) return
