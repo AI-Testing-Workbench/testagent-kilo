@@ -23,6 +23,7 @@ export type Modalities = {
 
 export type VariantEntry = {
   name: string
+  disabled?: boolean
   enableThinking: EnableThinkingValue
   thinking: ThinkingTypeValue
   splitReasoning: SplitReasoningValue
@@ -49,31 +50,6 @@ export type ModelEntry = {
 
 type SelectOption<T> = { value: T; labelKey: string }
 
-const ENABLE_THINKING_OPTIONS: SelectOption<EnableThinkingValue>[] = [
-  { value: undefined, labelKey: "provider.custom.models.variants.option.unset" },
-  { value: true, labelKey: "provider.custom.models.variants.enableThinking.true" },
-  { value: false, labelKey: "provider.custom.models.variants.enableThinking.false" },
-]
-
-const THINKING_OPTIONS: SelectOption<ThinkingTypeValue>[] = [
-  { value: undefined, labelKey: "provider.custom.models.variants.option.unset" },
-  { value: "enabled", labelKey: "provider.custom.models.variants.thinking.enabled" },
-  { value: "disabled", labelKey: "provider.custom.models.variants.thinking.disabled" },
-  { value: "adaptive", labelKey: "provider.custom.models.variants.thinking.adaptive" },
-]
-
-const SPLIT_REASONING_OPTIONS: SelectOption<SplitReasoningValue>[] = [
-  { value: undefined, labelKey: "provider.custom.models.variants.option.unset" },
-  { value: true, labelKey: "provider.custom.models.variants.splitReasoning.true" },
-  { value: false, labelKey: "provider.custom.models.variants.splitReasoning.false" },
-]
-
-const CHAT_TEMPLATE_ARGS_OPTIONS: SelectOption<ChatTemplateArgsValue>[] = [
-  { value: undefined, labelKey: "provider.custom.models.variants.option.unset" },
-  { value: true, labelKey: "provider.custom.models.variants.chatTemplateArgs.true" },
-  { value: false, labelKey: "provider.custom.models.variants.chatTemplateArgs.false" },
-]
-
 const REASONING_EFFORT_OPTIONS: SelectOption<ReasoningEffortValue>[] = [
   { value: undefined, labelKey: "provider.custom.models.variants.option.unset" },
   { value: "none", labelKey: "provider.custom.models.variants.reasoningEffort.none" },
@@ -84,15 +60,6 @@ const REASONING_EFFORT_OPTIONS: SelectOption<ReasoningEffortValue>[] = [
   { value: "xhigh", labelKey: "provider.custom.models.variants.reasoningEffort.xhigh" },
 ]
 
-const OUTPUT_EFFORT_OPTIONS: SelectOption<OutputEffortValue>[] = [
-  { value: undefined, labelKey: "provider.custom.models.variants.option.unset" },
-  { value: "low", labelKey: "provider.custom.models.variants.outputEffort.low" },
-  { value: "medium", labelKey: "provider.custom.models.variants.outputEffort.medium" },
-  { value: "high", labelKey: "provider.custom.models.variants.outputEffort.high" },
-  { value: "xhigh", labelKey: "provider.custom.models.variants.outputEffort.xhigh" },
-  { value: "max", labelKey: "provider.custom.models.variants.outputEffort.max" },
-]
-
 type VariantRowProps = {
   v: VariantEntry
   vi: () => number
@@ -100,12 +67,7 @@ type VariantRowProps = {
   error: { name?: string } | undefined
   t: Translator
   onChangeName: (val: string) => void
-  onChangeEnableThinking: (val: EnableThinkingValue) => void
-  onChangeThinking: (val: ThinkingTypeValue) => void
-  onChangeSplitReasoning: (val: SplitReasoningValue) => void
   onChangeReasoningEffort: (val: ReasoningEffortValue) => void
-  onChangeOutputEffort: (val: OutputEffortValue) => void
-  onChangeChatTemplateArgs: (val: ChatTemplateArgsValue) => void
   onRemove: () => void
 }
 
@@ -148,75 +110,6 @@ function VariantRow(props: VariantRowProps) {
           }}
         >
           <label style={{ "font-size": "12px", "font-weight": "500", color: "var(--text-weak-base)" }}>
-            {props.t("provider.custom.models.variants.enableThinking.label")}
-          </label>
-          <Select
-            options={ENABLE_THINKING_OPTIONS}
-            current={ENABLE_THINKING_OPTIONS.find((o) => o.value === props.v.enableThinking)}
-            value={(o) => String(o.value)}
-            label={(o) => props.t(o.labelKey)}
-            onSelect={(o) => props.onChangeEnableThinking(o?.value)}
-            placeholder={props.t("provider.custom.models.variants.enableThinking.placeholder")}
-            variant="secondary"
-            size="small"
-            triggerVariant="settings"
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            "flex-direction": "column",
-            gap: "4px",
-            flex: "0 0 auto",
-          }}
-        >
-          <label style={{ "font-size": "12px", "font-weight": "500", color: "var(--text-weak-base)" }}>
-            {props.t("provider.custom.models.variants.thinking.label")}
-          </label>
-          <Select
-            options={THINKING_OPTIONS}
-            current={THINKING_OPTIONS.find((o) => o.value === props.v.thinking)}
-            value={(o) => String(o.value)}
-            label={(o) => props.t(o.labelKey)}
-            onSelect={(o) => props.onChangeThinking(o?.value)}
-            placeholder={props.t("provider.custom.models.variants.thinking.placeholder")}
-            variant="secondary"
-            size="small"
-            triggerVariant="settings"
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            "flex-direction": "column",
-            gap: "4px",
-            flex: "0 0 auto",
-          }}
-        >
-          <label style={{ "font-size": "12px", "font-weight": "500", color: "var(--text-weak-base)" }}>
-            {props.t("provider.custom.models.variants.splitReasoning.label")}
-          </label>
-          <Select
-            options={SPLIT_REASONING_OPTIONS}
-            current={SPLIT_REASONING_OPTIONS.find((o) => o.value === props.v.splitReasoning)}
-            value={(o) => String(o.value)}
-            label={(o) => props.t(o.labelKey)}
-            onSelect={(o) => props.onChangeSplitReasoning(o?.value)}
-            placeholder={props.t("provider.custom.models.variants.splitReasoning.placeholder")}
-            variant="secondary"
-            size="small"
-            triggerVariant="settings"
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            "flex-direction": "column",
-            gap: "4px",
-            flex: "0 0 auto",
-          }}
-        >
-          <label style={{ "font-size": "12px", "font-weight": "500", color: "var(--text-weak-base)" }}>
             {props.t("provider.custom.models.variants.reasoningEffort.label")}
           </label>
           <Select
@@ -226,52 +119,6 @@ function VariantRow(props: VariantRowProps) {
             label={(o) => props.t(o.labelKey)}
             onSelect={(o) => props.onChangeReasoningEffort(o?.value)}
             placeholder={props.t("provider.custom.models.variants.reasoningEffort.placeholder")}
-            variant="secondary"
-            size="small"
-            triggerVariant="settings"
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            "flex-direction": "column",
-            gap: "4px",
-            flex: "0 0 auto",
-          }}
-        >
-          <label style={{ "font-size": "12px", "font-weight": "500", color: "var(--text-weak-base)" }}>
-            {props.t("provider.custom.models.variants.outputEffort.label")}
-          </label>
-          <Select
-            options={OUTPUT_EFFORT_OPTIONS}
-            current={OUTPUT_EFFORT_OPTIONS.find((o) => o.value === props.v.outputEffort)}
-            value={(o) => String(o.value)}
-            label={(o) => props.t(o.labelKey)}
-            onSelect={(o) => props.onChangeOutputEffort(o?.value)}
-            placeholder={props.t("provider.custom.models.variants.outputEffort.placeholder")}
-            variant="secondary"
-            size="small"
-            triggerVariant="settings"
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            "flex-direction": "column",
-            gap: "4px",
-            flex: "0 0 auto",
-          }}
-        >
-          <label style={{ "font-size": "12px", "font-weight": "500", color: "var(--text-weak-base)" }}>
-            {props.t("provider.custom.models.variants.chatTemplateArgs.label")}
-          </label>
-          <Select
-            options={CHAT_TEMPLATE_ARGS_OPTIONS}
-            current={CHAT_TEMPLATE_ARGS_OPTIONS.find((o) => o.value === props.v.chatTemplateArgs)}
-            value={(o) => String(o.value)}
-            label={(o) => props.t(o.labelKey)}
-            onSelect={(o) => props.onChangeChatTemplateArgs(o?.value)}
-            placeholder={props.t("provider.custom.models.variants.chatTemplateArgs.placeholder")}
             variant="secondary"
             size="small"
             triggerVariant="settings"
@@ -304,12 +151,7 @@ type ModelCardProps = {
   onAddVariant: () => void
   onRemoveVariant: (vi: number) => void
   onChangeVariantName: (vi: number, val: string) => void
-  onChangeVariantEnableThinking: (vi: number, val: EnableThinkingValue) => void
-  onChangeVariantThinking: (vi: number, val: ThinkingTypeValue) => void
-  onChangeVariantSplitReasoning: (vi: number, val: SplitReasoningValue) => void
   onChangeVariantReasoningEffort: (vi: number, val: ReasoningEffortValue) => void
-  onChangeVariantOutputEffort: (vi: number, val: OutputEffortValue) => void
-  onChangeVariantChatTemplateArgs: (vi: number, val: ChatTemplateArgsValue) => void
   // testagent_change start: Add limit change handlers
   onChangeLimitContext: (val: string) => void
   // testagent_change end
@@ -431,12 +273,7 @@ export function ModelCard(props: ModelCardProps) {
                   error={props.errors.variants?.[vi()]}
                   t={props.t}
                   onChangeName={(val) => props.onChangeVariantName(vi(), val)}
-                  onChangeEnableThinking={(val) => props.onChangeVariantEnableThinking(vi(), val)}
-                  onChangeThinking={(val) => props.onChangeVariantThinking(vi(), val)}
-                  onChangeSplitReasoning={(val) => props.onChangeVariantSplitReasoning(vi(), val)}
                   onChangeReasoningEffort={(val) => props.onChangeVariantReasoningEffort(vi(), val)}
-                  onChangeOutputEffort={(val) => props.onChangeVariantOutputEffort(vi(), val)}
-                  onChangeChatTemplateArgs={(val) => props.onChangeVariantChatTemplateArgs(vi(), val)}
                   onRemove={() => props.onRemoveVariant(vi())}
                 />
               )}

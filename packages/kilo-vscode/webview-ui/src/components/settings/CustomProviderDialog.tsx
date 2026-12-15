@@ -95,6 +95,7 @@ const CustomProviderDialog = (props: CustomProviderDialogProps) => {
       if (output) modalities.output = output
       const variants: VariantEntry[] = Object.entries(raw?.variants ?? {}).map(([vname, vcfg]) => ({
         name: vname,
+        disabled: typeof vcfg.disabled === "boolean" ? (vcfg.disabled as boolean) : undefined,
         enableThinking: typeof vcfg.enable_thinking === "boolean" ? (vcfg.enable_thinking as boolean) : undefined,
         thinking:
           typeof vcfg.thinking === "object" && vcfg.thinking !== null
@@ -621,21 +622,8 @@ const CustomProviderDialog = (props: CustomProviderDialogProps) => {
                   onAddVariant={() => addVariant(i())}
                   onRemoveVariant={(vi) => removeVariant(i(), vi)}
                   onChangeVariantName={(vi, val) => setForm("models", i(), "variants", vi, "name", val)}
-                  onChangeVariantEnableThinking={(vi, val) =>
-                    setForm("models", i(), "variants", vi, "enableThinking", val)
-                  }
-                  onChangeVariantThinking={(vi, val) => setForm("models", i(), "variants", vi, "thinking", val)}
-                  onChangeVariantSplitReasoning={(vi, val) =>
-                    setForm("models", i(), "variants", vi, "splitReasoning", val)
-                  }
                   onChangeVariantReasoningEffort={(vi, val) =>
                     setForm("models", i(), "variants", vi, "reasoningEffort", val)
-                  }
-                  onChangeVariantOutputEffort={(vi, val) =>
-                    setForm("models", i(), "variants", vi, "outputEffort", val)
-                  }
-                  onChangeVariantChatTemplateArgs={(vi, val) =>
-                    setForm("models", i(), "variants", vi, "chatTemplateArgs", val)
                   }
                   onChangeLimitContext={(val) => {
                     const num = val.trim() === "" ? undefined : parseInt(val, 10)
