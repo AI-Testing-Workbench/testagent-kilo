@@ -33,6 +33,7 @@ import { ErrorDisplay } from "./ErrorDisplay"
 import { useServer } from "../../context/server"
 import { useSession } from "../../context/session"
 import { useLanguage } from "../../context/language"
+import { fmtDuration } from "../../context/session-utils"
 import type { Message as WebMessage } from "../../types/messages"
 
 
@@ -193,19 +194,9 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
       }
     }
 
-    const startTime = userMsg.time?.created
     const lastAssistantMsg = assistantMsgs[assistantMsgs.length - 1]
     const endTime = lastAssistantMsg?.time?.completed
-
-    let duration: string | null = null
-    if (startTime && endTime) {
-      const durationMs = endTime - startTime
-      const seconds = Math.floor(durationMs / 1000)
-      const minutes = Math.floor(seconds / 60)
-      const remainingSeconds = seconds % 60
-      if (minutes > 0) duration = `${minutes}分${remainingSeconds}秒`
-      else duration = `${seconds}秒`
-    }
+    const startTime = userMsg.time?.created
 
     return {
       totalTokens,
@@ -214,7 +205,8 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
       reasoningTokens,
       cacheReadTokens,
       cacheWriteTokens,
-      duration,
+      startTime,
+      endTime,
       completed: !!endTime,
     }
   })
@@ -290,7 +282,10 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
               <Show when={turnStats()?.completed}>
                 {() => {
                   const stats = turnStats()!
-                  const tipParts = `本轮对话耗时从用户消息发送到agent响应完成的总花费时间，消耗tokens: ${fmt(stats.totalTokens)}`
+                  const execution = stats.startTime && stats.endTime
+                    ? session.turnTiming(stats.startTime, stats.endTime)
+                    : undefined
+                  const tipParts = `本轮对话从用户消息发送到agent响应完成的执行时间（不包含用户等待时间），消耗tokens: ${fmt(stats.totalTokens)}`
                   return (
                     <div
                       style={{
@@ -303,7 +298,7 @@ export const VscodeSessionTurn: Component<VscodeSessionTurnProps> = (props) => {
                     >
                       <Tooltip placement="top-start" value={tipParts}>
                         <span style={{ cursor: "pointer" }}>
-                          本轮对话耗时: {stats.duration ?? "未知"}
+                          本轮对话执行耗时: {execution === undefined ? "未知" : fmtDuration(execution)}
                         </span>
                       </Tooltip>
                     </div>

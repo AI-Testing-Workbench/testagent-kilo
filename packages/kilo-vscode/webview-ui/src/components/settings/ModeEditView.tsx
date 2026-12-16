@@ -318,18 +318,7 @@ const ModeEditView: Component<Props> = (props) => {
 
         <SettingsRow
           title={language.t("settings.agentBehaviour.thinking.title")}
-          description={
-            // testagent_change start - 显示默认值提示
-            (() => {
-              const baseDesc = language.t("settings.agentBehaviour.thinking.description")
-              const enableThinking = (cfg().options as Record<string, any> | undefined)?.chat_template_kwargs?.enable_thinking
-              if (enableThinking === undefined) {
-                return `${baseDesc}（当前agent未配置思考）`
-              }
-              return baseDesc
-            })()
-            // testagent_change end
-          }
+          description={language.t("settings.agentBehaviour.thinking.description")}
         >
           <Switch
             checked={

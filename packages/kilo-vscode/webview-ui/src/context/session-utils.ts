@@ -402,6 +402,51 @@ export function buildFamilyTiming(
   return { total: finalTotal, llm: Math.min(llm, actual), wait, actual, tool, permissionWait, questionWait, toolBreakdown }
 }
 
+/** Compute actual execution time for one user-to-assistant turn. */
+export function buildTurnTiming(
+  family: Set<string>,
+  messages: Record<string, TimingMessage[]>,
+  parts: Record<string, TimingTaskPart[]>,
+  start: number,
+  end: number,
+  permissionWaits: Record<string, number> = {},
+): number | undefined {
+  if (!start || !end || end < start) return undefined
+
+  const intervals: Array<[number, number]> = []
+  const seenParts = new Set<string>()
+  let wait = 0
+
+  for (const sid of family) {
+    wait += permissionWaits[sid] ?? 0
+    const msgs = messages[sid] ?? []
+    for (const msg of msgs) {
+      if (msg.role !== "assistant" || !msg.time?.created) continue
+      const msgStart = msg.time.created
+      const msgEnd = msg.time.completed ?? end
+      if (msgEnd < start || msgStart > end) continue
+
+      intervals.push([Math.max(start, msgStart), Math.min(end, msgEnd)])
+      wait += msg.time.permissionWait ?? 0
+
+      for (const part of parts[msg.id] ?? []) {
+        if (part.id && seenParts.has(part.id)) continue
+        if (part.id) seenParts.add(part.id)
+        if (part.type !== "tool" || !part.state?.time?.start) continue
+        if (part.tool && WAIT_TOOLS.has(part.tool)) {
+          wait += part.state.time.end
+            ? part.state.time.end - part.state.time.start
+            : 0
+        }
+      }
+    }
+  }
+
+  if (intervals.length === 0) return Math.max(0, end - start - wait)
+  const elapsed = union(intervals)
+  return Math.max(0, elapsed - wait)
+}
+
 /**
  * Compute timing segments for the breakdown bar display.
  * Segments are: LLM, 等待用户, 其他开销.

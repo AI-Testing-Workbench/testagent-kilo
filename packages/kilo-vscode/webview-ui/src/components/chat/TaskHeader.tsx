@@ -314,7 +314,7 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                 const info = t()
                 const overhead = Math.max(0, info.total - info.llm - info.wait)
                 const lines = [
-                  `累计耗时统计: ${fmtDuration(info.total)}`,
+                  `累计耗时统计（包含等待用户时间）: ${fmtDuration(info.total)}`,
                   "累计各轮实际执行时间，不包含轮次间等待；重叠的父子会话时间只计一次",
                   `实际执行: ${fmtDuration(info.actual)} ${pct(info.actual)}`,
                   `LLM 耗时: ${fmtDuration(info.llm)} ${pct(info.llm)}`,
@@ -358,7 +358,7 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                       contentStyle={{ "max-width": "440px" }}
                       value={timingCopied() ? "已复制" :
                         <div style={{ "text-align": "left" }}>
-                          <div>累计耗时统计:     {fmtDuration(t().total)}</div>
+                          <div>累计耗时统计（包含等待用户时间）:     {fmtDuration(t().total)}</div>
                           <div style={{ "font-size": "10px", opacity: 0.6, "margin-top": "4px", }}>累计各轮实际执行时间，不包含轮次间等待；重叠的父子会话时间只计一次</div>
                           <hr style={{ margin: "2px 0", border: "none", "border-top": "1px solid currentColor", opacity: 0.3 }} />
 
@@ -400,7 +400,7 @@ export const TaskHeader: Component<TaskHeaderProps> = (props) => {
                         aria-label="复制累计耗时统计"
                         onClick={copyTiming}
                       >
-                        累计耗时: {fmtDuration(t().total)}
+                        执行耗时: {fmtDuration(t().actual)}
                       </button>
                     </Tooltip>
                   </div>

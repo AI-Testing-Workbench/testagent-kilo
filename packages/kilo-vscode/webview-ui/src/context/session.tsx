@@ -46,6 +46,7 @@ import {
   buildCostBreakdown,
   buildFamilyTokens,
   buildFamilyTiming,
+  buildTurnTiming,
   childID,
   type FamilyTokens,
   type TimingInfo,
@@ -213,6 +214,7 @@ interface SessionContextValue {
   contextUsage: Accessor<ContextUsage | undefined>
   familyTokens: Accessor<FamilyTokens | undefined>
   familyTiming: Accessor<TimingInfo | undefined>
+  turnTiming: (start: number, end: number) => number | undefined
 
   // Skills loaded from the CLI backend
   skills: Accessor<SkillInfo[]>
@@ -2744,6 +2746,24 @@ export const SessionProvider: ParentComponent = (props) => {
       busySinceMap,
     )
   })
+  function turnTiming(start: number, end: number): number | undefined {
+    const id = currentSessionID()
+    if (!id) return undefined
+    const pending: Record<string, number> = {}
+    const now = Date.now()
+    for (const perm of permissions()) {
+      if (!sessionFamily(id).has(perm.sessionID)) continue
+      pending[perm.sessionID] = (pending[perm.sessionID] ?? 0) + Math.max(0, now - (permissionStartTimes.get(perm.id) ?? now))
+    }
+    return buildTurnTiming(
+      sessionFamily(id),
+      store.messages as any,
+      store.parts as any,
+      start,
+      end,
+      pending,
+    )
+  }
 
   // Status text derived from last assistant message parts
   const statusText = createMemo<string | undefined>(() => {
@@ -2825,6 +2845,7 @@ export const SessionProvider: ParentComponent = (props) => {
     contextUsage,
     familyTokens,
     familyTiming,
+    turnTiming,
     agents,
     allAgents,
     skills,

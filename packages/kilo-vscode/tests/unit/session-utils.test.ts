@@ -7,6 +7,7 @@ import {
   buildFamilyLabels,
   buildCostBreakdown,
   buildFamilyTiming,
+  buildTurnTiming,
   buildTimingSegments,
   collapseCostBreakdown,
   childID,
@@ -538,6 +539,50 @@ describe("buildFamilyTiming", () => {
 
     expect(result?.permissionWait).toBe(5_000)
     expect(result?.wait).toBe(5_000)
+  })
+})
+
+describe("buildTurnTiming", () => {
+  it("returns only the selected turn and excludes later turns", () => {
+    const result = buildTurnTiming(
+      new Set(["s1"]),
+      {
+        s1: [
+          { id: "a1", role: "assistant", time: { created: 1_100, completed: 3_100, llm: 1_000 } },
+          { id: "a2", role: "assistant", time: { created: 100_100, completed: 102_100, llm: 1_000 } },
+        ],
+      },
+      {},
+      1_000,
+      3_100,
+    )
+
+    expect(result).toBe(2_000)
+  })
+
+  it("subtracts question and permission waits", () => {
+    const result = buildTurnTiming(
+      new Set(["s1"]),
+      {
+        s1: [{
+          id: "a1",
+          role: "assistant",
+          time: { created: 1_000, completed: 10_000, permissionWait: 2_000 },
+        }],
+      },
+      {
+        a1: [{
+          id: "p1",
+          type: "tool",
+          tool: "question",
+          state: { status: "completed", time: { start: 3_000, end: 6_000 } },
+        }],
+      },
+      1_000,
+      10_000,
+    )
+
+    expect(result).toBe(4_000)
   })
 })
 
