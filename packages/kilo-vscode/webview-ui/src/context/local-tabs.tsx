@@ -133,6 +133,13 @@ export const LocalTabsProvider: ParentComponent = (props) => {
     persist()
   }
 
+  const addFresh = () => {
+    const id = pending()
+    if (!applyTab(addPendingTab(current(), id))) return ""
+    focus(id)
+    return id
+  }
+
   const add = () => {
     const state = current()
     const existing = state.ids.find(isPendingTab)
@@ -141,10 +148,7 @@ export const LocalTabsProvider: ParentComponent = (props) => {
       focus(existing)
       return existing
     }
-    const id = pending()
-    if (!applyTab(addPendingTab(state, id))) return ""
-    focus(id)
-    return id
+    return addFresh()
   }
 
   const close = (id: string) => {

@@ -127,13 +127,43 @@
 
 .eval-table-wrap {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
   display: flex;
   flex-direction: column;
 }
 
+.eval-table-shell {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.eval-table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.eval-table-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.eval-table-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  height: 16px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--vscode-editor-background, var(--vscode-sideBar-background));
+}
+
 .eval-table {
+  table-layout: fixed;
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
@@ -145,19 +175,39 @@
   padding: 10px 16px;
   border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border));
   vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
 .eval-table th {
   font-weight: 600;
   color: var(--vscode-descriptionForeground);
-  white-space: nowrap;
+  position: relative;
+  white-space: normal;
+}
+
+.eval-grip {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.eval-grip::after {
+  content: "";
+  position: absolute;
+  inset: 15% 4px;
+  background: var(--vscode-panel-border);
+}
+
+.eval-grip:is(:hover, :active, :focus-visible)::after {
+  background: var(--vscode-focusBorder);
 }
 
 .eval-task {
-  max-width: 420px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .eval-muted {
@@ -188,10 +238,34 @@
   color: var(--vscode-errorForeground, var(--vscode-textLink-foreground));
 }
 
+.eval-history-log {
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  padding: 12px;
+  background: var(--vscode-textCodeBlock-background);
+}
+
+.eval-removal-detail {
+  overflow-wrap: anywhere;
+}
+
 .eval-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
+}
+
+.eval-analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  color: var(--vscode-descriptionForeground);
 }
 
 .eval-dialog {
@@ -429,7 +503,7 @@
 
 .eval-rule-pattern {
   display: block;
-  max-width: 420px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -580,14 +654,33 @@
   overflow: visible;
 }
 
-.eval-score {
+.eval-table .eval-score {
   text-align: right;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  white-space: normal;
 }
 
-.eval-table th.eval-score {
-  text-align: right;
+.eval-score-button {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: inherit;
+  cursor: pointer;
+  text-decoration: underline dotted transparent;
+  text-underline-offset: 3px;
+}
+
+.eval-score-button:hover:not(:disabled),
+.eval-score-button:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.eval-score-button:disabled {
+  cursor: default;
 }
 
 .eval-score--best {
@@ -711,6 +804,13 @@
   color: var(--vscode-descriptionForeground);
 }
 
+.eval-sync-log {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .eval-report-block .eval-toolbar .eval-toolbar-title {
   padding: 0;
 }
@@ -735,11 +835,6 @@
 
 .eval-agent-scroll {
   min-width: 0;
-  overflow-x: auto;
-}
-
-.eval-table--agent {
-  min-width: 980px;
 }
 
 .eval-table--agent th,
@@ -750,8 +845,6 @@
 .eval-table--agent th.eval-score {
   white-space: normal;
   line-height: 1.3;
-  min-width: 72px;
-  max-width: 96px;
 }
 
 .eval-table--agent th:first-child,
@@ -762,12 +855,110 @@
   background: var(--vscode-editor-background, var(--vscode-sideBar-background));
 }
 
-.eval-table--metrics {
-  min-width: 1180px;
+.eval-trend-models {
+  padding: 0 16px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.eval-table--metrics th,
-.eval-table--metrics th.eval-score {
-  max-width: none;
-  white-space: nowrap;
+.eval-trend-model {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.eval-trend-content {
+  padding: 0 18px 18px;
+  overflow: auto;
+}
+
+.eval-trend-dialog {
+  width: min(1120px, 94vw);
+}
+
+.eval-trend-svg {
+  display: block;
+  width: 100%;
+  min-width: 1000px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.eval-trend-svg text {
+  fill: currentColor;
+  font-size: 12px;
+}
+
+.eval-trend-grid {
+  stroke: var(--vscode-widget-border, var(--vscode-panel-border));
+}
+
+.eval-trend-cursor {
+  stroke: var(--vscode-descriptionForeground);
+  stroke-dasharray: 4 4;
+}
+
+.eval-trend {
+  overflow-x: auto;
+}
+
+.eval-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.eval-trend-legend {
+  margin: 12px 0;
+}
+
+.eval-trend-key {
+  border: none;
+  background: transparent;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.eval-trend-key[aria-pressed="false"] {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.eval-trend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.eval-trend-detail {
+  padding: 12px 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.eval-replay-details {
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.eval-replay-tool {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  overflow-wrap: anywhere;
+}
+
+.eval-replay-tool pre {
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.eval-upgrade-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px 0;
 }

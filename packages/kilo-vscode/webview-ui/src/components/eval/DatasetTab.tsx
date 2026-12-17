@@ -3,6 +3,7 @@
  * 测试领域 keeps collected traces; SkillsBench / EvalScope are public sets.
  */
 
+import Table from "./Table"
 import { Component, For, Show, createEffect, createSignal, onCleanup } from "solid-js"
 import { Button } from "@kilocode/kilo-ui/button"
 import { Dialog } from "@kilocode/kilo-ui/dialog"
@@ -10,7 +11,7 @@ import { useDialog } from "@kilocode/kilo-ui/context/dialog"
 import { showToast } from "@kilocode/kilo-ui/toast"
 import { useLanguage } from "../../context/language"
 import { useVSCode } from "../../context/vscode"
-import { formatRelativeDate } from "../../utils/date"
+import { formatDate } from "../../utils/date"
 import type { EvalSet, ExtensionMessage } from "../../types/messages"
 import ScheduleForm from "./ScheduleForm"
 
@@ -39,19 +40,22 @@ const DatasetTab: Component<Props> = (props) => {
   const dialog = useDialog()
   const [source, setSource] = createSignal<Source>("trace")
   const [pane, setPane] = createSignal<Pane>("view")
+  const [category, setCategory] = createSignal<"replay" | "business">("replay")
   const [rows, setRows] = createSignal<EvalSet[]>([])
   const [busy, setBusy] = createSignal(true)
   const [picked, setPicked] = createSignal<string[]>([])
 
   const kind = (): Kind => {
-    if (source() !== "trace") return source()
+    const current = source()
+    if (current !== "trace") return current
+    if (category() === "replay") return "view"
     return pane()
   }
 
   const unsub = vscode.onMessage((message: ExtensionMessage) => {
     if (message.type === "evalDatasetsLoaded") {
       if (message.kind !== kind()) return
-      setRows(message.items)
+      setRows(source() === "trace" ? message.items.filter((item) => item.id.startsWith("business-") === (category() === "business")) : message.items)
       setBusy(false)
       if (message.message) {
         showToast({ variant: "error", title: language.t("eval.datasets.loadFailed"), description: message.message })
@@ -75,6 +79,7 @@ const DatasetTab: Component<Props> = (props) => {
 
   createEffect(() => {
     const next = kind()
+    category()
     setBusy(true)
     setRows([])
     setPicked([])
@@ -85,7 +90,7 @@ const DatasetTab: Component<Props> = (props) => {
 
   const when = (item: EvalSet) => {
     if (!item.createdAt) return "—"
-    return formatRelativeDate(item.createdAt)
+    return formatDate(item.createdAt)
   }
 
   const observe = (item: EvalSet) => {
@@ -186,6 +191,9 @@ const DatasetTab: Component<Props> = (props) => {
     ))
   }
 
+  const runnable = (item: EvalSet) => !item.id.startsWith("business-")
+  const eligible = () => rows().filter(runnable)
+
   const toggle = (id: string) => {
     setPicked((curr) => {
       if (curr.includes(id)) return curr.filter((row) => row !== id)
@@ -194,11 +202,11 @@ const DatasetTab: Component<Props> = (props) => {
   }
 
   const toggleAll = () => {
-    if (rows().length > 0 && rows().every((row) => picked().includes(row.id))) {
+    if (eligible().length > 0 && eligible().every((row) => picked().includes(row.id))) {
       setPicked([])
       return
     }
-    setPicked(rows().map((row) => row.id))
+    setPicked(eligible().map((row) => row.id))
   }
 
   const start = () => {
@@ -236,21 +244,27 @@ const DatasetTab: Component<Props> = (props) => {
       </div>
       <Show when={source() === "trace"}>
         <div class="eval-subtabs eval-subtabs--nested">
-          <For each={PANES}>
-            {(item) => (
-              <button
-                type="button"
-                class="eval-subtab"
-                classList={{ "eval-subtab--active": pane() === item.id }}
-                onClick={() => setPane(item.id)}
-              >
-                {language.t(item.key)}
-              </button>
-            )}
-          </For>
+          <button type="button" class="eval-subtab" classList={{ "eval-subtab--active": category() === "replay" }} onClick={() => setCategory("replay")}>{language.t("eval.datasets.category.replay")}</button>
+          <button type="button" class="eval-subtab" classList={{ "eval-subtab--active": category() === "business" }} onClick={() => setCategory("business")}>{language.t("eval.datasets.category.business")}</button>
         </div>
+        <Show when={category() === "business"}>
+          <div class="eval-subtabs eval-subtabs--nested">
+            <For each={PANES}>
+              {(item) => (
+                <button
+                  type="button"
+                  class="eval-subtab"
+                  classList={{ "eval-subtab--active": pane() === item.id }}
+                  onClick={() => setPane(item.id)}
+                >
+                  {language.t(item.key)}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
       </Show>
-      <Show when={!busy() && rows().length > 0 && kind() !== "review"}>
+      <Show when={!busy() && rows().length > 0 && kind() !== "review" && (source() !== "trace" || eligible().length > 0)}>
         <div class="eval-toolbar">
           <span>{language.t("eval.datasets.picked", { count: String(picked().length) })}</span>
           <Button size="small" disabled={picked().length === 0} onClick={start}>
@@ -268,35 +282,38 @@ const DatasetTab: Component<Props> = (props) => {
           </div>
         </Show>
         <Show when={!busy() && rows().length > 0 && source() === "trace"}>
-          <table class="eval-table">
-            <thead>
-              <tr>
-                {kind() !== "review" ? (
-                  <th class="eval-check">
-                    <input
-                      type="checkbox"
-                      checked={rows().length > 0 && rows().every((row) => picked().includes(row.id))}
-                      onChange={toggleAll}
-                    />
-                  </th>
-                ) : null}
-                <th>{language.t("eval.datasets.task")}</th>
-                <th>{language.t("eval.datasets.skill")}</th>
-                <th>{language.t("eval.datasets.user")}</th>
-                <th>{language.t("eval.datasets.providers")}</th>
-                <th>{language.t("eval.datasets.time")}</th>
-                <th>{language.t("eval.datasets.actions")}</th>
-              </tr>
-            </thead>
+          <Table
+            name={category() === "replay" ? "trace-replay" : "trace-business"}
+            check={kind() !== "review" && eligible().length > 0 && (
+              <input
+                type="checkbox"
+                checked={eligible().length > 0 && eligible().every((row) => picked().includes(row.id))}
+                onChange={toggleAll}
+              />
+            )}
+            columns={[
+              { label: language.t("eval.datasets.task"), width: 270 },
+              { label: language.t(category() === "replay" ? "eval.datasets.replayType" : "eval.datasets.skill"), width: 150 },
+              ...(category() === "replay" ? [
+                { label: language.t("eval.datasets.nodes"), width: 90 },
+                { label: language.t("eval.datasets.tools"), width: 92 },
+              ] : []),
+              { label: language.t("eval.datasets.user"), width: 155 },
+              ...(category() === "business" ? [{ label: language.t("eval.datasets.providers"), width: 140 }] : []),
+              { label: language.t("eval.datasets.time"), width: 186 },
+              { label: language.t("eval.datasets.actions"), width: 175 },
+            ]}
+          >
             <tbody>
               <For each={rows()}>
                 {(item) => (
                   <tr>
-                    {kind() !== "review" ? (
+                    {kind() !== "review" && eligible().length > 0 ? (
                       <td class="eval-check">
                         <input
                           type="checkbox"
                           checked={picked().includes(item.id)}
+                          disabled={!runnable(item)}
                           onChange={() => toggle(item.id)}
                         />
                       </td>
@@ -309,23 +326,29 @@ const DatasetTab: Component<Props> = (props) => {
                         {item.skillName}
                       </Show>
                     </td>
+                    <Show when={category() === "replay"}>
+                      <td>{item.nodeCount ?? "—"}</td>
+                      <td>{item.toolCount ?? "—"}</td>
+                    </Show>
                     <td>
                       <Show when={item.userId} fallback={<span class="eval-muted">—</span>}>
                         {item.userId}
                       </Show>
                     </td>
-                    <td>
-                      <Show
-                        when={item.hasProviders}
-                        fallback={<span class="eval-muted">{language.t("eval.datasets.providers.missing")}</span>}
-                      >
-                        {language.t("eval.datasets.providers.ready")}
-                      </Show>
-                    </td>
+                    <Show when={category() === "business"}>
+                      <td>
+                        <Show
+                          when={item.hasProviders}
+                          fallback={<span class="eval-muted">{language.t("eval.datasets.providers.missing")}</span>}
+                        >
+                          {language.t("eval.datasets.providers.ready")}
+                        </Show>
+                      </td>
+                    </Show>
                     <td>{when(item)}</td>
                     <td>
                       <div class="eval-row-actions">
-                        <Show when={item.skillName || item.skillContent}>
+                        <Show when={category() === "business" && (item.skillName || item.skillContent)}>
                           <button type="button" class="eval-action" onClick={() => showSkill(item)}>
                             {language.t("eval.datasets.skill.view")}
                           </button>
@@ -347,25 +370,25 @@ const DatasetTab: Component<Props> = (props) => {
                 )}
               </For>
             </tbody>
-          </table>
+          </Table>
         </Show>
         <Show when={!busy() && rows().length > 0 && source() === "skillsbench"}>
-          <table class="eval-table">
-            <thead>
-              <tr>
-                <th class="eval-check">
-                  <input
-                    type="checkbox"
-                    checked={rows().length > 0 && rows().every((row) => picked().includes(row.id))}
-                    onChange={toggleAll}
-                  />
-                </th>
-                <th>{language.t("eval.datasets.task")}</th>
-                <th>{language.t("eval.datasets.domain")}</th>
-                <th>{language.t("eval.datasets.skill")}</th>
-                <th>{language.t("eval.datasets.actions")}</th>
-              </tr>
-            </thead>
+          <Table
+            name="skillsbench"
+            check={(
+              <input
+                type="checkbox"
+                checked={rows().length > 0 && rows().every((row) => picked().includes(row.id))}
+                onChange={toggleAll}
+              />
+            )}
+            columns={[
+              { label: language.t("eval.datasets.task"), width: 270 },
+              { label: language.t("eval.datasets.domain"), width: 160 },
+              { label: language.t("eval.datasets.skill"), width: 200 },
+              { label: language.t("eval.datasets.actions"), width: 150 },
+            ]}
+          >
             <tbody>
               <For each={rows()}>
                 {(item) => (
@@ -405,25 +428,25 @@ const DatasetTab: Component<Props> = (props) => {
                 )}
               </For>
             </tbody>
-          </table>
+          </Table>
         </Show>
         <Show when={!busy() && rows().length > 0 && source() === "evalscope"}>
-          <table class="eval-table">
-            <thead>
-              <tr>
-                <th class="eval-check">
-                  <input
-                    type="checkbox"
-                    checked={rows().length > 0 && rows().every((row) => picked().includes(row.id))}
-                    onChange={toggleAll}
-                  />
-                </th>
-                <th>{language.t("eval.datasets.task")}</th>
-                <th>{language.t("eval.datasets.subset")}</th>
-                <th>{language.t("eval.datasets.scale")}</th>
-                <th>{language.t("eval.datasets.actions")}</th>
-              </tr>
-            </thead>
+          <Table
+            name="evalscope"
+            check={(
+              <input
+                type="checkbox"
+                checked={rows().length > 0 && rows().every((row) => picked().includes(row.id))}
+                onChange={toggleAll}
+              />
+            )}
+            columns={[
+              { label: language.t("eval.datasets.task"), width: 260 },
+              { label: language.t("eval.datasets.subset"), width: 210 },
+              { label: language.t("eval.datasets.scale"), width: 120 },
+              { label: language.t("eval.datasets.actions"), width: 150 },
+            ]}
+          >
             <tbody>
               <For each={rows()}>
                 {(item) => (
@@ -454,7 +477,7 @@ const DatasetTab: Component<Props> = (props) => {
                 )}
               </For>
             </tbody>
-          </table>
+          </Table>
         </Show>
       </div>
     </div>

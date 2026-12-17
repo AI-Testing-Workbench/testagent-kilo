@@ -3,6 +3,7 @@
  * Keys stay on the scheduler; this page never reads chat provider secrets.
  */
 
+import Table from "./Table"
 import { Component, For, Show, createSignal, onCleanup, onMount } from "solid-js"
 import { Button } from "@kilocode/kilo-ui/button"
 import { Dialog } from "@kilocode/kilo-ui/dialog"
@@ -10,7 +11,7 @@ import { useDialog } from "@kilocode/kilo-ui/context/dialog"
 import { showToast } from "@kilocode/kilo-ui/toast"
 import { useLanguage } from "../../context/language"
 import { useVSCode } from "../../context/vscode"
-import { formatRelativeDate } from "../../utils/date"
+import { formatDate } from "../../utils/date"
 import type { EvalModelCfg, ExtensionMessage } from "../../types/messages"
 
 interface FormProps {
@@ -246,17 +247,17 @@ const ModelConfigTab: Component = () => {
           <div class="eval-view-empty">{language.t("eval.models.empty")}</div>
         </Show>
         <Show when={!busy() && rows().length > 0}>
-          <table class="eval-table">
-            <thead>
-              <tr>
-                <th>{language.t("eval.models.name")}</th>
-                <th>{language.t("eval.models.modelId")}</th>
-                <th>{language.t("eval.models.apiUrl")}</th>
-                <th>{language.t("eval.models.hasKey")}</th>
-                <th>{language.t("eval.datasets.time")}</th>
-                <th>{language.t("eval.datasets.actions")}</th>
-              </tr>
-            </thead>
+          <Table
+            name="configs"
+            columns={[
+              { label: language.t("eval.models.name"), width: 170 },
+              { label: language.t("eval.models.modelId"), width: 210 },
+              { label: language.t("eval.models.apiUrl"), width: 260 },
+              { label: language.t("eval.models.hasKey"), width: 105 },
+              { label: language.t("eval.datasets.time"), width: 186 },
+              { label: language.t("eval.datasets.actions"), width: 170 },
+            ]}
+          >
             <tbody>
               <For each={rows()}>
                 {(item) => (
@@ -271,7 +272,7 @@ const ModelConfigTab: Component = () => {
                         {language.t(item.hasKey ? "eval.models.hasKey.yes" : "eval.models.hasKey.no")}
                       </span>
                     </td>
-                    <td>{item.createdAt ? formatRelativeDate(item.createdAt) : "—"}</td>
+                    <td>{item.createdAt ? formatDate(item.createdAt) : "—"}</td>
                     <td>
                       <div class="eval-actions">
                         <button type="button" class="eval-action" onClick={() => edit(item)}>
@@ -286,7 +287,7 @@ const ModelConfigTab: Component = () => {
                 )}
               </For>
             </tbody>
-          </table>
+          </Table>
         </Show>
       </div>
     </div>

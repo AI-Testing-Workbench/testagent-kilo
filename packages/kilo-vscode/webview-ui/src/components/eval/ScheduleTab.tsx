@@ -2,6 +2,8 @@
  * Built-in suites, saved jobs, and per-run history.
  */
 
+import Table from "./Table"
+import { useRemoval } from "./Removal"
 import { Component, For, Show, createSignal, onCleanup, onMount } from "solid-js"
 import { Button } from "@kilocode/kilo-ui/button"
 import { Dialog } from "@kilocode/kilo-ui/dialog"
@@ -9,36 +11,19 @@ import { useDialog } from "@kilocode/kilo-ui/context/dialog"
 import { showToast } from "@kilocode/kilo-ui/toast"
 import { useLanguage } from "../../context/language"
 import { useVSCode } from "../../context/vscode"
-import { formatRelativeDate } from "../../utils/date"
+import { formatDate } from "../../utils/date"
 import type { EvalJob, EvalRun, ExtensionMessage } from "../../types/messages"
-import { EVAL_DATASETS } from "../../../../src/shared/eval-suite"
-import { AGENT_DOMAINS } from "../../../../src/shared/eval-agent"
 import ScheduleForm from "./ScheduleForm"
 import BuiltinTab from "./BuiltinTab"
 
 type Pane = "builtin" | "jobs" | "records"
-type Suite = "evalscope" | "skillsbench"
+type Suite = "evalscope" | "skillsbench" | "tools" | "business"
 type RecordKind = "domain" | "skillsbench" | "evalscope"
 
 const PANES: { id: Pane; key: string }[] = [
   { id: "builtin", key: "eval.schedule.builtin" },
   { id: "jobs", key: "eval.schedule.jobs" },
   { id: "records", key: "eval.schedule.records" },
-]
-
-const SUITES: { id: Suite; name: string; scope: string; count: number }[] = [
-  {
-    id: "evalscope",
-    name: "eval.schedule.suite.evalscope",
-    scope: "eval.schedule.suite.evalscope.scope",
-    count: EVAL_DATASETS.length,
-  },
-  {
-    id: "skillsbench",
-    name: "eval.schedule.suite.skillsbench",
-    scope: "eval.schedule.suite.skillsbench.scope",
-    count: AGENT_DOMAINS.length,
-  },
 ]
 
 const PAGE = 20
@@ -55,8 +40,10 @@ const LogPane: Component<{ id: string; onClose: () => void }> = (props) => {
   const vscode = useVSCode()
   const [text, setText] = createSignal("")
   const [busy, setBusy] = createSignal(true)
+  const poll = { id: 0 as ReturnType<typeof setTimeout> | 0 }
 
   const load = () => {
+    if (poll.id) clearTimeout(poll.id)
     setBusy(true)
     vscode.postMessage({ type: "requestEvalJobLog", id: props.id })
   }
@@ -66,6 +53,8 @@ const LogPane: Component<{ id: string; onClose: () => void }> = (props) => {
     if (message.id !== props.id) return
     setBusy(false)
     setText(message.text || "")
+    if (poll.id) clearTimeout(poll.id)
+    poll.id = setTimeout(() => vscode.postMessage({ type: "requestEvalJobLog", id: props.id }), 3000)
     if (message.message) {
       showToast({
         variant: "error",
@@ -75,7 +64,10 @@ const LogPane: Component<{ id: string; onClose: () => void }> = (props) => {
     }
   })
 
-  onCleanup(unsub)
+  onCleanup(() => {
+    unsub()
+    if (poll.id) clearTimeout(poll.id)
+  })
   onMount(load)
 
   return (
@@ -113,10 +105,11 @@ const ScheduleTab: Component = () => {
   const [busy, setBusy] = createSignal(true)
   const [loadingRuns, setLoadingRuns] = createSignal(true)
   const [pane, setPane] = createSignal<Pane>("builtin")
-  const [open, setOpen] = createSignal<Suite | undefined>()
+  const [open, setOpen] = createSignal<{ suite: Suite; job?: EvalJob }>()
   const [kind, setKind] = createSignal<RecordKind | "">("")
   const [page, setPage] = createSignal(1)
   const [total, setTotal] = createSignal(0)
+  const [deleting, setDeleting] = createSignal("")
 
   const load = () => {
     setBusy(true)
@@ -137,6 +130,8 @@ const ScheduleTab: Component = () => {
     })
   }
 
+  const Remove = useRemoval(() => loadRuns())
+
   const unsub = vscode.onMessage((message: ExtensionMessage) => {
     if (message.type === "evalJobsLoaded") {
       setRows(message.items)
@@ -149,6 +144,10 @@ const ScheduleTab: Component = () => {
     if (message.type === "evalRunsLoaded") {
       if ((message.kind || "") !== kind()) return
       if (message.page != null && message.page !== page()) return
+      if (!message.message && !message.items.length && page() > 1) {
+        loadRuns({ page: Math.max(1, Math.ceil((message.total ?? 0) / PAGE)) })
+        return
+      }
       setRuns(message.items)
       setTotal(typeof message.total === "number" ? message.total : message.items.length)
       setLoadingRuns(false)
@@ -159,6 +158,16 @@ const ScheduleTab: Component = () => {
           description: message.message,
         })
       }
+      return
+    }
+    if (message.type === "evalJobDeleted") {
+      setDeleting("")
+      if (!message.ok) {
+        showToast({ variant: "error", title: language.t("eval.remove.failed"), description: message.message })
+        return
+      }
+      setRows((items) => items.filter((item) => item.id !== message.id))
+      showToast({ variant: "success", title: language.t("eval.remove.done") })
       return
     }
     if (message.type !== "evalJobRan") return
@@ -204,10 +213,10 @@ const ScheduleTab: Component = () => {
   }
 
   const when = (item: EvalJob) => {
-    if (item.mode === "now") return language.t("eval.schedule.mode.now")
+    if (item.mode === "now") return language.t(item.status === "pending" && item.name ? "eval.builtin.manual" : "eval.schedule.mode.now")
     if (item.cron) return item.cron
     if (!item.at) return language.t("eval.schedule.mode.later")
-    return formatRelativeDate(item.at)
+    return formatDate(item.at)
   }
 
   const status = (item: EvalJob) => {
@@ -241,6 +250,7 @@ const ScheduleTab: Component = () => {
   const label = (item: EvalJob) => {
     if (item.suite === "builtin") return language.t("eval.schedule.suite.evalscope")
     if (item.suite === "skillsbench") return language.t("eval.schedule.suite.skillsbench")
+    if (item.builtin && item.suite === "domain") return language.t(item.play === "node" ? "eval.builtin.tools" : "eval.builtin.business")
     return item.datasetNames.join("、")
   }
 
@@ -250,9 +260,46 @@ const ScheduleTab: Component = () => {
     return ""
   }
 
+  const builtins = () => rows().filter((item) => item.builtin)
+  const jobs = () => rows().filter((item) => !item.builtin)
+  const locked = (item: EvalJob) => item.status === "running" || deleting() === item.id
+
+  const drop = (item: EvalJob) => {
+    dialog.show(() => (
+      <Dialog title={language.t(item.builtin ? "eval.builtin.delete.title" : "eval.remove.title")} fit>
+        <div class="dialog-confirm-body">
+          <span>{language.t(item.builtin ? "eval.builtin.delete.confirm" : "eval.remove.job", { name: item.name || label(item) })}</span>
+          <code>{item.id}</code>
+          <div class="dialog-confirm-actions">
+            <Button variant="ghost" size="large" onClick={() => dialog.close()}>
+              {language.t("common.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              size="large"
+              disabled={locked(item)}
+              onClick={() => {
+                setDeleting(item.id)
+                vscode.postMessage({ type: "deleteEvalJob", id: item.id })
+                dialog.close()
+              }}
+            >
+              {language.t("eval.datasets.delete")}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    ))
+  }
+
+  const edit = (job: EvalJob) => {
+    setPane("builtin")
+    setOpen({ suite: job.suite === "domain" ? (job.play === "node" ? "tools" : "business") : job.suite === "skillsbench" ? "skillsbench" : "evalscope", job })
+  }
+
   const saved = () => {
     setOpen(undefined)
-    setPane("jobs")
+    setPane("builtin")
     load()
   }
 
@@ -268,7 +315,7 @@ const ScheduleTab: Component = () => {
               onClick={() => {
                 setPane(item.id)
                 setOpen(undefined)
-                if (item.id === "jobs") load()
+                if (item.id !== "records") load()
                 if (item.id === "records") loadRuns()
               }}
             >
@@ -281,42 +328,81 @@ const ScheduleTab: Component = () => {
         <div class="eval-toolbar">
           <div>
             <div class="eval-toolbar-title">{language.t("eval.schedule.builtin")}</div>
-            <div class="eval-muted">{language.t("eval.schedule.builtin.listHint")}</div>
+            <div class="eval-muted">{language.t("eval.builtin.hint")}</div>
+          </div>
+          <div class="eval-toolbar-controls">
+            <Button size="small" onClick={() => setOpen({ suite: "evalscope" })}>
+              {language.t("eval.builtin.addScope")}
+            </Button>
+            <Button size="small" onClick={() => setOpen({ suite: "skillsbench" })}>
+              {language.t("eval.builtin.addBench")}
+            </Button>
+            <Button size="small" onClick={() => setOpen({ suite: "tools" })}>
+              {language.t("eval.builtin.addTools")}
+            </Button>
+            <Button size="small" onClick={() => setOpen({ suite: "business" })}>
+              {language.t("eval.builtin.addBusiness")}
+            </Button>
           </div>
         </div>
         <div class="eval-table-wrap">
-          <table class="eval-table">
-            <thead>
-              <tr>
-                <th>{language.t("eval.schedule.suite")}</th>
-                <th>{language.t("eval.schedule.suite.scope")}</th>
-                <th>{language.t("eval.schedule.when")}</th>
-                <th>{language.t("eval.datasets.actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <For each={SUITES}>
-                {(item) => (
+          <Show when={busy()}><div class="eval-view-empty">{language.t("common.loading")}</div></Show>
+          <Show when={!busy() && !builtins().length}>
+            <div class="eval-view-empty">{language.t("eval.schedule.empty")}</div>
+          </Show>
+          <Show when={!busy() && builtins().length}>
+            <Table
+              name="builtins"
+              columns={[
+                { label: language.t("eval.builtin.name"), width: 200 },
+                { label: language.t("eval.schedule.datasets"), width: 108 },
+                { label: language.t("eval.schedule.model"), width: 190 },
+                { label: language.t("eval.schedule.when"), width: 186 },
+                { label: language.t("eval.schedule.status"), width: 100 },
+                { label: language.t("eval.datasets.actions"), width: 225 },
+              ]}
+            >
+              <tbody>
+                <For each={builtins()}>{(item) => (
                   <tr>
                     <td>
-                      <div class="eval-task">{language.t(item.name)}</div>
+                      <div class="eval-task">{item.name || label(item)}</div>
+                      <div class="eval-muted">{item.name ? label(item) + " · " : ""}{item.id}</div>
                     </td>
-                    <td>{language.t(item.scope, { count: item.count })}</td>
-                    <td>{language.t("eval.schedule.builtin.cron")}</td>
+                    <td title={item.datasetNames.join("、")}>{item.datasetIds.length}</td>
+                    <td>{item.modelName}</td>
+                    <td>{when(item)}</td>
+                    <td>{status(item)}</td>
                     <td>
-                      <button type="button" class="eval-action" onClick={() => setOpen(item.id)}>
-                        {language.t("eval.schedule.suite.detail")}
-                      </button>
+                      <div class="eval-actions">
+                        <button type="button" class="eval-action" disabled={locked(item)} onClick={() => edit(item)}>
+                          {language.t("common.edit")}
+                        </button>
+                        <button type="button" class="eval-action" onClick={() => logs(item.id)}>
+                          {language.t("eval.schedule.log")}
+                        </button>
+                        <button type="button" class="eval-action" disabled={locked(item)} onClick={() => run(item)}>
+                          {language.t("eval.schedule.run")}
+                        </button>
+                        <button
+                          type="button"
+                          class="eval-action"
+                          disabled={item.status === "running" || !!deleting()}
+                          onClick={() => drop(item)}
+                        >
+                          {language.t("eval.datasets.delete")}
+                        </button>
+                      </div>
                     </td>
                   </tr>
-                )}
-              </For>
-            </tbody>
-          </table>
+                )}</For>
+              </tbody>
+            </Table>
+          </Show>
         </div>
       </Show>
       <Show when={pane() === "builtin" ? open() : undefined} keyed>
-        {(suite) => <BuiltinTab suite={suite} onBack={() => setOpen(undefined)} onSaved={saved} />}
+        {(form) => <BuiltinTab suite={form.suite} job={form.job} onBack={() => setOpen(undefined)} onSaved={saved} />}
       </Show>
       <Show when={pane() === "jobs"}>
         <div class="eval-toolbar">
@@ -329,23 +415,23 @@ const ScheduleTab: Component = () => {
           <Show when={busy()}>
             <div class="eval-view-empty">{language.t("common.loading")}</div>
           </Show>
-          <Show when={!busy() && rows().length === 0}>
+          <Show when={!busy() && jobs().length === 0}>
             <div class="eval-view-empty">{language.t("eval.schedule.empty")}</div>
           </Show>
-          <Show when={!busy() && rows().length > 0}>
-            <table class="eval-table">
-              <thead>
-                <tr>
-                  <th>{language.t("eval.schedule.datasets")}</th>
-                  <th>{language.t("eval.schedule.model")}</th>
-                  <th>{language.t("eval.schedule.when")}</th>
-                  <th>{language.t("eval.schedule.status")}</th>
-                  <th>{language.t("eval.datasets.time")}</th>
-                  <th>{language.t("eval.datasets.actions")}</th>
-                </tr>
-              </thead>
+          <Show when={!busy() && jobs().length > 0}>
+            <Table
+              name="jobs"
+              columns={[
+                { label: language.t("eval.schedule.datasets"), width: 230 },
+                { label: language.t("eval.schedule.model"), width: 190 },
+                { label: language.t("eval.schedule.when"), width: 186 },
+                { label: language.t("eval.schedule.status"), width: 120 },
+                { label: language.t("eval.datasets.time"), width: 186 },
+                { label: language.t("eval.datasets.actions"), width: 182 },
+              ]}
+            >
               <tbody>
-                <For each={rows()}>
+                <For each={jobs()}>
                   {(item) => (
                     <tr>
                       <td>
@@ -358,20 +444,23 @@ const ScheduleTab: Component = () => {
                       </td>
                       <td>{item.modelNames?.join("、") || item.modelName}</td>
                       <td>{when(item)}</td>
-                      <td>
-                        <div>{status(item)}</div>
-                        <Show when={item.error}>
-                          <div class="eval-muted">{item.error}</div>
-                        </Show>
-                      </td>
-                      <td>{formatRelativeDate(item.createdAt)}</td>
+                      <td>{status(item)}</td>
+                      <td>{formatDate(item.createdAt)}</td>
                       <td>
                         <div class="eval-actions">
                           <button type="button" class="eval-action" onClick={() => logs(item.id)}>
                             {language.t("eval.schedule.log")}
                           </button>
-                          <button type="button" class="eval-action" onClick={() => run(item)}>
+                          <button type="button" class="eval-action" disabled={locked(item)} onClick={() => run(item)}>
                             {language.t("eval.schedule.run")}
+                          </button>
+                          <button
+                            type="button"
+                            class="eval-action eval-action--danger"
+                            disabled={item.status === "running" || !!deleting()}
+                            onClick={() => drop(item)}
+                          >
+                            {language.t("eval.datasets.delete")}
                           </button>
                         </div>
                       </td>
@@ -379,7 +468,7 @@ const ScheduleTab: Component = () => {
                   )}
                 </For>
               </tbody>
-            </table>
+            </Table>
           </Show>
         </div>
       </Show>
@@ -424,19 +513,20 @@ const ScheduleTab: Component = () => {
             <div class="eval-view-empty">{language.t("eval.schedule.records.empty")}</div>
           </Show>
           <Show when={!loadingRuns() && runs().length > 0}>
-            <table class="eval-table">
-              <thead>
-                <tr>
-                  <th>{language.t("eval.schedule.datasets")}</th>
-                  <th>{language.t("eval.datasets.type")}</th>
-                  <th>{language.t("eval.schedule.model")}</th>
-                  <th>{language.t("eval.schedule.status")}</th>
-                  <th>{language.t("eval.schedule.started")}</th>
-                  <th>{language.t("eval.schedule.ended")}</th>
-                  <th>{language.t("eval.schedule.tools")}</th>
-                  <th>{language.t("eval.datasets.actions")}</th>
-                </tr>
-              </thead>
+            <Table
+              name="records"
+              columns={[
+                { label: language.t("eval.schedule.datasets"), width: 220 },
+                { label: language.t("eval.datasets.type"), width: 116 },
+                { label: language.t("eval.schedule.model"), width: 180 },
+                { label: language.t("eval.replay.session.execution"), width: 240 },
+                { label: language.t("eval.schedule.status"), width: 96 },
+                { label: language.t("eval.schedule.started"), width: 186 },
+                { label: language.t("eval.schedule.ended"), width: 186 },
+                { label: language.t("eval.schedule.tools"), width: 112 },
+                { label: language.t("eval.datasets.actions"), width: 140 },
+              ]}
+            >
               <tbody>
                 <For each={runs()}>
                   {(item) => (
@@ -448,24 +538,33 @@ const ScheduleTab: Component = () => {
                       <td>{source(item)}</td>
                       <td>{item.modelName || item.modelId}</td>
                       <td>
-                        <div>{runStatus(item)}</div>
-                        <Show when={item.error}>
-                          <div class="eval-muted">{item.error}</div>
+                        <div>{item.sessionId || "—"}</div>
+                        <Show when={item.sourceSessionId}>
+                          <div class="eval-muted">{language.t("eval.replay.session.source")} {item.sourceSessionId}</div>
                         </Show>
                       </td>
-                      <td>{item.startedAt ? formatRelativeDate(item.startedAt) : "—"}</td>
-                      <td>{item.endedAt ? formatRelativeDate(item.endedAt) : "—"}</td>
+                      <td>{runStatus(item)}</td>
+                      <td>{item.startedAt ? formatDate(item.startedAt) : "—"}</td>
+                      <td>{item.endedAt ? formatDate(item.endedAt) : "—"}</td>
                       <td>{item.metrics?.toolErrorCount ?? "—"}</td>
                       <td>
-                        <button type="button" class="eval-action" onClick={() => logs(item.jobId)}>
-                          {language.t("eval.schedule.log")}
-                        </button>
+                        <div class="eval-actions">
+                          <button type="button" class="eval-action" onClick={() => logs(item.jobId)}>
+                            {language.t("eval.schedule.log")}
+                          </button>
+                          <Remove
+                            description={language.t("eval.remove.run")}
+                            detail={(item.datasetName || item.datasetId) + " · " + item.id}
+                            target={{ kind: "run", id: item.id }}
+                            disabled={!(["done", "failed", "skipped"].includes(item.status))}
+                          />
+                        </div>
                       </td>
                     </tr>
                   )}
                 </For>
               </tbody>
-            </table>
+            </Table>
           </Show>
         </div>
       </Show>

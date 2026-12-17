@@ -2,13 +2,13 @@
  * Create an evaluation job: datasets, model, immediate or scheduled run.
  */
 
-import { Component, For, Show, createSignal, onCleanup, onMount } from "solid-js"
+import { Component, For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js"
 import { Button } from "@kilocode/kilo-ui/button"
 import { Dialog } from "@kilocode/kilo-ui/dialog"
 import { showToast } from "@kilocode/kilo-ui/toast"
 import { useLanguage } from "../../context/language"
 import { useVSCode } from "../../context/vscode"
-import type { EvalModel, EvalSet, ExtensionMessage } from "../../types/messages"
+import type { EvalModel, EvalModelCfg, EvalSet, ExtensionMessage } from "../../types/messages"
 
 interface Props {
   items: EvalSet[]
@@ -20,7 +20,8 @@ interface Props {
 const ScheduleForm: Component<Props> = (props) => {
   const language = useLanguage()
   const vscode = useVSCode()
-  const [models, setModels] = createSignal<EvalModel[]>([])
+  const [chat, setChat] = createSignal<EvalModel[]>([])
+  const [cfgs, setCfgs] = createSignal<EvalModelCfg[]>([])
   const [catalog, setCatalog] = createSignal<EvalSet[]>(props.items)
   const [picked, setPicked] = createSignal(props.items.map((item) => item.id))
   const [modelId, setModelId] = createSignal("")
@@ -30,11 +31,41 @@ const ScheduleForm: Component<Props> = (props) => {
   const [cron, setCron] = createSignal("")
   const [busy, setBusy] = createSignal(false)
   const [play, setPlay] = createSignal<"node" | "call">("node")
+  const [images, setImages] = createSignal<string[]>([])
+  const [image, setImage] = createSignal("")
+  const [imageError, setImageError] = createSignal("")
+
+  const domain = () => {
+    const ids = picked()
+    const rows = props.pick ? catalog() : props.items
+    const selected = rows.filter((item) => ids.includes(item.id))
+    return selected.length > 0 && selected.every((item) => item.kind !== "skillsbench" && item.kind !== "evalscope")
+  }
+
+  const models = () => (domain() ? chat() : cfgs())
+
+  createEffect(() => {
+    const list = models()
+    if (list.some((item) => item.id === modelId())) return
+    setModelId(list[0]?.id || "")
+  })
 
   const unsub = vscode.onMessage((message: ExtensionMessage) => {
+    if (message.type === "evalImagesLoaded") {
+      setImages(message.items)
+      setImage(message.items[0] || "")
+      setImageError(message.message || "")
+      return
+    }
     if (message.type === "evalModelsLoaded") {
-      setModels(message.items)
-      if (!modelId() && message.items[0]) setModelId(message.items[0].id)
+      setChat(message.items)
+      return
+    }
+    if (message.type === "evalModelCfgsLoaded") {
+      setCfgs(message.items)
+      if (message.message) {
+        showToast({ variant: "error", title: language.t("eval.models.loadFailed"), description: message.message })
+      }
       return
     }
     if (message.type === "evalCatalogLoaded") {
@@ -62,6 +93,8 @@ const ScheduleForm: Component<Props> = (props) => {
 
   onMount(() => {
     vscode.postMessage({ type: "requestEvalModels" })
+    vscode.postMessage({ type: "requestEvalImages" })
+    vscode.postMessage({ type: "requestEvalModelCfgs" })
     if (props.pick) vscode.postMessage({ type: "requestEvalCatalog" })
   })
 
@@ -71,13 +104,6 @@ const ScheduleForm: Component<Props> = (props) => {
     if (item.kind === "skillsbench") return language.t("eval.datasets.source.skillsbench")
     if (item.kind === "evalscope") return language.t("eval.datasets.source.evalscope")
     return language.t("eval.datasets.source.trace")
-  }
-
-  const domain = () => {
-    const ids = picked()
-    const rows = props.pick ? catalog() : props.items
-    const selected = rows.filter((item) => ids.includes(item.id))
-    return selected.length > 0 && selected.every((item) => item.kind !== "skillsbench" && item.kind !== "evalscope")
   }
 
   const toggle = (id: string) => {
@@ -97,6 +123,10 @@ const ScheduleForm: Component<Props> = (props) => {
       showToast({ variant: "error", title: language.t("eval.schedule.needModel") })
       return
     }
+    if (domain() && play() === "node" && !image()) {
+      showToast({ variant: "error", title: language.t("eval.schedule.image.required") })
+      return
+    }
     if (mode() === "later" && via() === "time" && !at()) {
       showToast({ variant: "error", title: language.t("eval.schedule.needTime") })
       return
@@ -106,16 +136,28 @@ const ScheduleForm: Component<Props> = (props) => {
       return
     }
     setBusy(true)
+    if (domain()) {
+      vscode.postMessage({
+        type: "saveEvalJob",
+        datasetIds: ids,
+        modelId: modelId(),
+        modelIds: [modelId()],
+        modelNames: [chat().find((item) => item.id === modelId())?.name || modelId()],
+        mode: mode(),
+        at: mode() === "later" && via() === "time" ? new Date(at()).toISOString() : undefined,
+        cron: mode() === "later" && via() === "cron" ? cron().trim() : undefined,
+        play: play(),
+        image: play() === "node" ? image() : undefined,
+      })
+      return
+    }
     vscode.postMessage({
       type: "saveEvalJob",
       datasetIds: ids,
-      modelId: modelId(),
-      modelIds: [modelId()],
-      modelNames: [models().find((item) => item.id === modelId())?.name || modelId()],
+      evalModelIds: [modelId()],
       mode: mode(),
       at: mode() === "later" && via() === "time" ? new Date(at()).toISOString() : undefined,
       cron: mode() === "later" && via() === "cron" ? cron().trim() : undefined,
-      play: domain() ? play() : undefined,
     })
   }
 
@@ -152,13 +194,34 @@ const ScheduleForm: Component<Props> = (props) => {
 
         <label class="eval-field">
           <span class="eval-label">{language.t("eval.schedule.model")}</span>
-          <Show when={models().length > 0} fallback={<div class="eval-muted">{language.t("eval.schedule.models.empty")}</div>}>
+          <Show
+            when={models().length > 0}
+            fallback={
+              <div class="eval-muted">
+                {language.t(domain() ? "eval.schedule.models.empty" : "eval.schedule.models.evalEmpty")}
+              </div>
+            }
+          >
             <select class="eval-input" value={modelId()} onChange={(event) => setModelId(event.currentTarget.value)}>
-              <For each={models()}>{(item) => <option value={item.id}>{item.name}</option>}</For>
+              <For each={models()}>
+                {(item) => (
+                  <option value={item.id}>{"modelId" in item ? `${item.name} (${item.modelId})` : item.name}</option>
+                )}
+              </For>
             </select>
           </Show>
         </label>
 
+        <Show when={domain() && play() === "node"}>
+          <label class="eval-field">
+            <span class="eval-label">{language.t("eval.schedule.image")}</span>
+            <select class="eval-input" value={image()} onChange={(event) => setImage(event.currentTarget.value)}>
+              <option value="">{language.t("eval.schedule.image.select")}</option>
+              <For each={images()}>{(item) => <option value={item}>{item}</option>}</For>
+            </select>
+            <Show when={imageError()}><span class="eval-muted">{imageError()}</span></Show>
+          </label>
+        </Show>
         <Show when={domain()}>
           <fieldset class="eval-field">
             <legend class="eval-label">{language.t("eval.schedule.play")}</legend>

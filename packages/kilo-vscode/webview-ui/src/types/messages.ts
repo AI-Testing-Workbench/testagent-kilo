@@ -4,7 +4,7 @@
 
 import type { ProviderAuthAuthorization, ProviderAuthMethod } from "@kilocode/sdk/v2/client"
 import type { PartBatch, PartUpdate } from "../../../src/shared/stream-messages"
-import type { EvalReport } from "../../../src/shared/eval-suite"
+import type { EvalModelHistory, EvalRemoval, EvalReport } from "../../../src/shared/eval-suite"
 import type { AgentChoices, AgentReport, AgentView } from "../../../src/shared/eval-agent"
 // testagent_change start 增加sdt进度卡片
 import type { SdtFinishedMessage, SdtProgressMessage, SdtStartedMessage } from "./sdt"
@@ -1724,6 +1724,7 @@ export interface MemorySettingsFailedMessage {
 // testagent_change end
 
 export type ExtensionMessage =
+  | { type: "evalAssistantReady"; token: string; ok: boolean; sessionId?: string; message?: string }
   | ReadyMessage
   | GitStatusMessage
   | ConnectionStateMessage
@@ -1871,21 +1872,28 @@ export type ExtensionMessage =
   | EvalDatasetReviewedMessage // testagent_change
   | EvalCatalogLoadedMessage // testagent_change
   | EvalModelsLoadedMessage // testagent_change
+  | EvalImagesLoadedMessage
   | EvalModelCfgsLoadedMessage // testagent_change
   | EvalModelCfgSavedMessage // testagent_change
   | EvalModelCfgDeletedMessage // testagent_change
   | EvalJobsLoadedMessage // testagent_change
   | EvalRunsLoadedMessage // testagent_change
   | EvalJobSavedMessage // testagent_change
+  | { type: "evalResultDeleted"; token: string; ok: boolean; message?: string }
+  | { type: "evalJobDeleted"; id: string; ok: boolean; message?: string }
   | EvalJobRanMessage // testagent_change
   | EvalJobLogLoadedMessage // testagent_change
   | EvalResultsLoadedMessage // testagent_change
+  | EvalResultsSyncMessage
   | AgentEvalLoadedMessage // testagent_change
   | EvalRulesLoadedMessage // testagent_change
   | EvalRuleSavedMessage // testagent_change
   | EvalRuleDeletedMessage // testagent_change
   | EvalRuleRunMessage // testagent_change
   | EvalSessionScannedMessage // testagent_change
+  | { type: "evalModelHistoryLoaded"; token: string; history?: EvalModelHistory; message?: string }
+  | { type: "evalImportLoaded"; token: string; page?: EvalImportPage; detail?: EvalImportDetail; removed?: string; message?: string }
+  | { type: "evalBatchLoaded"; token: string; batch?: EvalBatch; message?: string }
   | EvalScanLoadedMessage // testagent_change
   | EvalScansLoadedMessage // testagent_change
 // testagent_change start - testflow messages
@@ -2085,6 +2093,8 @@ export interface EvalSet {
   sessionId?: string
   userId?: string
   messageId?: string
+  nodeCount?: number
+  toolCount?: number
   skillName?: string
   skillContent?: string
   title?: string
@@ -2149,6 +2159,9 @@ export interface EvalModelCfg {
 
 export interface EvalJob {
   id: string
+  builtin: boolean
+  name?: string
+  models?: { id: string; name: string; provider?: string; configId?: string; apiUrl?: string }[]
   datasetIds: string[]
   datasetNames: string[]
   modelId: string
@@ -2160,6 +2173,7 @@ export interface EvalJob {
   at?: string
   cron?: string
   play?: "call" | "node"
+  image?: string
   status: "pending" | "scheduled" | "running" | "done" | "failed" | "cancelled"
   createdAt: string
   error?: string
@@ -2182,6 +2196,7 @@ export interface EvalRun {
   suite?: "domain" | "builtin" | "skillsbench"
   status: "queued" | "cloning" | "restoring" | "running" | "done" | "failed" | "skipped"
   sessionId?: string
+  sourceSessionId?: string
   startedAt?: string
   endedAt?: string
   error?: string
@@ -2194,6 +2209,16 @@ export interface RequestEvalCatalogMessage {
 
 export interface RequestEvalModelsMessage {
   type: "requestEvalModels"
+}
+
+export interface RequestEvalImagesMessage {
+  type: "requestEvalImages"
+}
+
+export interface EvalImagesLoadedMessage {
+  type: "evalImagesLoaded"
+  items: string[]
+  message?: string
 }
 
 export interface RequestEvalJobsMessage {
@@ -2209,16 +2234,19 @@ export interface RequestEvalRunsMessage {
 
 export interface SaveEvalJobMessage {
   type: "saveEvalJob"
+  id?: string
+  name?: string
   datasetIds: string[]
   modelId?: string
   modelIds?: string[]
   modelNames?: string[]
   evalModelIds?: string[]
-  suite?: "builtin" | "skillsbench"
+  suite?: "domain" | "builtin" | "skillsbench"
   mode: "now" | "later"
   at?: string
   cron?: string
   play?: "call" | "node"
+  image?: string
 }
 
 export interface RequestEvalModelCfgsMessage {
@@ -2319,17 +2347,33 @@ export interface EvalJobLogLoadedMessage {
 
 export interface RequestEvalResultsMessage {
   type: "requestEvalResults"
+  token: string
+  source: "real" | "mock"
   jobId?: string
 }
 
 export interface EvalResultsLoadedMessage {
   type: "evalResultsLoaded"
+  token: string
   report?: EvalReport
   message?: string
 }
 
+export interface SyncEvalResultsMessage {
+  type: "syncEvalResults"
+  start: boolean
+}
+
+export interface EvalResultsSyncMessage {
+  type: "evalResultsSync"
+  status: string
+  message: string
+}
+
 export interface RequestAgentEvalMessage {
   type: "requestAgentEval"
+  token: string
+  source: "real" | "mock"
   view: AgentView
   agentId?: string
   modelId?: string
@@ -2338,6 +2382,7 @@ export interface RequestAgentEvalMessage {
 
 export interface AgentEvalLoadedMessage {
   type: "agentEvalLoaded"
+  token: string
   report?: AgentReport
   choices?: AgentChoices
   message?: string
@@ -2419,10 +2464,62 @@ export interface EvalRuleRunMessage {
   message?: string
 }
 
-export interface EvalScan {
-  id: string
+interface EvalFilters {
+  start: number
+  end: number
+  configured: boolean
+  containerType: string
+  maxMessages: number
+  image: string
+}
+
+
+export type EvalImportKey = { kind: "session" | "time"; id: string }
+
+export interface EvalImport extends EvalImportKey {
+  status: "queued" | "done" | "failed"
+  requestedTime: string
+  endedTime: string
   sandboxId: string
   sessionId: string
+  image: string
+  maxMessages: number
+  total: number
+  done: number
+  failed: number
+  messages: number
+  stopping: boolean
+  filters: Partial<EvalFilters>
+}
+
+export interface EvalImportPage {
+  items: EvalImport[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface EvalImportDetail {
+  entry: EvalImport
+  logs: string[]
+  scans: EvalScan[]
+}
+
+export interface EvalBatch {
+  history: { id: string; requested_time: string; status: EvalScan["status"] }[]
+  id?: string
+  filters?: EvalFilters
+  status?: EvalScan["status"]
+  logs?: string[]
+  scans?: EvalScan[]
+}
+
+export interface EvalScan {
+  id: string
+  executionSandboxId?: string
+  sandboxId: string
+  sessionId: string
+  maxMessages?: number
   status: "queued" | "done" | "failed"
   requestedTime?: string
   ackedTime?: string
@@ -2435,6 +2532,8 @@ export interface ScanEvalSessionMessage {
   type: "scanEvalSession"
   sandboxId: string
   sessionId: string
+  maxMessages?: number
+  image?: string
 }
 
 export interface EvalSessionScannedMessage {
@@ -3363,6 +3462,7 @@ export interface ContinueInWorktreeProgressMessage {
 }
 
 export type WebviewMessage =
+  | { type: "prepareEvalAssistant"; token: string; sessionId?: string }
   | SendMessageRequest
   | AbortRequest
   | RevertSessionRequest
@@ -3389,21 +3489,28 @@ export type WebviewMessage =
   | ReviewEvalDatasetMessage
   | RequestEvalCatalogMessage
   | RequestEvalModelsMessage
+  | RequestEvalImagesMessage
   | RequestEvalModelCfgsMessage
   | SaveEvalModelCfgMessage
   | DeleteEvalModelCfgMessage
   | RequestEvalJobsMessage
   | RequestEvalRunsMessage
   | SaveEvalJobMessage
+  | { type: "deleteEvalResult"; token: string; target: EvalRemoval }
+  | { type: "deleteEvalJob"; id: string }
   | RunEvalJobMessage
   | RequestEvalJobLogMessage
   | RequestEvalResultsMessage
+  | SyncEvalResultsMessage
   | RequestAgentEvalMessage
   | RequestEvalRulesMessage
   | SaveEvalRuleMessage
   | DeleteEvalRuleMessage
   | RunEvalRuleMessage
   | ScanEvalSessionMessage
+  | { type: "requestEvalModelHistory"; token: string; source: "real" | "mock"; modelId: string; provider: string }
+  | { type: "evalImport"; token: string; action: "list" | "detail" | "delete"; kind?: "session" | "time"; id?: string; page?: number; limit?: number }
+  | { type: "evalBatch"; token: string; id?: string; filters?: EvalFilters }
   | RequestEvalScanMessage
   | RequestEvalScansMessage
   | OpenConfigFileRequest

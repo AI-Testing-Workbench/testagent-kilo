@@ -72,6 +72,7 @@ import { hasGit } from "./kilo-provider/git-status"
 import { exec } from "./util/process"
 // testagent_change start - testflow integration
 import { SdtRunner } from "./testagent/sdt-runner"
+import { prepare as prepareEvalAssistant, session as evalAssistantSession } from "./testagent/eval-assistant"
 import { handleInteractiveRun } from "./testagent/sdt-interactive-runner"
 import { handleRequestStages } from "./testagent/sdt-stages-handler"
 import { parseCommandArgs } from "./testagent/command-args"
@@ -88,14 +89,20 @@ import {
   listRuns,
   saveJob,
   runJob,
+  dropJob,
+  dropResult,
   jobLog,
   scores,
+  syncScores,
+  modelHistory,
   agentScores,
   agentView,
   listRules,
   saveRule,
   runRule,
   dropRule,
+  scanBatch,
+  importRecords,
   scanSession,
   getScan,
   listScans,
@@ -1117,6 +1124,20 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "openEvalPanel":
           vscode.commands.executeCommand("testagent.new.evalButtonClicked", message.tab)
           break
+        case "prepareEvalAssistant": {
+          const client = this.client
+          const dir = message.sessionId ? this.getWorkspaceDirectory(message.sessionId) : this.getContextDirectory()
+          const result = await (async () => {
+            if (!client) throw new Error("Backend is not connected")
+            await prepareEvalAssistant(client, dir)
+            const session = await evalAssistantSession(client, dir, message.sessionId)
+            this.trackDirectory(session.id, dir)
+            this.trackedSessionIds.add(session.id)
+            return { ok: true, sessionId: session.id, message: undefined }
+          })().catch((err: unknown) => ({ ok: false, sessionId: undefined, message: getErrorMessage(err) }))
+          this.postMessage({ type: "evalAssistantReady", token: message.token, ...result })
+          break
+        }
         case "requestEvalDatasets": {
           const kind =
             message.kind === "review" || message.kind === "skillsbench" || message.kind === "evalscope"
@@ -1164,6 +1185,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           })
           break
         }
+        case "requestEvalImages": {
+          const result = await import("./testagent/eval-platform").then((mod) => mod.listImages())
+          this.postMessage({ type: "evalImagesLoaded", ...result })
+          break
+        }
         case "requestEvalModels": {
           if (!this.cachedProvidersMessage) await this.fetchAndSendProviders()
           const items = await listModels(this.cachedProvidersMessage)
@@ -1181,14 +1207,40 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           })
           break
         }
-        case "requestEvalJobs_PLACEHOLDER": {
-          const loaded = await listJobs()
+        case "requestEvalModelCfgs": {
+          const loaded = await listCfgs()
             .then((items) => ({ items, message: undefined as string | undefined }))
             .catch((err: unknown) => ({ items: [], message: getErrorMessage(err) }))
           this.postMessage({
-            type: "evalJobsLoaded",
+            type: "evalModelCfgsLoaded",
             items: loaded.items,
             message: loaded.message,
+          })
+          break
+        }
+        case "saveEvalModelCfg": {
+          const result = await saveCfg({
+            id: message.id,
+            name: message.name,
+            modelId: message.modelId,
+            apiUrl: message.apiUrl,
+            apiKey: message.apiKey,
+          })
+          this.postMessage({
+            type: "evalModelCfgSaved",
+            ok: result.ok,
+            item: result.item,
+            message: result.message,
+          })
+          break
+        }
+        case "deleteEvalModelCfg": {
+          const result = await dropCfg(message.id)
+          this.postMessage({
+            type: "evalModelCfgDeleted",
+            id: message.id,
+            ok: result.ok,
+            message: result.message,
           })
           break
         }
@@ -1228,6 +1280,27 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
         }
         case "saveEvalJob": {
+          const suite = message.suite === "builtin" || message.suite === "skillsbench" ? message.suite : undefined
+          const evalIds = Array.isArray(message.evalModelIds) ? message.evalModelIds : []
+          if (suite || evalIds.length > 0) {
+            const result = await saveJob({
+              id: message.id,
+              name: message.name,
+              datasetIds: message.datasetIds,
+              evalModelIds: evalIds,
+              suite,
+              mode: message.mode === "later" ? "later" : "now",
+              at: message.at,
+              cron: message.cron,
+            })
+            this.postMessage({
+              type: "evalJobSaved",
+              ok: result.ok,
+              job: result.job,
+              message: result.message,
+            })
+            break
+          }
           const listed = !this.client
             ? this.cachedProvidersMessage
             : await this.client.provider
@@ -1238,15 +1311,18 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
                   return this.cachedProvidersMessage
                 })
           const result = await saveJob({
+            id: message.id,
+            name: message.name,
+            suite: message.suite === "domain" ? "domain" : undefined,
             datasetIds: message.datasetIds,
             modelId: message.modelId,
             modelIds: message.modelIds,
             modelNames: message.modelNames,
-            suite: message.suite === "builtin" || message.suite === "skillsbench" ? message.suite : undefined,
             mode: message.mode === "later" ? "later" : "now",
             at: message.at,
             cron: message.cron,
             play: message.play === "node" || message.play === "call" ? message.play : undefined,
+            image: message.image,
             listed,
           })
           this.postMessage({
@@ -1255,6 +1331,16 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             job: result.job,
             message: result.message,
           })
+          break
+        }
+        case "deleteEvalResult": {
+          const result = await dropResult(message.target)
+          this.postMessage({ type: "evalResultDeleted", token: message.token, ...result })
+          break
+        }
+        case "deleteEvalJob": {
+          const result = await dropJob(message.id)
+          this.postMessage({ type: "evalJobDeleted", id: message.id, ...result })
           break
         }
         case "runEvalJob": {
@@ -1278,17 +1364,33 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
         }
         case "requestEvalResults": {
-          const result = await scores(message.jobId)
+          const result = await scores(message.jobId, message.source)
           this.postMessage({
             type: "evalResultsLoaded",
+            token: message.token,
             report: result.report,
             message: result.message,
           })
           break
         }
+        case "requestEvalModelHistory": {
+          const result = await modelHistory({ modelId: message.modelId, provider: message.provider, source: message.source })
+          this.postMessage({ type: "evalModelHistoryLoaded", token: message.token, ...result })
+          break
+        }
+        case "syncEvalResults": {
+          try {
+            const result = await syncScores(message.start)
+            this.postMessage({ type: "evalResultsSync", ...result })
+          } catch (err) {
+            this.postMessage({ type: "evalResultsSync", status: "failed", message: err instanceof Error ? err.message : String(err) })
+          }
+          break
+        }
         case "requestAgentEval": {
           const view = agentView(message.view)
           const result = await agentScores({
+            source: message.source,
             view,
             agentId: typeof message.agentId === "string" ? message.agentId : undefined,
             modelId: typeof message.modelId === "string" ? message.modelId : undefined,
@@ -1296,6 +1398,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           })
           this.postMessage({
             type: "agentEvalLoaded",
+            token: message.token,
             report: result.report,
             choices: result.choices,
             message: result.message,
@@ -1353,10 +1456,27 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           })
           break
         }
+        case "evalImport": {
+          const result = await importRecords(message)
+            .then((data) => message.action === "list" ? { page: data }
+              : message.action === "detail" ? { detail: data } : { removed: message.id })
+            .catch((err: unknown) => ({ message: getErrorMessage(err) }))
+          this.postMessage({ type: "evalImportLoaded", token: message.token, ...result })
+          break
+        }
+        case "evalBatch": {
+          const result = await scanBatch(message.id, message.filters)
+            .then((batch) => ({ batch }))
+            .catch((err: unknown) => ({ message: getErrorMessage(err) }))
+          this.postMessage({ type: "evalBatchLoaded", token: message.token, ...result })
+          break
+        }
         case "scanEvalSession": {
           const result = await scanSession({
             sandboxId: message.sandboxId,
             sessionId: message.sessionId,
+            maxMessages: message.maxMessages,
+            image: message.image,
           })
           this.postMessage({
             type: "evalSessionScanned",

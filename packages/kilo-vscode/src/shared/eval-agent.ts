@@ -26,12 +26,7 @@
  *   local session counters -> compactedCount, userPromptCount, hitlCount
  * Omit a field when that source has no value. Do not send 0 for a missing count.
  *
- * view=replay ignores agentId. It returns `replays` and no objective-metric tasks.
- * Each replay is one recorded test set. `runs` are that recording replayed on
- * each agent version, same model. Compare toolErrorCount only. Omit the field
- * when that replay has no count. Do not send 0 for a missing count. The plugin
- * lists every test set and shows last version minus first version. It does not
- * average replay errors and does not show the other objective fields.
+ * view=replay returns tool replay totals grouped by sandbox image.
  */
 
 export type AgentView = "models" | "agents" | "replay"
@@ -54,6 +49,7 @@ interface AgentDomain {
 }
 
 interface AgentRow {
+  executionId?: string | null
   id: string
   name: string
   overall: number | null
@@ -62,13 +58,15 @@ interface AgentRow {
 
 export interface AgentReport {
   view: AgentView
-  suite: AgentChoice
+  suite?: AgentChoice
   agent?: AgentChoice
   model?: AgentChoice
   domains: AgentDomain[]
   rows: AgentRow[]
   tasks?: AgentTask[]
+  caseScores?: AgentScoreTask[]
   replays?: AgentReplay[]
+  replayRuns?: AgentReplayRun[]
   createdAt: string
   mock?: boolean
 }
@@ -93,11 +91,88 @@ export interface AgentTask {
   runs: { id: string; name: string; metrics: AgentMetrics }[]
 }
 
-export interface AgentReplay {
+export interface AgentScoreTask {
   id: string
   name: string
-  domain: string
-  runs: { id: string; name: string; toolErrorCount?: number }[]
+  domain: string | null
+  runs: { id: string; name: string; score: number | null }[]
+}
+
+export interface ToolOutcome {
+  status: "success" | "error" | "timeout" | "cancelled" | "pending" | "unknown"
+  exit: number | null
+  error?: string
+}
+
+export type ReplayUpgrade = "fixed" | "regressed" | "persistent" | "healthy" | "unknown"
+
+export interface ReplayTool {
+  upgrade?: ReplayUpgrade
+  tool: string
+  callID: string
+  messageId?: string
+  partId?: string
+  baseline?: ToolOutcome
+  actual: ToolOutcome | null
+  comparison: "consistent" | "different" | "unknown"
+  reason: string
+}
+
+interface UpgradeStats {
+  upgradeFixedCount?: number | null
+  upgradeRegressedCount?: number | null
+  upgradePersistentCount?: number | null
+  upgradeHealthyCount?: number | null
+  upgradeUnknownCount?: number | null
+  baselineErrorCount?: number | null
+  replayErrorCount?: number | null
+  errorReductionCount?: number | null
+}
+
+export interface AgentReplay extends UpgradeStats {
+  toolTimeoutCount?: number | null
+  toolCancelledCount?: number | null
+  toolPendingCount?: number | null
+  toolUnknownCount?: number | null
+  replayConsistentCount?: number | null
+  replayDifferentCount?: number | null
+  replayUnknownCount?: number | null
+  image: string
+  runs: number
+  measuredRuns: number
+  toolCalls: number
+  toolSuccessCount: number
+  toolErrorCount: number
+}
+
+export interface AgentReplayRun extends UpgradeStats {
+  replayTools?: ReplayTool[] | null
+  toolTimeoutCount?: number | null
+  toolCancelledCount?: number | null
+  toolPendingCount?: number | null
+  toolUnknownCount?: number | null
+  replayConsistentCount?: number | null
+  replayDifferentCount?: number | null
+  replayUnknownCount?: number | null
+  sessionId?: string | null
+  sourceSessionId?: string | null
+  sourceMessageId?: string | null
+  sourcePartId?: string | null
+  replayMessageId?: string | null
+  replayPartId?: string | null
+  id: string
+  jobId: string
+  datasetId: string
+  datasetName: string
+  messageId?: string | null
+  image: string
+  status: string
+  startedAt?: string | null
+  endedAt?: string | null
+  error?: string | null
+  toolCalls?: number | null
+  toolSuccessCount?: number | null
+  toolErrorCount?: number | null
 }
 
 export const AGENT_DOMAINS: { id: string; name: string; key: string; axis: string }[] = [

@@ -125,7 +125,12 @@ interface EvalJobListResult {
   items: EvalJobInfo[]
 }
 
+export type EvalRemoval =
+  | { kind: "run"; id: string }
+  | { kind: "image"; id: string; ids: string[] }
+
 export interface EvalDatasetScore {
+  scoreId?: string
   id: string
   name: string
   kind: EvalDimension
@@ -134,12 +139,23 @@ export interface EvalDatasetScore {
 }
 
 export interface EvalModelReport {
+  executionId?: string
+  jobId?: string
+  createdAt?: string
   id: string
   name: string
   provider: string
   overall: number | null
   dimensions: Record<EvalDimension, number | null>
   datasets: EvalDatasetScore[]
+}
+
+
+export interface EvalModelHistory {
+  source: "real" | "mock"
+  model: { id: string; name: string; provider: string }
+  datasets: EvalDataset[]
+  points: EvalModelReport[]
 }
 
 export interface EvalReport {

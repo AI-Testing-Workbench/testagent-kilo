@@ -1,3 +1,12 @@
+export function formatDate(iso: string | number): string {
+  const date = new Date(iso)
+  if (!Number.isFinite(date.getTime())) return String(iso)
+  const pad = (value: number) => String(value).padStart(2, "0")
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  return `${day} ${time}`
+}
+
 export function formatRelativeDate(iso: string): string {
   const now = Date.now()
   const parsed = Date.parse(iso)

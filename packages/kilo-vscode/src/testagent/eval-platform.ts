@@ -4,13 +4,11 @@
  */
 
 import * as vscode from "vscode"
-import { EVAL_CRON, evalPayload } from "../shared/eval-suite"
-import type { EvalReport } from "../shared/eval-suite"
+import type { EvalModelHistory, EvalRemoval, EvalReport } from "../shared/eval-suite"
 import { KILO_PROVIDER_ID } from "../shared/provider-model"
 import type { AgentChoices, AgentReport, AgentView } from "../shared/eval-agent"
+import { endpoint } from "./eval-product"
 
-const DEFAULT = "http://127.0.0.1:8090"
-const MANAGE = "http://127.0.0.1:8091"
 const SMALL = new Set(["kilo-auto/small", "auto-small"])
 
 type EvalKind = "view" | "review" | "skillsbench" | "evalscope"
@@ -18,6 +16,9 @@ type EvalKind = "view" | "review" | "skillsbench" | "evalscope"
 interface EvalSet {
   id: string
   sessionId?: string
+  messageId?: string
+  nodeCount?: number
+  toolCount?: number
   userId?: string
   skillName?: string
   skillContent?: string
@@ -37,6 +38,9 @@ interface EvalModel {
 
 interface EvalJob {
   id: string
+  builtin: boolean
+  name?: string
+  models?: { id: string; name: string; provider?: string; configId?: string; apiUrl?: string }[]
   datasetIds: string[]
   datasetNames: string[]
   modelId: string
@@ -48,6 +52,7 @@ interface EvalJob {
   at?: string
   cron?: string
   play?: "call" | "node"
+  image?: string
   status: "pending" | "scheduled" | "running" | "done" | "failed" | "cancelled"
   createdAt: string
   error?: string
@@ -64,6 +69,7 @@ interface EvalRun {
   suite?: "domain" | "builtin" | "skillsbench"
   status: "queued" | "cloning" | "restoring" | "running" | "done" | "failed" | "skipped"
   sessionId?: string
+  sourceSessionId?: string
   startedAt?: string
   endedAt?: string
   error?: string
@@ -98,8 +104,10 @@ interface EvalRule {
 
 interface EvalScan {
   id: string
+  executionSandboxId?: string
   sandboxId: string
   sessionId: string
+  maxMessages?: number
   status: "queued" | "done" | "failed"
   requestedTime?: string
   ackedTime?: string
@@ -132,15 +140,7 @@ function strings(value: unknown): string[] {
 }
 
 function origin(): string {
-  const raw = vscode.workspace.getConfiguration("testagent.new.eval").get<string>("schedulerUrl", DEFAULT)
-  const url = (raw ?? "").trim() || DEFAULT
-  return url.replace(/\/+$/, "")
-}
-
-function manage(): string {
-  const raw = vscode.workspace.getConfiguration("testagent.new.eval").get<string>("manageUrl", MANAGE)
-  const url = (raw ?? "").trim() || MANAGE
-  return url.replace(/\/+$/, "")
+  return endpoint(vscode.env.appRoot)
 }
 
 function fail(json: unknown, body: string, status: number): string {
@@ -184,7 +184,7 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
 }
 
 async function manageCall(method: string, path: string, body?: unknown): Promise<unknown> {
-  const res = await fetch(manage() + path, {
+  const res = await fetch(origin() + path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -213,8 +213,36 @@ function mapSet(value: unknown): EvalSet | undefined {
   const row = dict(value)
   const id = row ? text(row.id) : undefined
   if (!row || !id) return undefined
+  const detail = text(row.detail)
+  const counts = (() => {
+    if (!detail) return undefined
+    try {
+      const data = dict(JSON.parse(detail))
+      const groups = Array.isArray(data?.matchCoords) ? data.matchCoords : []
+      const group = groups.map(dict).find((item) => item?.ruleId === "session-tools")
+      if (!group || !Array.isArray(group.coords)) return undefined
+      const nodes = new Map<string, number | undefined>()
+      for (const raw of group.coords) {
+        const item = dict(raw)
+        const mid = text(item?.messageId)
+        if (!mid) continue
+        const count = item?.toolCount
+        nodes.set(mid, typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : undefined)
+      }
+      const values = [...nodes.values()]
+      return {
+        nodeCount: nodes.size,
+        toolCount: values.every((count) => count !== undefined)
+          ? values.reduce<number>((sum, count) => sum + (count ?? 0), 0)
+          : undefined,
+      }
+    } catch {
+      return undefined
+    }
+  })()
   return {
     id,
+    ...counts,
     sessionId: text(row.sessionId),
     userId: text(row.userId),
     messageId: text(row.messageId),
@@ -259,8 +287,26 @@ function mapJob(value: unknown): EvalJob | undefined {
   const id = row ? text(row.id) : undefined
   if (!row || !id) return undefined
   const mode = row.mode === "later" ? "later" : "now"
+  // Older schedulers only give built-in tasks a name, except the two unnamed presets.
+  const preset = id === "job-builtin-demo" || id === "job-skillsbench-demo"
+  const named = id.startsWith("job-") && !!text(row.name)?.trim()
+  const builtin = typeof row.builtin === "boolean" ? row.builtin : preset || named
   return {
     id,
+    builtin: builtin && (row.suite === "builtin" || row.suite === "skillsbench" || (row.suite === "domain" && id.startsWith("job-builtin-"))),
+    name: text(row.name),
+    models: Array.isArray(row.models)
+      ? row.models.map((value: unknown) => {
+          const model = dict(value)
+          return {
+            id: text(model?.id) || "",
+            name: text(model?.name) || "",
+            provider: text(model?.provider),
+            configId: text(model?.configId),
+            apiUrl: text(model?.apiUrl),
+          }
+        })
+      : undefined,
     datasetIds: strings(row.datasetIds),
     datasetNames: strings(row.datasetNames),
     modelId: text(row.modelId) || "",
@@ -272,6 +318,7 @@ function mapJob(value: unknown): EvalJob | undefined {
     at: text(row.at),
     cron: text(row.cron),
     play: row.play === "node" || row.play === "call" ? row.play : undefined,
+    image: text(row.image),
     status: statusOf(row.status),
     createdAt: text(row.createdAt) || "",
     error: text(row.error),
@@ -312,6 +359,7 @@ function mapRun(value: unknown): EvalRun | undefined {
     suite: suiteOf(row.suite),
     status: runStatus(row.status),
     sessionId: text(row.sessionId),
+    sourceSessionId: text(row.sourceSessionId),
     startedAt: text(row.startedAt),
     endedAt: text(row.endedAt),
     error: text(row.error),
@@ -390,8 +438,10 @@ function bindModels(ids: string[], names: string[], listed?: unknown) {
   })
 }
 
-async function postJob(body: Record<string, unknown>): Promise<{ ok: boolean; job?: EvalJob; message?: string }> {
-  return call("POST", "/api/v1/eval/jobs", body)
+async function postJob(body: Record<string, unknown>, id?: string): Promise<{ ok: boolean; job?: EvalJob; message?: string }> {
+  const path = "/api/v1/eval/jobs"
+  const url = id ? `${path}/${encodeURIComponent(id)}` : body.suite ? `${path}/builtin` : path
+  return call(id ? "PUT" : "POST", url, body)
     .then((json) => {
       const row = dict(json)
       const job = mapJob(row?.job)
@@ -432,7 +482,7 @@ export async function review(id: string, action: "approve" | "reject"): Promise<
 export async function catalog(): Promise<EvalSet[]> {
   const kinds: EvalKind[] = ["view", "skillsbench", "evalscope"]
   const groups = await Promise.all(kinds.map((kind) => list(kind)))
-  return groups.flat()
+  return groups.flat().filter((item) => !item.id.startsWith("business-"))
 }
 
 export async function listModels(cache: unknown): Promise<EvalModel[]> {
@@ -539,37 +589,35 @@ export async function dropCfg(id: string): Promise<{ ok: boolean; message?: stri
 }
 
 export async function saveJob(input: {
+  id?: string
+  name?: string
   datasetIds: string[]
   modelId?: string
   modelIds?: string[]
   modelNames?: string[]
   evalModelIds?: string[]
-  suite?: "builtin" | "skillsbench"
+  suite?: "domain" | "builtin" | "skillsbench"
   mode: "now" | "later"
   at?: string
   cron?: string
   play?: "call" | "node"
   listed?: unknown
+  image?: string
 }): Promise<{ ok: boolean; job?: EvalJob; message?: string }> {
-  if (input.suite === "builtin" || input.suite === "skillsbench") {
-    const ids = input.evalModelIds?.length ? input.evalModelIds : []
-    if (ids.length === 0) return { ok: false, message: "no model" }
-    try {
-      const sets = input.suite === "skillsbench" ? (await list("skillsbench")).map((row) => row.id) : input.datasetIds
-      if (input.suite === "skillsbench" && sets.length === 0) return { ok: false, message: "no datasets" }
-      const cron = input.cron || EVAL_CRON
-      if (input.mode === "later" && !input.at && !cron) return { ok: false, message: "no schedule" }
-      return postJob({
-        suite: input.suite,
-        ...(input.suite === "skillsbench" ? { datasetIds: sets } : {}),
-        evalModelIds: ids,
-        mode: input.mode,
-        ...(input.at ? { at: input.at } : {}),
-        ...(cron ? { cron } : {}),
-      })
-    } catch (err) {
-      return { ok: false, message: err instanceof Error ? err.message : "save failed" }
-    }
+  const evalIds = input.evalModelIds?.length ? input.evalModelIds : []
+  if (input.suite === "builtin" || input.suite === "skillsbench" || evalIds.length > 0) {
+    if (evalIds.length === 0) return { ok: false, message: "no model" }
+    if (!input.datasetIds.length) return { ok: false, message: "no datasets" }
+    if (input.mode === "later" && !input.at && !input.cron) return { ok: false, message: "no schedule" }
+    return postJob({
+      suite: input.suite,
+      name: input.name,
+      datasetIds: input.datasetIds,
+      evalModelIds: evalIds,
+      mode: input.mode,
+      at: input.at,
+      cron: input.cron,
+    }, input.id)
   }
   const ids = input.modelIds?.length ? input.modelIds : input.modelId ? [input.modelId] : []
   if (ids.length === 0) return { ok: false, message: "no model" }
@@ -580,6 +628,7 @@ export async function saveJob(input: {
     if (sets.length === 0) return { ok: false, message: "no datasets" }
     if (input.mode === "later" && !input.at && !input.cron) return { ok: false, message: "no schedule" }
     return postJob({
+      ...(input.suite === "domain" ? { suite: "domain", name: input.name } : {}),
       datasetIds: sets,
       models,
       modelIds: ids,
@@ -588,10 +637,40 @@ export async function saveJob(input: {
       ...(input.at ? { at: input.at } : {}),
       ...(input.cron ? { cron: input.cron } : {}),
       ...(input.play ? { play: input.play } : {}),
-    })
+      ...(input.image ? { image: input.image } : {}),
+    }, input.suite === "domain" ? input.id : undefined)
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "save failed" }
   }
+}
+
+export async function listImages(): Promise<{ items: string[]; message?: string }> {
+  return call("GET", "/api/v1/eval/jobs/images")
+    .then((json) => {
+      const row = dict(json)
+      if (!Array.isArray(row?.images)) throw new Error("invalid image list")
+      const items = row.images.map((item: unknown) => text(dict(item)?.full_name))
+      return { items: items.filter((item: string | undefined): item is string => Boolean(item)) }
+    })
+    .catch((err: unknown) => ({ items: [], message: err instanceof Error ? err.message : "image list failed" }))
+}
+
+export async function dropResult(target: EvalRemoval) {
+  return call("DELETE", "/api/v1/eval/results", { ...target, source: "real" })
+    .then(() => ({ ok: true }))
+    .catch((err: unknown) => ({
+      ok: false,
+      message: err instanceof Error ? err.message : "delete failed",
+    }))
+}
+
+export async function dropJob(id: string): Promise<{ ok: boolean; message?: string }> {
+  return call("DELETE", `/api/v1/eval/jobs/${encodeURIComponent(id)}`)
+    .then(() => ({ ok: true }))
+    .catch((err: unknown) => ({
+      ok: false,
+      message: err instanceof Error ? err.message : "delete failed",
+    }))
 }
 
 export async function runJob(id: string): Promise<{ ok: boolean; job?: EvalJob; message?: string }> {
@@ -629,7 +708,8 @@ function asReport(value: unknown): EvalReport | undefined {
 function asAgent(value: unknown): AgentReport | undefined {
   const row = dict(value)
   const suite = row ? dict(row.suite) : undefined
-  if (!row || !suite || !Array.isArray(row.rows)) return undefined
+  if (!row || !Array.isArray(row.rows)) return undefined
+  if (row.view !== "replay" && !suite) return undefined
   return row as unknown as AgentReport
 }
 
@@ -639,11 +719,15 @@ function asChoices(value: unknown): AgentChoices | undefined {
   return row as unknown as AgentChoices
 }
 
-export async function scores(id?: string): Promise<{ report?: EvalReport; message?: string }> {
-  const path = id ? `/api/v1/eval/results?jobId=${encodeURIComponent(id)}` : "/api/v1/eval/results"
+export async function scores(id?: string, source?: "real" | "mock"): Promise<{ report?: EvalReport; message?: string }> {
+  const params = new URLSearchParams()
+  if (id) params.set("jobId", id)
+  if (source) params.set("source", source)
+  const path = "/api/v1/eval/results" + (params.size ? `?${params}` : "")
   return call("GET", path)
     .then((json) => {
       const row = dict(json)
+      if (source && row?.source !== source) throw new EvalError("请更新并重启评测服务以支持数据源切换")
       const report = asReport(row?.report ?? json)
       if (report) return { report }
       return {}
@@ -653,18 +737,38 @@ export async function scores(id?: string): Promise<{ report?: EvalReport; messag
     }))
 }
 
+export async function modelHistory(input: { modelId: string; provider: string; source: "real" | "mock" }) {
+  const params = new URLSearchParams(input)
+  return call("GET", `/api/v1/eval/results/history?${params}`)
+    .then((json) => {
+      const row = dict(json)
+      if (row?.source !== input.source || !Array.isArray(row?.points) || !Array.isArray(row.datasets))
+        throw new EvalError("invalid model history")
+      return { history: row as unknown as EvalModelHistory }
+    })
+    .catch((err: unknown) => ({ message: err instanceof Error ? err.message : "model history failed" }))
+}
+
+export async function syncScores(start: boolean): Promise<{ status: string; message: string }> {
+  const data = dict(await call(start ? "POST" : "GET", "/api/v1/eval/results/sync"))
+  if (!data || typeof data.status !== "string") throw new EvalError("invalid sync response")
+  return { status: data.status, message: text(data.message) || "" }
+}
+
 export function agentView(view?: AgentView): AgentView {
   if (view === "agents" || view === "replay") return view
   return "models"
 }
 
 export async function agentScores(query: {
+  source?: "real" | "mock"
   view?: AgentView
   agentId?: string
   modelId?: string
   suiteId?: string
 }): Promise<{ report?: AgentReport; choices?: AgentChoices; message?: string }> {
   const params = new URLSearchParams()
+  if (query.source) params.set("source", query.source)
   params.set("view", agentView(query.view))
   if (query.agentId) params.set("agentId", query.agentId)
   if (query.modelId) params.set("modelId", query.modelId)
@@ -672,6 +776,7 @@ export async function agentScores(query: {
   return call("GET", `/api/v1/eval/agent/compare?${params}`)
     .then((json) => {
       const row = dict(json)
+      if (query.source && row?.source !== query.source) throw new EvalError("请更新并重启评测服务以支持数据源切换")
       const report = asAgent(row?.report)
       const choices = asChoices(row?.choices)
       return {
@@ -724,7 +829,9 @@ function mapScan(value: unknown): EvalScan | undefined {
   return {
     id,
     sandboxId: box,
+    executionSandboxId: text(row.executionSandboxId),
     sessionId: sid,
+    maxMessages: typeof row.maxMessages === "number" ? row.maxMessages : 100,
     status,
     requestedTime: text(row.requestedTime),
     ackedTime: text(row.ackedTime),
@@ -796,13 +903,39 @@ export async function dropRule(id: string): Promise<{ ok: boolean; message?: str
     }))
 }
 
+export async function importRecords(input: {
+  action: "list" | "detail" | "delete"
+  kind?: "session" | "time"
+  id?: string
+  page?: number
+  limit?: number
+}) {
+  if (input.action === "list") {
+    const params = new URLSearchParams({ page: String(input.page ?? 1), limit: String(input.limit ?? 20) })
+    return manageCall("GET", `/api/v1/imports?${params}`)
+  }
+  if (!input.kind || !input.id) throw new EvalError("import record is required")
+  return manageCall(input.action === "delete" ? "DELETE" : "GET",
+    `/api/v1/imports/${input.kind}/${encodeURIComponent(input.id)}`)
+}
+
+export async function scanBatch(id?: string, filters?: unknown) {
+  const path = "/api/v1/scan-batches"
+  if (filters) return manageCall("POST", path, filters)
+  return manageCall("GET", id ? `${path}?id=${encodeURIComponent(id)}` : path)
+}
+
 export async function scanSession(input: {
   sandboxId: string
   sessionId: string
+  maxMessages?: number
+  image?: string
 }): Promise<{ ok: boolean; scan?: EvalScan; message?: string }> {
-  return manageCall("POST", "/api/v1/scans", {
+  return manageCall("POST", input.image ? "/api/v1/scan-copies" : "/api/v1/scans", {
     sandboxId: input.sandboxId,
     sessionId: input.sessionId,
+    maxMessages: input.maxMessages ?? 100,
+    ...(input.image ? { image: input.image } : {}),
   })
     .then((json) => {
       const scan = mapScan(json)

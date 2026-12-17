@@ -608,16 +608,6 @@
           "default": false,
           "description": "Load CLAUDE.md instructions and skills from your Claude Code configuration directory into TestAgent sessions. Enable this if you want TestAgent to use your Claude Code instructions and skills."
         },
-        "testagent.new.eval.schedulerUrl": {
-          "type": "string",
-          "default": "http://127.0.0.1:8090",
-          "description": "Base URL of the evaluation scheduler. The extension host calls this service; the webview does not."
-        },
-        "testagent.new.eval.manageUrl": {
-          "type": "string",
-          "default": "http://127.0.0.1:8091",
-          "description": "Base URL of session-manage. The extension host calls this service for collection rules; the webview does not."
-        },
         "testagent.new.browserAutomation.enabled": {
           "type": "boolean",
           "default": false,
