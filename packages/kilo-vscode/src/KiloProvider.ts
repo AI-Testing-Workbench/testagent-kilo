@@ -56,6 +56,7 @@ import { slimPart, slimParts } from "./kilo-provider/slim-metadata"
 import { handleContinueInWorktree } from "./kilo-provider/continue-worktree"
 import { handleReplaySession } from "./kilo-provider/replay-worktree"
 import { argsOf, type ReplayArgs } from "./agent-manager/replay-in-worktree"
+import { load as loadReplayDraft } from "./agent-manager/replay-draft"
 import { parseMessageFiles, type MessageFile } from "./kilo-provider/message-files"
 import { handleFileSearch } from "./kilo-provider/file-search"
 import { getTerminalContents } from "./services/terminal/context"
@@ -1529,6 +1530,16 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             post: (msg) => this.postMessage(msg),
           })
           break
+        case "requestReplayDraft": {
+          const result = await (async () => {
+            if (!this.client) throw new Error("Backend is not connected")
+            return loadReplayDraft(this.client, { ...message, directory: this.getWorkspaceDirectory(message.sessionID) })
+          })()
+            .then((script) => ({ script, error: undefined }))
+            .catch((err: unknown) => ({ script: undefined, error: getErrorMessage(err) }))
+          this.postMessage({ type: "replayDraftLoaded", token: message.token, ...result })
+          break
+        }
         case "replaySession":
           handleReplaySession({
             args:

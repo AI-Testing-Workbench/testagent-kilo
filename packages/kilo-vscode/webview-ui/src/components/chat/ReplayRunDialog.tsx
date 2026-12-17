@@ -1,19 +1,21 @@
-import { For, Show, createSignal } from "solid-js"
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js"
 import { Dialog } from "@kilocode/kilo-ui/dialog"
 import { Button } from "@kilocode/kilo-ui/button"
 import { TextField } from "@kilocode/kilo-ui/text-field"
 import { useSession } from "../../context/session"
 import { useLanguage } from "../../context/language"
+import { useVSCode } from "../../context/vscode"
 
 type ReplayDraft = {
+  sessionID: string
   messageID: string
   partID: string
   snapshot: string
   head: boolean
   prompt: string
-  text: string
-  tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }>
 }
+
+type Script = { text?: string; tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }> }
 
 function packed(input: Record<string, unknown>) {
   return JSON.stringify(input, null, 2)
@@ -32,33 +34,70 @@ function parse(raw: string): Record<string, unknown> | undefined {
 export function ReplayRunDialog(props: { draft: ReplayDraft; onClose: () => void }) {
   const session = useSession()
   const language = useLanguage()
+  const vscode = useVSCode()
+  const [script, setScript] = createSignal<Script>()
+  const [error, setError] = createSignal<string>()
   const [prompt, setPrompt] = createSignal(props.draft.prompt)
   const [note, setNote] = createSignal("")
-  const [text, setText] = createSignal(props.draft.text)
-  const [names, setNames] = createSignal(props.draft.tools.map((tool) => tool.tool))
-  const [args, setArgs] = createSignal(props.draft.tools.map((tool) => packed(tool.input)))
+  const [text, setText] = createSignal("")
+  const [names, setNames] = createSignal<string[]>([])
+  const [args, setArgs] = createSignal<string[]>([])
+
+  onMount(() => {
+    const token = crypto.randomUUID()
+    const timer = setTimeout(() => setError(language.t("replay.edit.load.timeout")), 15000)
+    const unsubscribe = vscode.onMessage((message) => {
+      if (message.type !== "replayDraftLoaded" || message.token !== token) return
+      clearTimeout(timer)
+      if (!message.script) {
+        setError(message.error || language.t("replay.edit.load.failed"))
+        return
+      }
+      setError(undefined)
+      setText(message.script.text ?? "")
+      setNames(message.script.tools.map((tool) => tool.tool))
+      setArgs(message.script.tools.map((tool) => packed(tool.input)))
+      setScript(message.script)
+    })
+    vscode.postMessage({
+      type: "requestReplayDraft",
+      token,
+      sessionID: props.draft.sessionID,
+      messageID: props.draft.messageID,
+      partID: props.draft.partID,
+    })
+    onCleanup(() => {
+      clearTimeout(timer)
+      unsubscribe()
+    })
+  })
 
   const dirtyIn = () => {
     if (props.draft.head) return prompt() !== props.draft.prompt
     return note().trim().length > 0
   }
   const dirtyOut = () => {
-    if (text() !== props.draft.text) return true
-    return props.draft.tools.some((tool, i) => names()[i] !== tool.tool || args()[i] !== packed(tool.input))
+    const original = script()
+    if (!original) return false
+    if (text() !== (original.text ?? "")) return true
+    return original.tools.some((tool, i) => names()[i] !== tool.tool || args()[i] !== packed(tool.input))
   }
   const clash = () => dirtyIn() && dirtyOut()
   const tools = () => {
-    const rows: ReplayDraft["tools"] = []
+    const original = script()
+    if (!original) return
+    const rows: Script["tools"] = []
     for (const [i, raw] of args().entries()) {
       const name = names()[i]?.trim()
       const input = parse(raw)
       if (!name || !input) return
-      rows.push({ tool: name, callID: props.draft.tools[i]?.callID || name, input })
+      rows.push({ tool: name, callID: original.tools[i]?.callID || name, input })
     }
     return rows
   }
-  const liveOk = () => !clash() && !dirtyOut() && (!props.draft.head || prompt().trim().length > 0)
-  const loopOk = () => !clash() && !dirtyIn() && !!tools()
+  const ready = () => !!script() && !error() && session.currentSessionID() === props.draft.sessionID
+  const liveOk = () => ready() && !clash() && !dirtyOut() && (!props.draft.head || prompt().trim().length > 0)
+  const loopOk = () => ready() && !clash() && !dirtyIn() && !!tools()
 
   const extra = (kind: "live" | "loop") => {
     if (kind === "live") {
@@ -106,33 +145,38 @@ export function ReplayRunDialog(props: { draft: ReplayDraft; onClose: () => void
           </Show>
         </section>
 
-        <section class="replay-dialog-block">
-          <h3>{language.t("replay.edit.output")}</h3>
-          <TextField label={language.t("replay.edit.text")} multiline value={text()} onChange={setText} />
-          <Show when={props.draft.tools.length > 0}>
-            <div class="replay-dialog-tools">
-              <For each={props.draft.tools}>
-                {(tool, i) => (
-                  <div class="replay-dialog-tool">
-                    <TextField
-                      label={`${language.t("replay.edit.tool")} ${i() + 1}`}
-                      value={names()[i()] ?? tool.tool}
-                      onChange={(value) => setNames((list) => list.map((item, idx) => (idx === i() ? value : item)))}
-                    />
-                    <TextField
-                      label={language.t("replay.edit.args")}
-                      multiline
-                      value={args()[i()] ?? packed(tool.input)}
-                      onChange={(value) => setArgs((list) => list.map((item, idx) => (idx === i() ? value : item)))}
-                      validationState={parse(args()[i()] ?? packed(tool.input)) ? undefined : "invalid"}
-                      error={parse(args()[i()] ?? packed(tool.input)) ? undefined : language.t("replay.edit.json")}
-                    />
-                  </div>
-                )}
-              </For>
-            </div>
-          </Show>
-        </section>
+        <Show when={!script()}>
+          <p class="replay-dialog-hint">{error() || language.t("replay.edit.load.loading")}</p>
+        </Show>
+        <Show when={script()}>
+          <section class="replay-dialog-block">
+            <h3>{language.t("replay.edit.output")}</h3>
+            <TextField label={language.t("replay.edit.text")} multiline value={text()} onChange={setText} />
+            <Show when={script()!.tools.length > 0}>
+              <div class="replay-dialog-tools">
+                <For each={script()!.tools}>
+                  {(tool, i) => (
+                    <div class="replay-dialog-tool">
+                      <TextField
+                        label={`${language.t("replay.edit.tool")} ${i() + 1}`}
+                        value={names()[i()] ?? tool.tool}
+                        onChange={(value) => setNames((list) => list.map((item, idx) => (idx === i() ? value : item)))}
+                      />
+                      <TextField
+                        label={language.t("replay.edit.args")}
+                        multiline
+                        value={args()[i()] ?? packed(tool.input)}
+                        onChange={(value) => setArgs((list) => list.map((item, idx) => (idx === i() ? value : item)))}
+                        validationState={parse(args()[i()] ?? packed(tool.input)) ? undefined : "invalid"}
+                        error={parse(args()[i()] ?? packed(tool.input)) ? undefined : language.t("replay.edit.json")}
+                      />
+                    </div>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </section>
+        </Show>
 
         <Show when={clash()}>
           <p class="replay-dialog-hint">{language.t("replay.edit.conflict")}</p>
@@ -166,4 +210,3 @@ export function ReplayRunDialog(props: { draft: ReplayDraft; onClose: () => void
     </Dialog>
   )
 }
-

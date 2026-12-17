@@ -98,19 +98,6 @@ function promptOf(parts: SDKPart[] | undefined) {
     .join("")
 }
 
-function outputOf(step: Step) {
-  const texts: string[] = []
-  const tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }> = []
-  for (const part of step.parts) {
-    if (part.type === "text") texts.push((part as SDKPart & { text?: string }).text ?? "")
-    if (part.type === "tool") {
-      const rec = part as ToolPart
-      tools.push({ tool: rec.tool, callID: rec.callID || rec.id, input: rec.state?.input ?? {} })
-    }
-  }
-  return { text: texts.join(""), tools }
-}
-
 function matchToolRequest<T extends { tool?: { callID: string; messageID: string } }>(
   part: SDKPart,
   name: string,
@@ -473,12 +460,12 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
                         dialog.show(() => (
                           <ReplayRunDialog
                             draft={{
+                              sessionID: props.message.sessionID,
                               messageID: props.message.id,
                               partID: step.id,
                               snapshot: snap,
                               head: first() === step.id,
                               prompt: prompt(),
-                              ...outputOf(step),
                             }}
                             onClose={() => dialog.close()}
                           />

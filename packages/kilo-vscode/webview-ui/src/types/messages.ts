@@ -1724,6 +1724,12 @@ export interface MemorySettingsFailedMessage {
 // testagent_change end
 
 export type ExtensionMessage =
+  | {
+      type: "replayDraftLoaded"
+      token: string
+      script?: { text?: string; tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }> }
+      error?: string
+    }
   | { type: "evalAssistantReady"; token: string; ok: boolean; sessionId?: string; message?: string }
   | ReadyMessage
   | GitStatusMessage
@@ -3462,6 +3468,7 @@ export interface ContinueInWorktreeProgressMessage {
 }
 
 export type WebviewMessage =
+  | { type: "requestReplayDraft"; token: string; sessionID: string; messageID: string; partID: string }
   | { type: "prepareEvalAssistant"; token: string; sessionId?: string }
   | SendMessageRequest
   | AbortRequest

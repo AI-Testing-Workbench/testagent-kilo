@@ -114,6 +114,9 @@ export const dict = {
   "replay.edit": "Edit and run…",
   "replay.edit.hint": "Edit this step's input or output, then call the model or replay.",
   "replay.edit.title": "Edit this step and run",
+  "replay.edit.load.loading": "Loading the original step…",
+  "replay.edit.load.failed": "Could not load the original step.",
+  "replay.edit.load.timeout": "Loading the original step timed out. Close and reopen this dialog to retry.",
   "replay.edit.copy":
     "Creates an Agent Manager worktree and restores this step snapshot. The original session and directory stay unchanged. Tools run for real.",
   "replay.edit.input": "Model input",
