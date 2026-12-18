@@ -1264,6 +1264,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             mode: message.mode,
             before: message.before,
             limit: message.limit,
+            firstLoad: typeof message.firstLoad === "boolean" ? message.firstLoad : undefined,
           })
           break
         case "syncSession":
@@ -2253,7 +2254,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
   private async handleLoadMessages(
     sessionID: string,
-    options: { mode?: MessageLoadMode; before?: string; limit?: number } = {},
+    options: { mode?: MessageLoadMode; before?: string; limit?: number; firstLoad?: boolean } = {},
   ): Promise<void> {
     const mode = options.mode ?? "replace"
     if (mode !== "prepend") {
@@ -2277,7 +2278,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (mode === "focus") {
       this.refreshSessionDetails(sessionID, dir)
       // Reconcile tail so SSE drops self-heal. Throttled to skip rapid tab-switching bursts.
-      if (Date.now() - (this.lastReconciledAt.get(sessionID) ?? 0) < 1000) return
+      // A first load must never be dropped: the webview is showing its spinner
+      // and nothing else terminates it — no SSE event clears the loading flag.
+      // First loads can't be redundant anyway; a session only counts as loaded
+      // once a reconcile response has reached the webview.
+      if (!options.firstLoad && Date.now() - (this.lastReconciledAt.get(sessionID) ?? 0) < 1000) return
       await this.handleLoadMessages(sessionID, { mode: "reconcile", limit: options.limit ?? MESSAGE_PAGE_LIMIT })
       return
     }

@@ -2023,6 +2023,9 @@ export interface LoadMessagesRequest {
   mode?: MessageLoadMode
   before?: string
   limit?: number
+  /** First load of this session: the webview shows a spinner until the
+   * response arrives, so the extension must not throttle-drop it. */
+  firstLoad?: boolean
 }
 
 export interface LoadSessionsRequest {

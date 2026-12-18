@@ -1202,7 +1202,31 @@ export const SessionProvider: ParentComponent = (props) => {
     // message+part-count already agrees with the server. Skip the reactive
     // store churn entirely — virtualizer and rendering stay untouched.
     if (mode === "reconcile" && sameReconcileShape(store.messages[sessionID] ?? [], messages)) {
-      patchPage(sessionID, { initialLoaded: true, lastMutation: "update" })
+      // A FIRST load can also arrive as reconcile: selectSession sends "focus"
+      // for locally-created sessions and the extension converts it. The early
+      // return used to skip setLoading(false)/setLoaded, leaving the chat
+      // spinner stuck forever while SSE kept the transcript updating. Terminate
+      // any pending first load here too — for background reconciles of already
+      // loaded sessions these writes are no-ops.
+      batch(() => {
+        setLoaded((prev) => {
+          if (prev.has(sessionID)) return prev
+          const next = new Set(prev)
+          next.add(sessionID)
+          return next
+        })
+        if (sessionID === currentSessionID()) setLoading(false)
+        // A true first load (initialLoaded not yet set) must also adopt the
+        // pagination cursor — the selectSession patch had reset hasMore/before,
+        // and nothing else would ever enable "load earlier" for this session.
+        const firstLoad = !(pages[sessionID] ?? emptyPageState).initialLoaded
+        patchPage(sessionID, {
+          initialLoaded: true,
+          loadingInitial: false,
+          lastMutation: "update",
+          ...(firstLoad && input.cursor ? { before: input.cursor, hasMore: input.hasMore ?? true } : {}),
+        })
+      })
       return
     }
 
@@ -1250,7 +1274,17 @@ export const SessionProvider: ParentComponent = (props) => {
       // preserve the existing pagination cursor/hasMore so "load earlier"
       // keeps working.
       if (mode === "reconcile") {
-        patchPage(sessionID, { initialLoaded: true, lastMutation: "update" })
+        // Also end a pending first load (focus→reconcile): loadingInitial gates
+        // loadOlderMessages, and leaving it set forever blocks "load earlier"
+        // for locally-created sessions. A true first load additionally adopts
+        // the pagination cursor — background reconciles keep preserving it.
+        const firstLoad = !(pages[sessionID] ?? emptyPageState).initialLoaded
+        patchPage(sessionID, {
+          initialLoaded: true,
+          loadingInitial: false,
+          lastMutation: "update",
+          ...(firstLoad && input.cursor ? { before: input.cursor, hasMore: input.hasMore ?? true } : {}),
+        })
       } else {
         setPages(sessionID, {
           initialLoaded: true,
@@ -2510,7 +2544,10 @@ export const SessionProvider: ParentComponent = (props) => {
     // A session we just created has transcript that only exists here — a
     // "replace" snapshot from the backend would drop it.
     const mode = locallyCreated.has(id) ? "focus" : "replace"
-    vscode.postMessage({ type: "loadMessages", sessionID: id, mode, limit: MESSAGE_PAGE_LIMIT })
+    // firstLoad tells the extension this response must not be dropped (its
+    // focus throttle silently skips redundant reconciles — fine for tab
+    // switches, fatal for a spinner waiting to be cleared).
+    vscode.postMessage({ type: "loadMessages", sessionID: id, mode, limit: MESSAGE_PAGE_LIMIT, firstLoad: true })
   }
 
   function selectCloudSession(cloudSessionId: string) {
