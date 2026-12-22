@@ -7,18 +7,18 @@ import * as path from "path"
 import * as vscode from "vscode"
 import { t } from "./i18n"
 import { parseServerPort } from "./server-utils"
-import { CLOUD_SERVER_HOSTNAME, CLOUD_SERVER_PORT, isCloudMode } from "./cloud-mode"
+import { CLOUD_SERVER_HOSTNAME, CLOUD_SERVER_PORT, isCloudMode, shouldShareServer } from "./cloud-mode"
 import {
   clearServerState,
   getServerDataDir,
   getServerLogPath,
+  pickFreePort,
   probeServer,
   readServerState,
   waitForServer,
   writeServerState,
   type ServerState,
 } from "./server-state"
-
 export interface ServerInstance {
   port: number
   password: string
@@ -56,14 +56,14 @@ export class ServerManager {
       return this.startupPromise
     }
 
-    if (isCloudMode()) {
+    if (shouldShareServer()) {
       const adopted = await this.adoptExistingServer()
       if (adopted) {
         this.instance = adopted
-        console.log("[TestAgent] ServerManager: ✅ Adopted existing cloud server:", { port: adopted.port })
+        console.log("[TestAgent] ServerManager: ✅ Adopted existing shared server:", { port: adopted.port })
         return adopted
       }
-      console.log("[TestAgent] ServerManager: ☁️ No live cloud server found, spawning detached daemon")
+      console.log("[TestAgent] ServerManager: ☁️ No live shared server found, spawning detached daemon")
     }
 
     console.log("[TestAgent] ServerManager: 🚀 Starting new server instance...")
@@ -181,13 +181,13 @@ export class ServerManager {
     const claudeCompat = vscode.workspace.getConfiguration("testagent.new").get<boolean>("claudeCodeCompat", false)
     const spawnCwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.env.HOME ?? os.homedir()
 
-    const cloud = isCloudMode()
-    const port = cloud ? CLOUD_SERVER_PORT : 0
+    const shared = shouldShareServer()
+    const port = shared ? await pickFreePort(CLOUD_SERVER_PORT) : 0
     const args = ["serve", "--port", String(port)]
-    if (cloud) args.push("--hostname", CLOUD_SERVER_HOSTNAME)
+    if (shared) args.push("--hostname", isCloudMode() ? CLOUD_SERVER_HOSTNAME : "127.0.0.1")
     if (this.logLevel) args.push("--log-level", this.logLevel)
 
-    return this.runServer({ cliPath, password, spawnCwd, args, claudeCompat, meta, cloud, port })
+    return this.runServer({ cliPath, password, spawnCwd, args, claudeCompat, meta, shared, port })
   }
 
   private async getUserMeta() {
@@ -213,7 +213,7 @@ export class ServerManager {
     spawnCwd: string
     args: string[]
     claudeCompat: boolean
-    cloud: boolean
+    shared: boolean
     port: number
     meta:
       | {
@@ -233,7 +233,7 @@ export class ServerManager {
     console.log("[TestAgent] ServerManager: 🌐 Platform:", process.platform)
 
     const env = this.buildServerEnv(input)
-    if (input.cloud) {
+    if (input.shared) {
       return this.runCloudServer(input, env)
     }
     return this.runLocalServer(input, env)
@@ -245,7 +245,7 @@ export class ServerManager {
     spawnCwd: string
     args: string[]
     claudeCompat: boolean
-    cloud: boolean
+    shared: boolean
     port: number
     meta:
       | {
@@ -272,6 +272,10 @@ export class ServerManager {
       }),
       OPENCODE_SERVER_PASSWORD: input.password,
       OPENCODE_SERVER_USERNAME: "opencode",
+      // testagent_change start - cloud 模式下「复制 Web UI 链接」按钮可用，同步开放
+      // GET /testagent/server/auth 给远程调用，两者共享 isCloudMode() 这同一个判定。
+      ...(isCloudMode() && { TESTAGENT_SERVER_AUTH_PUBLIC: "1" }),
+      // testagent_change end
       MIMALLOC_PURGE_DELAY: "0",
       KILO_CLIENT: "vscode",
       KILO_ENABLE_QUESTION_TOOL: "true",
@@ -302,7 +306,7 @@ export class ServerManager {
       spawnCwd: string
       args: string[]
       claudeCompat: boolean
-      cloud: boolean
+      shared: boolean
       port: number
       meta: unknown
     },
@@ -384,7 +388,7 @@ export class ServerManager {
     args: string[]
     claudeCompat: boolean
     port: number
-    cloud: boolean
+    shared: boolean
     meta:
       | {
           userId?: string
@@ -473,10 +477,11 @@ export class ServerManager {
     const proc = this.instance.process
     this.instance = null
 
-    // Cloud mode: the daemon is intentionally detached from the extension host
-    // so tasks keep running after tscode closes. Do NOT kill it.
-    if (isCloudMode()) {
-      console.log("[TestAgent] ServerManager: ☁️ Cloud mode — leaving daemon running (detach), PID:", proc?.pid)
+    // Shared/cloud mode: the daemon is intentionally detached from the extension
+    // host so it survives window reloads and is shared with the Agent Host. The
+    // Agent Host (app-scoped) owns cleanup on app exit; do NOT kill it here.
+    if (shouldShareServer()) {
+      console.log("[TestAgent] ServerManager: ☁️ Shared mode — leaving daemon running (detach), PID:", proc?.pid)
       return
     }
 

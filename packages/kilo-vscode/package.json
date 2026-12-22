@@ -15,7 +15,7 @@
     "directory": "packages/kilo-vscode"
   },
   "engines": {
-    "vscode": "^1.105.1"
+    "vscode": "^1.110.1"
   },
   "license": "MIT",
   "author": {
@@ -115,6 +115,14 @@
         "command": "testagent.new.agentManager.deleteSkillEvaluationResult",
         "title": "Agent Manager: Delete Skill Evaluation Result",
         "category": "TestAgent"
+      },
+      {
+        "command": "testagent.new.openSession",
+        "title": "Focus TestAgent session (internal)"
+      },
+      {
+        "command": "testagent.new.getActiveSession",
+        "title": "Get active TestAgent session (internal)"
       },
       {
         "command": "testagent.new.plusButtonClicked",
@@ -351,6 +359,16 @@
       {
         "command": "testagent.new.cyclePreviousAgentMode",
         "title": "Cycle Previous Agent Mode",
+        "category": "TestAgent"
+      },
+      {
+        "command": "testagent.selectAgent",
+        "title": "Select Agent",
+        "category": "TestAgent"
+      },
+      {
+        "command": "testagent.selectModel",
+        "title": "Select Provider and Model",
         "category": "TestAgent"
       },
       {
@@ -611,7 +629,7 @@
         "testagent.new.browserAutomation.enabled": {
           "type": "boolean",
           "default": false,
-          "description": "Enable browser automation powered by Playwright. When enabled, the AI agent can interact with web pages in a visible Chrome window."
+          "description": "Enable browser automation powered by Playwright. When enabled, the AI agent can interact with web pages in a visible Chrome window. Mutually exclusive with testagent.new.vscodeBrowserTools.enabled — enabling this turns that off."
         },
         "testagent.new.browserAutomation.useSystemChrome": {
           "type": "boolean",
@@ -622,6 +640,16 @@
           "type": "boolean",
           "default": false,
           "description": "Run browser automation in headless mode (no visible window). When disabled, you can watch the agent interact with the browser."
+        },
+        "testagent.new.browserAutomation.cdpEndpoint": {
+          "type": "string",
+          "default": "",
+          "description": "Connect to an existing browser over the Chrome DevTools Protocol (CDP) instead of launching a new one, e.g. http://127.0.0.1:9222. When set, the agent drives that browser (visible on its VNC desktop if any). Leave empty to launch a browser, or to auto-use TESTAGENT_CDP_ENDPOINT in cloud mode."
+        },
+        "testagent.new.vscodeBrowserTools.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let the AI agent use VS Code's integrated browser (open, read, screenshot and navigate pages). Requires VS Code 1.110 or newer and the \"Workbench > Browser: Enable Chat Tools\" (workbench.browser.enableChatTools) setting. Mutually exclusive with testagent.new.browserAutomation.enabled — enabling that turns this off."
         },
         "testagent.new.notifications.agent": {
           "type": "boolean",
@@ -691,6 +719,7 @@
   "scripts": {
     "prepare:cli-binary": "bun script/local-bin.ts",
     "build:testflow:windows": "bun script/build-testflow.ts --target=win32-x64",
+    "build:testflow:windows-arm64": "bun script/build-testflow.ts --target=win32-arm64",
     "build:testflow:linux": "bun script/build-testflow.ts --target=linux-x64",
     "compile": "bun run prepare:cli-binary -- --force && bun run rebuild-sdk && bun run typecheck && bun run lint && node esbuild.js",
     "watch": "bun run rebuild-sdk && bun run --parallel watch:esbuild watch:tsc",

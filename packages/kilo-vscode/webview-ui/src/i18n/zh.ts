@@ -135,6 +135,7 @@ export const dict = {
   "replay.edit.output.dirty": "已改输出，只能回放，不能调用模型。",
   "replay.edit.json": "工具参数需要是 JSON 对象",
   "replay.disabled.noSnapshot": "该步骤没有文件快照，无法回放",
+  "revert.confirm.warning.conversationOnly": "由于检查点快照功能未启用，重置此检查点仅撤销对话内容，文件变更不会被还原。",
   "revert.confirm.confirm": "确定",
   "revert.confirm.cancel": "取消",
   "command.session.compact": "压缩上下文",
@@ -1364,6 +1365,30 @@ export const dict = {
   "session.tab.cloud": "云端",
   "session.cloud.repoOnly": "仅此仓库",
   "session.cloud.import": "从云端导入",
+  // testagent_change start - local/cloud archive history actions
+  "session.cloud.upload.button": "会话上云",
+  "session.cloud.upload.append": "会话上云 (追加)",
+  "session.cloud.upload.pending": "会话上云中...",
+  "session.cloud.upload.disabled": "当前工作区无法使用会话上云功能",
+  "session.cloud.upload.success": "会话已上传到云端沙箱",
+  "session.cloud.export.button": "会话下云",
+  "session.cloud.export.pending": "会话下云中...",
+  "session.cloud.fork.success": "云端会话已迁移为本地会话",
+  "cloud.archive.search": "搜索云端会话...",
+  "cloud.archive.empty": "暂无云端会话，请在 云端沙箱 中下云云端会话后继续。",
+  "cloud.archive.listLoading": "正在加载云端会话...",
+  "cloud.archive.loading": "正在读取云端会话...",
+  "cloud.archive.select": "选择一个云端会话以查看内容。",
+  "cloud.archive.preview": "云端会话只读预览",
+  "cloud.archive.sessionId": "云端会话 {{id}}",
+  "cloud.archive.noMessages": "此云端会话没有对话消息。",
+  "cloud.archive.fork.button": "迁移",
+  "cloud.archive.forking": "正在迁移...",
+  "cloud.archive.fork.title": "将云端会话迁移至本地",
+  "cloud.archive.fork.confirm": "要将 {{name}} 迁移为本地会话吗？",
+  "cloud.archive.fork.note": "迁移云端会话以在本地继续",
+  "cloud.archive.fork.confirmButton": "确定",
+  // testagent_change end
   "feedback.button": "反馈与支持",
   "feedback.dialog.message": "我们很乐意听取您的反馈，或帮助解决您遇到的任何问题。",
   "feedback.dialog.github": "在 GitHub 上报告问题",
@@ -1452,6 +1477,10 @@ export const dict = {
   "session.messages.scrollToBottom": "滚动到底部",
   "session.messages.initializing": "初始化中...",
   "session.messages.taskStarting": "启动中...",
+  "session.messages.subagent.running": "子agent运行中", // testagent_change
+  "session.messages.subagent.ended": "子agent已结束", // testagent_change
+  "session.messages.subagent.failed": "子agent已失败", // testagent_change
+  "session.messages.subagent.pending": "子agent等待中", // testagent_change
   "session.status.writingResponse": "正在撰写回复…",
   "session.status.retry": "正在重试…",
   "session.status.retrying": "正在重试（第 {{ attempt }} 次）… {{ message }}",
@@ -1533,17 +1562,24 @@ export const dict = {
   "settings.agentBehaviour.subtab.workflows": "工作流",
   "settings.agentBehaviour.subtab.skills": "技能",
 
-  "settings.browser.description":
-    "启用后，AI 代理可以与网页交互 — 导航、点击、输入和截取屏幕截图。Chrome 窗口将打开，以便您观察代理的工作。",
-  "settings.browser.enable.title": "启用浏览器自动化",
-  "settings.browser.enable.description": "将 Playwright MCP 服务器注册到 CLI 后端。",
+  "settings.browser.description": "让TestAgent操作网页的方式：导航、点击、输入和截图。", // testagent_change
+  "settings.browser.vscodeTools.title": "使用工作台内置浏览器", // testagent_change
+  "settings.browser.vscodeTools.description": "让TestAgent在工作台内置的浏览器中操作，页面将在编辑器标签页中打开。", // testagent_change
+  "settings.browser.enable.title": "使用外部浏览器",
+  "settings.browser.enable.description": "将 Playwright MCP 服务器注册到TestAgent。",
+  "settings.browser.playwrightOptions.title": "Playwright 选项", // testagent_change
   "settings.browser.systemChrome.title": "使用系统 Chrome",
   "settings.browser.systemChrome.description": "使用已安装的 Chrome 浏览器，而不是单独的 Chromium 实例。",
   "settings.browser.headless.title": "无头模式",
   "settings.browser.headless.description": "以无头模式运行（无可见浏览器窗口）。",
+  "settings.browser.cdpEndpoint.title": "远程 CDP 地址",
+  "settings.browser.cdpEndpoint.description":
+    "通过 Chrome DevTools 协议连接已存在的浏览器（如沙盒 VNC 桌面上的共享 Chrome），而不是新开一个。留空则不启用。",
+  "settings.browser.cdp.title": "CDP 连接信息",
+  "settings.browser.cdp.notSet": "未检测到 CDP 端点（当前不在启用浏览器的沙盒中）。",
 
-  "settings.language.description": '"自动"将使用 VS Code 的显示语言。选择 TestAgent Code 界面的语言。',
-  "settings.language.auto": "自动（VS Code 语言）",
+  "settings.language.description": '"自动"将使用 TSCode 的显示语言。选择 TestAgent 界面的语言。',
+  "settings.language.auto": "自动（TSCode 语言）",
   "settings.language.current": "当前：",
 
   "common.add": "添加",
@@ -1766,7 +1802,8 @@ export const dict = {
   "settings.autoApprove.tool.external_directory": "访问工作区外部的文件。访问当前项目目录之外的文件时触发。",
   "settings.autoApprove.tool.doom_loop": "防止重复相同操作。当相同的工具调用以相同的输入重复时触发。",
   "settings.checkpoints.enable.title": "启用快照",
-  "settings.checkpoints.enable.description": "在文件编辑前创建检查点，以便恢复之前的状态",
+  "settings.checkpoints.enable.description":
+    "在文件编辑前记录快照，便于还原之前的文件状态。关闭后将不再记录快照，还原（Revert）也无法恢复文件改动。仅对 Git 仓库生效",
   "settings.context.autoCompaction.title": "自动压缩",
   "settings.context.autoCompaction.description":
     "当上下文接近容量上限时，将对话历史（不含最近 2 轮对话、工具调用以及系统提示词等）发给专用压缩 agent 进行压缩",

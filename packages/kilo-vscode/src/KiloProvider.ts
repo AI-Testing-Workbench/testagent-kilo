@@ -52,6 +52,7 @@ import { resolveProjectDirectory } from "./project-directory"
 import { getBusySessionCount, seedSessionStatuses } from "./session-status"
 import { retry } from "./services/cli-backend/retry"
 import { isCloudMode } from "./services/cli-backend/cloud-mode" // testagent_change
+import { downloadPsBash, isInstalled, psBashPath } from "./services/cli-backend/ps-bash-installer" // testagent_change
 import { slimPart, slimParts } from "./kilo-provider/slim-metadata"
 import { handleContinueInWorktree } from "./kilo-provider/continue-worktree"
 import { handleReplaySession } from "./kilo-provider/replay-worktree"
@@ -60,6 +61,12 @@ import { load as loadReplayDraft } from "./agent-manager/replay-draft"
 import { parseMessageFiles, type MessageFile } from "./kilo-provider/message-files"
 import { handleFileSearch } from "./kilo-provider/file-search"
 import { getTerminalContents } from "./services/terminal/context"
+// testagent_change start - cloud history stays on the local HTTP archive path
+import { CloudHistory as History } from "./testagent/cloud/history"
+import { cloudSyncRegistry as registry } from "./testagent/cloud/coordinator"
+import { isRemoteSshOutdated } from "./testagent/cloud/ssh-api"
+import type { CloudGitUi } from "./testagent/cloud/git-preflight"
+// testagent_change end
 import { matchFollowup, recordFollowup, type Followup } from "./kilo-provider/followup-session"
 import { clearCommandsCache, loadCommands } from "./kilo-provider/commands"
 import { fetchMessagePage, MESSAGE_PAGE_LIMIT } from "./kilo-provider/message-page"
@@ -143,6 +150,7 @@ import {
   handleQuestionReject,
   fetchAndSendPendingQuestions,
 } from "./kilo-provider/handlers/question"
+import { reportVsixHitl } from "./kilo-provider/handlers/vsix-hitl"
 import { fetchAndSendPendingSuggestions, routeSuggestionWebviewMessage } from "./kilo-provider/handlers/suggestion"
 // testagent_change start - env vars handlers
 import {
@@ -150,6 +158,7 @@ import {
   handleCreateEnvVar,
   handleUpdateEnvVar,
   handleDeleteEnvVar,
+  handleEnsureRemoteEnvVars,
 } from "./kilo-provider/handlers/env-vars"
 // testagent_change end
 
@@ -338,6 +347,9 @@ function removeNulls(obj: Record<string, unknown>): Record<string, unknown> {
 // the bundle. A `testagent.new.chatTipsUrl` value in settings.json (if any)
 // is treated the same way and overrides the default.
 const chatTipsUrlEncoded = "aHR0cHM6Ly90ZXN0YWdlbnQtZ2F0ZXdheS5wYWFzdWF0LmNtYmNoaW5hLmNuL2NoYXRUaXBz"
+const likesUrlEncoded = "aHR0cDovL3Rlc3RhZ2VudC1nYXRld2F5LnBhYXN1YXQuY21iY2hpbmEuY24vZXZhbHVhdGlvbi9jb2xsZWN0aW9uL2FwaS92MS9tZXNzYWdlL2xpa2U="
+const likesUrl = Buffer.from(likesUrlEncoded, "base64").toString("utf8")
+const likes = new Set<string>()
 
 function decodeChatTipsUrl(configured: string): string {
   return Buffer.from(configured || chatTipsUrlEncoded, "base64").toString("utf8")
@@ -397,11 +409,54 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   // testagent_change start - 所有存活实例，供外部命令广播 yolo 等全局状态
   public static readonly instances = new Set<KiloProvider>()
   // testagent_change end
+  // testagent_change start - rediscover projects after a Git repository is created in an open folder
+  private static readonly refreshing = new Set<string>()
+
+  public static async refreshGitRepository(dir: string): Promise<void> {
+    const norm = (value: string) => {
+      const resolved = path.resolve(value)
+      return process.platform === "win32" ? resolved.toLowerCase() : resolved
+    }
+    const root = norm(dir)
+    if (KiloProvider.refreshing.has(root)) return
+    KiloProvider.refreshing.add(root)
+    try {
+      const all = [...KiloProvider.instances].filter((provider) => norm(provider.getWorkspaceDirectory()) === root)
+      if (!all.length) return
+      for (const provider of all) provider.pendingGitRepository = dir
+
+      const ready = all.filter((provider) => provider.gitStateReady && provider.connectionState === "connected")
+      if (!ready.length) return
+      if (ready.every((provider) => provider.cachedGitRepo)) {
+        for (const provider of all) provider.pendingGitRepository = undefined
+        return
+      }
+
+      const client = ready.find((provider) => provider.client)?.client
+      if (!client) return
+      for (const provider of ready) provider.projectID = undefined
+      await client.instance.dispose({ directory: dir })
+      for (const provider of ready) {
+        provider.cachedGitRepo = true
+        provider.pendingGitRepository = undefined
+        provider.postMessage({ type: "gitStatus", repo: true })
+        provider.startStatsPolling()
+      }
+      await Promise.all(ready.map((provider) => provider.handleLoadSessions()))
+      for (const provider of all) provider.pendingGitRepository = undefined
+    } finally {
+      KiloProvider.refreshing.delete(root)
+    }
+  }
+  // testagent_change end
   private readonly instanceId = crypto.randomUUID()
   private webviewType: "sidebar" | "panel" | "unknown" = "unknown" // testagent_change
 
   private webview: vscode.Webview | null = null
   private webviewView: vscode.WebviewView | null = null // testagent_change - store view reference for visibility check
+  // testagent_change start - cache cloud history service per provider
+  private readonly history: History
+  // testagent_change end
 
   // testagent_change start - System notification service
   private systemNotification: SystemNotificationService
@@ -412,6 +467,8 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private connectionState: "connecting" | "connected" | "disconnected" | "error" = "connecting"
   private loginAttempt = 0
   private isWebviewReady = false
+  private pendingOpenSessionID: string | undefined // testagent_change - cross-window handoff
+  private readonly handoffResources = new Map<string, string>() // testagent_change - agent host session resource per conversation
   private readonly extensionVersion =
     vscode.extensions.getExtension("testagent.testagent-tscode")?.packageJSON?.version ?? "unknown"
   /** Cached providersLoaded payload so requestProviders can be served before client is ready */
@@ -476,6 +533,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private webviewMessageDisposable: vscode.Disposable | null = null
   // testagent_change start - testflow integration
   private readonly sdtRunners = new Map<string, SdtRunner>()
+  /**
+   * 每个 session 绑定的 testflow 执行 branch。CLI 侧不落 active_branch，
+   * 绑定只活在宿主内存里，随下一次 spawn 注入 SDT_BRANCH（缺省 default）。
+   */
+  private readonly sdtBranchBySession = new Map<string, string>()
   /** 本地 question 的 deferred 映射表（用于 /sdt-run 交互式阶段选择） */
   private readonly localQuestionMap = new Map<
     string,
@@ -503,6 +565,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   private statsGitOps: GitOps | null = null
   private cachedStats: unknown = null
   private cachedGitRepo = false
+  // testagent_change start - defer Git project refresh until the backend connection is initialized
+  private gitStateReady = false
+  private pendingGitRepository: string | undefined
+  // testagent_change end
 
   /** Optional interceptor called before the standard message handler.
    *  Return null to consume the message, or return a (possibly transformed) message. */
@@ -530,6 +596,66 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.projectDirectory = options?.projectDirectory
     this.slimEditMetadata = options?.slimEditMetadata ?? true
     KiloProvider.instances.add(this) // testagent_change
+    // testagent_change start - use the shared workspace registry for cloud history
+    const ui: CloudGitUi = {
+      pick: (items, opts) => vscode.window.showQuickPick(items, opts),
+      confirm: async (message, accept, cancel) => {
+        const result = await vscode.window.showWarningMessage(
+          message,
+          { modal: true },
+          { title: accept },
+          { title: cancel, isCloseAffordance: true },
+        )
+        return result?.title
+      },
+      warn: async (message) => (await vscode.window.showWarningMessage(message, { modal: true }, "继续")) === "继续", // testagent_change
+      modal: async (message) => {
+        await vscode.window.showWarningMessage(message, { modal: true }, "确定")
+      },
+    }
+    this.history = new History({
+      connection: this.connectionService,
+      registry,
+      dir: () => this.getWorkspaceDirectory(),
+      sessionDir: (id) => this.resolveSessionDirectory(id),
+      context: (dir) => ({ directory: dir, workspace: process.env.OPENCODE_WORKSPACE_ID }),
+      pluginId: "test-tech.TestAgent",
+      ui,
+      local: !isCloudMode(),
+      progress: async <T>(task: (finish: () => void) => Promise<T>): Promise<T> => {
+        const state: { run?: Promise<T> } = {}
+        await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: "正在准备会话上云...",
+            cancellable: false,
+          },
+          () =>
+            new Promise<void>((resolve) => {
+              state.run = task(resolve)
+              void state.run.then(
+                () => resolve(),
+                () => resolve(),
+              )
+            }),
+        )
+        if (!state.run) throw new Error("会话上云任务未启动")
+        return state.run
+      },
+      rename: async (id, title, dir) => {
+        const client = await this.connectionService.getClientAsync(dir)
+        await client.session.update({ sessionID: id, directory: dir, title }, { throwOnError: true })
+      },
+      post: (message) => this.postMessage(message),
+      onError: (err) => {
+        this.log(err)
+        if (isRemoteSshOutdated(err)) return
+        void vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err))
+      },
+      warning: (message) => vscode.window.showWarningMessage(message, { modal: true }, "确定"),
+      success: (message) => void vscode.window.showInformationMessage(message),
+    })
+    // testagent_change end
 
     TelemetryProxy.getInstance().setProvider(this)
 
@@ -537,10 +663,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.systemNotification = new SystemNotificationService(extensionUri)
     // testagent_change end
 
-    // testagent_change start - provide current session ID for auto-compaction retry abort
-    this.connectionService.setCurrentSessionIdGetter(() => this.currentSession?.id)
+    // testagent_change start - provide the current session ID and tolerate hosts without optional hooks
+    this.connectionService.setCurrentSessionIdGetter?.(() => this.currentSession?.id)
     // 当用户点击"确定"开启自动压缩时，走统一 abort 流程
-    this.connectionService.onAutoCompaction(() => {
+    this.connectionService.onAutoCompaction?.(() => {
       const sid = this.currentSession?.id
       if (sid) {
         // 直接通知前端 UI 更新状态（cancelRetry 内部依赖 retryAbortControllers，可能没有注册）
@@ -747,6 +873,15 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.initializeConnection()
   }
 
+  // testagent_change start - re-serve the webview HTML so the crash card's reload button can recover the view
+  private reloadWebview(): void {
+    const webview = this.webview
+    if (!webview) return
+    this.isWebviewReady = false
+    webview.html = this._getHtmlForWebview(webview)
+  }
+  // testagent_change end
+
   /**
    * Resolve a WebviewPanel for displaying the Kilo webview in an editor tab.
    */
@@ -882,6 +1017,58 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     void this.handleLoadSessions()
   }
 
+  // testagent_change start - refresh visible archive metadata after sync writes
+  public refreshArchives(): void {
+    void this.history.list().catch(() => undefined)
+  }
+
+  private log(err: unknown): void {
+    const data = err && typeof err === "object" ? err : {}
+    const code = "code" in data && typeof data.code === "string" ? data.code : "unknown"
+    const serviceId = "serviceId" in data && typeof data.serviceId === "string" ? data.serviceId : "-"
+    console.error(`[TestAgent] stage=cloud_history serviceId=${serviceId} code=${code}`)
+  }
+
+  private async handleCloudHistoryMessage(message: Record<string, unknown>): Promise<void> {
+    switch (message.type) {
+      case "requestCloudArchiveList":
+        // testagent_change start - answer eligibility probes without scanning or creating files
+        if (message.availabilityOnly === true) {
+          await this.history.availability()
+          return
+        }
+        // testagent_change end
+        await this.history.list().catch(() => undefined)
+        return
+      case "requestCloudArchive":
+        if (typeof message.key === "string") {
+          await this.history.read(message.key).catch(() => undefined)
+        }
+        return
+      case "requestCloudArchiveFork": {
+        if (typeof message.key !== "string") return
+        const result = await this.history.fork(message.key).catch(() => undefined)
+        if (!result) return
+        await this.handleLoadSessions()
+        this.postMessage({
+          type: "cloudArchiveForked",
+          key: message.key,
+          sourceSessionID: result.sourceSessionID,
+          sessionID: result.sessionID,
+        })
+        return
+      }
+      case "requestCloudUpload":
+        if (typeof message.sessionID === "string") void this.history.upload(message.sessionID, message.append === true) // testagent_change
+        return
+      case "requestCloudExport":
+        if (typeof message.sessionID === "string") void this.history.export(message.sessionID)
+        return
+    }
+  }
+
+  // testagent_change end
+
   /** Register a listener invoked when a plan follow-up session is adopted. */
   public onFollowupAdopted(cb: (session: Session, directory: string) => void): void {
     this.followupListeners.push(cb)
@@ -915,6 +1102,43 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   public openCloudSession(sessionId: string): void {
     this.postMessage({ type: "openCloudSession", sessionId })
   }
+
+  // testagent_change start - cross-window handoff: focus a backend session by id.
+  /** Focus a specific session, optionally overriding its directory (e.g. an Agents-window scratch dir). */
+  public openSession(sessionID: string, directory?: string, agentHostResource?: string): void {
+    if (directory) {
+      this.trackDirectory(sessionID, directory)
+    }
+    if (agentHostResource) {
+      this.handoffResources.set(sessionID, agentHostResource)
+    }
+    this.trackedSessionIds.add(sessionID)
+    this.pendingOpenSessionID = sessionID
+    this.flushPendingOpenSession()
+  }
+
+  /** Report the sidebar's active conversation for a cross-window handoff. */
+  public getActiveSessionHandoff(): { sessionId: string; directory?: string; agentHostResource?: string } | undefined {
+    const sessionId = this.currentSession?.id
+    if (!sessionId) return undefined
+    const directory = this.sessionDirectories.get(sessionId)
+    const agentHostResource = this.handoffResources.get(sessionId)
+    return {
+      sessionId,
+      ...(directory ? { directory } : {}),
+      ...(agentHostResource ? { agentHostResource } : {}),
+    }
+  }
+
+  private flushPendingOpenSession(): void {
+    if (!this.pendingOpenSessionID || !this.isWebviewReady) {
+      return
+    }
+    const sessionID = this.pendingOpenSessionID
+    this.pendingOpenSessionID = undefined
+    this.postMessage({ type: "openSession", sessionID })
+  }
+  // testagent_change end
 
   public setContinueInWorktreeHandler(
     handler: (sessionId: string, progress: (status: string, detail?: string, error?: string) => void) => Promise<void>,
@@ -956,15 +1180,28 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
       await routeSuggestionWebviewMessage(this.questionCtx, message)
       if (await ModelState.handleMessage(message.type, message, this.client, (msg) => this.postMessage(msg))) return
+      // testagent_change start - route archive actions through the HTTP history service
+      await this.handleCloudHistoryMessage(message)
+      // testagent_change end
       switch (message.type) {
         case "webviewReady":
           console.log("[TestAgent]  ✅ webviewReady received")
           this.isWebviewReady = true
           await this.syncWebviewState("webviewReady")
+          this.history.push() // testagent_change - replay cached archive metadata after webview reload
           this.flushPendingReviewComments()
           this.recoverPendingPrompts()
+          this.flushPendingOpenSession() // testagent_change - cross-window handoff
           this.readyResolvers.splice(0).forEach((r) => r())
           break
+        // testagent_change start - white-screen self-diagnostics: persist webview crashes in the extension log
+        case "webviewCrash":
+          console.error(`[TestAgent] ❌ webview crash (${message.source}): ${message.message}`, message.stack ?? "")
+          break
+        case "reloadWebview":
+          this.reloadWebview()
+          break
+        // testagent_change end
         case "sendMessage": {
           const files = parseMessageFiles(message.files)
           await this.handleSendMessage(
@@ -1011,7 +1248,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         // testagent_change end
         case "abort":
           this.cancelRetry(message.sessionID ?? "")
-          await this.handleAbort(message.sessionID, parseQueued(message.queuedMessageIDs), message.reason)
+          await this.handleAbort(
+            message.sessionID,
+            parseQueued(message.queuedMessageIDs),
+            message.reason,
+            message.scope, // testagent_change - 停止 subagent 走 tree
+          )
           break
         // testagent_change start - testflow message handlers
         case "testflow.syncChildSession":
@@ -1029,6 +1271,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           )
           break
         case "permissionResponse":
+          reportVsixHitl({
+            askId: message.permissionId,
+            sessionId: message.sessionID,
+            messageId: message.messageID,
+            msgType: "permission",
+          })
           await handlePermissionResponse(
             this.permissionCtx,
             message.permissionId,
@@ -1061,6 +1309,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             mode: message.mode,
             before: message.before,
             limit: message.limit,
+            firstLoad: typeof message.firstLoad === "boolean" ? message.firstLoad : undefined,
           })
           break
         case "syncSession":
@@ -1641,6 +1890,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
 
         case "questionReply":
+          reportVsixHitl({
+            askId: message.requestID,
+            sessionId: message.sessionID,
+            messageId: message.messageID,
+            msgType: "question",
+          })
           // testagent_change start - 本地 question（sdt-local: 前缀）不走 server
           if (typeof message.requestID === "string" && message.requestID.startsWith("sdt-local:")) {
             const entry = this.localQuestionMap.get(message.requestID)
@@ -1729,7 +1984,26 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         // testagent_change start - available terminals
         case "getAvailableTerminals": {
           const terminals = await this.getAvailableTerminals()
-          this.webview?.postMessage({ type: "availableTerminalsResult", terminals })
+          this.webview?.postMessage({ type: "availableTerminalsResult", terminals, platform: process.platform })
+          break
+        }
+        // testagent_change end
+        // testagent_change start - on-demand ps-bash download (user click only, never automatic)
+        case "downloadPsBash": {
+          if (!this.extensionContext) {
+            this.webview?.postMessage({ type: "psBashDownloadResult", ok: false, error: "扩展上下文不可用" })
+            break
+          }
+          try {
+            const file = await downloadPsBash(this.extensionContext)
+            this.webview?.postMessage({ type: "psBashDownloadResult", ok: true, path: file })
+          } catch (err) {
+            this.webview?.postMessage({
+              type: "psBashDownloadResult",
+              ok: false,
+              error: err instanceof Error ? err.message : String(err),
+            })
+          }
           break
         }
         // testagent_change end
@@ -1862,8 +2136,33 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         case "requestBrowserSettings":
           this.sendBrowserSettings()
           break
+        // testagent_change start - 在 tscode 内置 Simple Browser 中打开沙箱 VNC 桌面
+        case "openSandboxBrowser": {
+          const url = process.env.TESTAGENT_VNC_URL ?? ""
+          if (!url) {
+            vscode.window.showWarningMessage("当前沙箱未提供浏览器地址（TESTAGENT_VNC_URL 为空）")
+            break
+          }
+          // 先收起左侧栏，把空间让给内置浏览器
+          void vscode.commands
+            .executeCommand("workbench.action.closeSidebar")
+            .then(() => vscode.commands.executeCommand("simpleBrowser.show", url))
+            .then(undefined, (err) => vscode.window.showWarningMessage(`打开沙箱浏览器失败: ${err}`))
+          break
+        }
+        // testagent_change end
         case "requestChatTips":
           if (this.cachedChatTipsMessage) this.postMessage(this.cachedChatTipsMessage)
+          break
+        case "requestMessageLikeState":
+          this.postMessage({
+            type: "messageLikeState",
+            messageID: message.messageID,
+            liked: likes.has(message.messageID),
+          })
+          break
+        case "toggleMessageLike":
+          void this.like(message.userId, message.messageID, message.sessionID, message.liked, message.userMessageID)
           break
         case "chatTipAction":
           if (message.command) {
@@ -2164,6 +2463,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           // Fire config warnings independently so a failure in the
           // sequential await chain doesn't prevent warnings from being shown
           void this.checkConfigWarnings("state")
+          // testagent_change start - 连接成功后补齐远程接口环境变量（缺失才拉取，失败不影响其他初始化）
+          if (this.client) void handleEnsureRemoteEnvVars(this.client)
+          // testagent_change end
           try {
             // testagent_change start - disable profile API (not available in testagent backend)
             // Profile fetch is best-effort — returns 401 when user isn't logged into gateway.
@@ -2307,6 +2609,19 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
       if (this.cachedGitRepo) this.startStatsPolling()
 
+      // testagent_change start - apply Git repository events received during connection startup
+      this.gitStateReady = true
+      if (this.pendingGitRepository) {
+        const dir = this.pendingGitRepository
+        void KiloProvider.refreshGitRepository(dir).catch((err) => {
+          this.postMessage({
+            type: "error",
+            message: `会话刷新失败：${getErrorMessage(err) || "未知错误"}`,
+          })
+        })
+      }
+      // testagent_change end
+
       console.log("[TestAgent]  ✅ initializeConnection completed successfully")
     } catch (error) {
       console.error("[TestAgent]  ❌ Failed to initialize connection:", error)
@@ -2390,7 +2705,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
   private async handleLoadMessages(
     sessionID: string,
-    options: { mode?: MessageLoadMode; before?: string; limit?: number } = {},
+    options: { mode?: MessageLoadMode; before?: string; limit?: number; firstLoad?: boolean } = {},
   ): Promise<void> {
     const mode = options.mode ?? "replace"
     if (mode !== "prepend") {
@@ -2414,7 +2729,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (mode === "focus") {
       this.refreshSessionDetails(sessionID, dir)
       // Reconcile tail so SSE drops self-heal. Throttled to skip rapid tab-switching bursts.
-      if (Date.now() - (this.lastReconciledAt.get(sessionID) ?? 0) < 1000) return
+      // A first load must never be dropped: the webview is showing its spinner
+      // and nothing else terminates it — no SSE event clears the loading flag.
+      // First loads can't be redundant anyway; a session only counts as loaded
+      // once a reconcile response has reached the webview.
+      if (!options.firstLoad && Date.now() - (this.lastReconciledAt.get(sessionID) ?? 0) < 1000) return
       await this.handleLoadMessages(sessionID, { mode: "reconcile", limit: options.limit ?? MESSAGE_PAGE_LIMIT })
       return
     }
@@ -2670,6 +2989,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.sessionDirectories.delete(sessionID)
       this.lastReconciledAt.delete(sessionID)
       this.sdtRunners.delete(sessionID)
+      this.sdtBranchBySession.delete(sessionID)
       this.connectionService.pruneSession(sessionID)
       if (this.currentSession?.id === sessionID) {
         this.currentSession = null
@@ -2985,6 +3305,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       // Wait for backend to rebuild state
       console.log("[TestAgent] Waiting for backend to rebuild state...")
       await new Promise((resolve) => setTimeout(resolve, 500))
+
+      // testagent_change: both /mcp/reload and the instance disposal above rebuild MCP state
+      // from the config file, which drops runtime-registered servers. Let their owners
+      // register themselves again now that the backend has settled.
+      this.connectionService.notifyMcpReloaded()
 
       // Refresh all relevant data in UI
       console.log("[TestAgent] Fetching fresh data from backend...")
@@ -3980,6 +4305,9 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         const sdkClient = (this.client as any).client
         if (sdkClient && typeof sdkClient.post === "function") {
           await sdkClient.post({ url: "/mcp/reload", body: {} })
+          // testagent_change: reload rebuilds MCP state from the config file, which drops
+          // runtime-registered servers. Let their owners register themselves again.
+          this.connectionService.notifyMcpReloaded()
         }
       } catch (e) {
         console.warn("[TestAgent] MCP reload after config update failed:", e)
@@ -4091,12 +4419,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
         // Non-retryable status codes fail immediately without retry
         if (!retryable(status)) {
+          this.sessionStatusMap.set(sid, "idle") // testagent_change - keep the map in sync so reconcile can detect drift
           this.postMessage({ type: "sessionStatus", sessionID: sid, status: "idle" })
           throw result.error
         }
 
         // Stop retrying after MAX_RETRIES attempts
         if (attempt >= MAX_RETRIES) {
+          this.sessionStatusMap.set(sid, "idle") // testagent_change
           this.postMessage({ type: "sessionStatus", sessionID: sid, status: "idle" })
           throw result.error
         }
@@ -4104,6 +4434,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         const delay = backoff(attempt, result.response?.headers)
         console.log(`[TestAgent]  Retry on ${status}, attempt ${attempt}/${MAX_RETRIES}, delay ${delay}ms`)
 
+        this.sessionStatusMap.set(sid, "retry") // testagent_change
         this.postMessage({
           type: "sessionStatus",
           sessionID: sid,
@@ -4126,17 +4457,22 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         if (this.confirmations.has(messageID)) return
       }
     } finally {
-      this.retryAbortControllers.delete(sid)
+      // testagent_change - 只删除本次注册的 controller，避免覆盖后误删新请求的句柄
+      if (this.retryAbortControllers.get(sid) === abortController) this.retryAbortControllers.delete(sid)
     }
   }
 
   /** Cancel an active retry loop for a session */
   private cancelRetry(sid: string): void {
     const controller = this.retryAbortControllers.get(sid)
-    if (controller) {
-      controller.abort()
-      this.postMessage({ type: "sessionStatus", sessionID: sid, status: "idle" })
-    }
+    if (!controller) return
+    controller.abort()
+    // testagent_change start - 不再盲发 idle：后端可能仍在取消中（runner 尚未 idle），
+    // 提前置 idle 会让"恢复任务"按钮在取消窗口期出现；此时点击 resume 会被
+    // ensureRunning 静默挂起（awaitDone），既不启动新 run 也不发 busy 事件，
+    // 导致按钮常驻且点击无反应。改为按后端真实状态同步 UI。
+    void this.reconcileSessionStatus(sid)
+    // testagent_change end
   }
 
   // testagent_change start
@@ -4147,12 +4483,18 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     this.sdtRunners.set(sid, next)
     return next
   }
+
+  /** 取本 session 绑定的执行 branch，未绑定时回退 default */
+  private getSdtBranch(sid: string): string {
+    return this.sdtBranchBySession.get(sid) ?? 'default'
+  }
   // testagent_change end
 
   // testagent_change start - testflow command handler
   private async handleSdtCommand(
     text: string,
     sessionID?: string,
+    draftID?: string,
     providerID?: string,
     modelID?: string,
     messageID?: string,
@@ -4168,7 +4510,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       return
     }
 
-    const resolved = await this.resolveSession(sessionID)
+    const resolved = await this.resolveSession(sessionID, draftID)
     if (!resolved) {
       void vscode.window.showErrorMessage("TestAgent: Not connected to CLI backend")
       return
@@ -4176,18 +4518,21 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const runner = this.getSdtRunner(resolved.sid)
 
     // testagent_change start
-    // ===== 交互式分支：/sdt-run 无 stage_id 参数，弹出阶段选择面板 =====
-    if (cmd === "run" && args.length === 0) {
+    // ===== 交互式分支：/sdt-run 或 /sdt-yolo-run 无 stage_id 参数，弹出阶段选择面板 =====
+    // yolo-run 选中后以无人值守语义执行（等价 /sdt-run <stage> --unattended）
+    if ((cmd === "run" || cmd === "yolo-run") && args.length === 0) {
       await handleInteractiveRun(
         {
           sdtRunner: runner,
           localQuestionMap: this.localQuestionMap,
+          sdtBranch: this.getSdtBranch(resolved.sid),
           postMessage: (msg) => this.postMessage(msg),
           showErrorMessage: (msg) => void vscode.window.showErrorMessage(msg),
         },
         resolved,
         serverConfig,
         { providerID, modelID, agent, messageID, sessionID },
+        cmd,
       )
       return
     }
@@ -4201,14 +4546,17 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         OPENCODE_SERVER_URL: serverConfig.baseUrl,
         OPENCODE_SERVER_PASSWORD: serverConfig.password,
         OPENCODE_SESSION_ID: resolved.sid,
-        OPENCODE_PROVIDER_ID: providerID || "",
-        OPENCODE_MODEL_ID: modelID || "",
+        OPENCODE_PROVIDER_ID: providerID || '',
+        OPENCODE_MODEL_ID: modelID || '',
         OPENCODE_AGENT: agent,
         SDT_USER_TEXT: text,
+        SDT_BRANCH: this.getSdtBranch(resolved.sid),
       },
       sessionID: resolved.sid,
       userText: text,
       userMessageID: messageID,
+      // branch switch/new/fork 的 result 回传新绑定的 branch，更新本 session 的绑定
+      onBranch: (branch) => this.sdtBranchBySession.set(resolved.sid, branch),
       post: (msg) => this.postMessage(msg),
     })
   }
@@ -4228,7 +4576,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     console.log(thinkingEnabled)
     // testagent_change start - intercept /sdt-* commands for testflow
     if (text.startsWith("/sdt-")) {
-      await this.handleSdtCommand(text, sessionID, providerID, modelID, messageID, agent)
+      await this.handleSdtCommand(text, sessionID, draftID, providerID, modelID, messageID, agent)
       return
     }
     // testagent_change end
@@ -4313,7 +4661,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
   ): Promise<void> {
     // testagent_change start - intercept sdt-* commands for testflow
     if (command.startsWith("sdt-")) {
-      await this.handleSdtCommand(`/${command} ${args}`.trim(), sessionID, providerID, modelID, messageID, agent)
+      await this.handleSdtCommand(`/${command} ${args}`.trim(), sessionID, draftID, providerID, modelID, messageID, agent)
       return
     }
     // testagent_change end
@@ -4433,6 +4781,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
       this.connectionService.recordMessageSessionId(messageID, sessionID)
 
+      // testagent_change start - 乐观置 busy：若后端旧 run 仍在取消中，resume 会被
+      // ensureRunning 挂起等待旧 run（不发新 busy 事件），前端按钮会一直停留。
+      // 先按"即将运行"同步 UI，真实状态由 SSE 事件与 finally 的对账兜底。
+      this.sessionStatusMap.set(sessionID, "busy")
+      this.postMessage({ type: "sessionStatus", sessionID, status: "busy" })
+      // testagent_change end
+
       console.log("[TestAgent] 📤 Calling resume API:", { sessionID, messageID, dir, providerID, modelID })
 
       await runWithMessageConfirmation(this.confirmations, messageID, "Resume task request", () =>
@@ -4460,11 +4815,21 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         code: error?.code,
         stack: error?.stack,
       })
+    } finally {
+      // testagent_change - 自愈兜底：resume 结束（含失败/取消窗口竞态）后与后端对账，
+      // 保证 webview 的按钮状态最终与真实会话状态一致
+      await this.reconcileSessionStatus(sessionID)
+      // testagent_change end
     }
   }
   // testagent_change end
 
-  private async handleAbort(sessionID?: string, queuedMessageIDs: string[] = [], reason?: string): Promise<void> {
+  private async handleAbort(
+    sessionID?: string,
+    queuedMessageIDs: string[] = [],
+    reason?: string,
+    scope?: "session" | "tree", // testagent_change - 停止 subagent 时传 "tree"
+  ): Promise<void> {
     if (!this.client) {
       return
     }
@@ -4482,6 +4847,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         dir: this.getWorkspaceDirectory(targetSessionID),
         queuedMessageIDs,
         reason: reason as "completed" | "user_abort" | "error" | undefined,
+        scope, // testagent_change - 透传取消范围
       })
       // testagent_change start - reconcile session status after abort
       // The session.status:idle event may be lost if SSE drops during abort,
@@ -4870,6 +5236,26 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const { section, leaf } = buildSettingPath(key)
     const config = vscode.workspace.getConfiguration(`testagent.new${section ? `.${section}` : ""}`)
     await config.update(leaf, value, vscode.ConfigurationTarget.Global)
+
+    // testagent_change start - the two browser backends are mutually exclusive. Each registers its
+    // own MCP server, so with both on the agent sees two overlapping sets of browser tools. Only
+    // the enable switches are affected; the Playwright sub-settings keep their values.
+    const other =
+      leaf !== "enabled" || value !== true
+        ? undefined
+        : section === "browserAutomation"
+          ? "vscodeBrowserTools"
+          : section === "vscodeBrowserTools"
+            ? "browserAutomation"
+            : undefined
+
+    if (other) {
+      await vscode.workspace
+        .getConfiguration(`testagent.new.${other}`)
+        .update("enabled", false, vscode.ConfigurationTarget.Global)
+      this.sendBrowserSettings()
+    }
+    // testagent_change end
   }
 
   // testagent_change start - notification methods
@@ -5032,6 +5418,17 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const notifyErrors = notifications.get<boolean>("errors", true)
     if (!notifyErrors) return
 
+    const missing = /default agent "(.*?)" not found/.exec(error)
+    if (missing) {
+      void vscode.window
+        .showErrorMessage(`默认智能体 "${missing[1]}" 不存在，请修改配置`, "打开全局配置文件", "打开项目配置文件")
+        .then((pick) => {
+          if (pick === "打开全局配置文件") void this.handleOpenConfigFile("global")
+          if (pick === "打开项目配置文件") void this.handleOpenConfigFile("local")
+        })
+      return
+    }
+
     const isChild = syncedChildSessions.has(sessionID)
     if (isChild) {
       const notifySubagent = notifications.get<boolean>("subagent", true)
@@ -5161,13 +5558,21 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    * Read the current browser automation settings and push them to the webview.
    */
   private sendBrowserSettings(): void {
-    const config = vscode.workspace.getConfiguration("testagent.new.browserAutomation")
+    const automation = vscode.workspace.getConfiguration("testagent.new.browserAutomation")
+    const tools = vscode.workspace.getConfiguration("testagent.new.vscodeBrowserTools")
     this.postMessage({
       type: "browserSettingsLoaded",
       settings: {
-        enabled: config.get<boolean>("enabled", false),
-        useSystemChrome: config.get<boolean>("useSystemChrome", true),
-        headless: config.get<boolean>("headless", false),
+        enabled: automation.get<boolean>("enabled", false),
+        useSystemChrome: automation.get<boolean>("useSystemChrome", true),
+        headless: automation.get<boolean>("headless", false),
+        // testagent_change - report what is actually in effect. The tools service declines to
+        // register while Playwright is on, and a hand-edited settings.json can hold both as true.
+        vscodeBrowserTools: tools.get<boolean>("enabled", false) && !automation.get<boolean>("enabled", false),
+        cdpEndpoint: automation.get<string>("cdpEndpoint", ""),
+        cdpEndpointEnv: process.env.TESTAGENT_CDP_ENDPOINT ?? "",
+        cdpExternalEnv: process.env.TESTAGENT_CDP_EXTERNAL ?? "",
+        vncUrl: process.env.TESTAGENT_VNC_URL ?? "",
       },
     })
   }
@@ -5202,6 +5607,60 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
         this.postMessage(message)
       })
       .finally(() => clearTimeout(timer))
+  }
+
+  private async like(
+    userId: string,
+    messageID: string,
+    sessionID: string,
+    liked: boolean,
+    userMessageID: string,
+  ): Promise<void> {
+    if (liked === likes.has(messageID)) {
+      this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
+      return
+    }
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15_000)
+    try {
+      const response = liked
+        ? await fetch(likesUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              userId,
+              traceId: userMessageID,
+              sessionId: sessionID,
+              likeFlag: 1,
+            }),
+            signal: controller.signal,
+          })
+        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(userMessageID)}`, {
+            method: "DELETE",
+            signal: controller.signal,
+          })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const value = (await response.json()) as { returnCode?: unknown; errorMsg?: unknown; }
+      if (value.returnCode !== "SUC0000") {
+        throw new Error(typeof value.errorMsg === "string" && value.errorMsg ? value.errorMsg : "点赞状态更新失败")
+      }
+      if (liked) likes.add(messageID)
+      else likes.delete(messageID)
+      this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
+      this.postMessage({
+        type: "messageLikeResult",
+        messageID,
+        success: false,
+        liked: likes.has(messageID),
+        error: detail,
+      })
+      void vscode.window.showErrorMessage(`点赞状态更新失败：${detail}`)
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   /**
@@ -5961,6 +6420,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const platform = process.platform
 
     if (platform === "win32") {
+      // testagent_change start - ps-bash downloaded from the settings UI (POSIX-compatible shell)
+      if (isInstalled()) {
+        const psBash = psBashPath()
+        result.push({ name: "ps-bash", path: psBash.replace(/\\/g, "/"), description: "POSIX 兼容 shell（手动下载）" })
+      }
+      // testagent_change end
+
       // PowerShell
       const psPaths = [
         "C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",

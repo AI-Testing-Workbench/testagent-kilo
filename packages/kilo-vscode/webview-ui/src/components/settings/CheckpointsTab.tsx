@@ -18,7 +18,7 @@ const CheckpointsTab: Component = () => {
           last
         >
           <Switch
-            checked={config().snapshot !== false}
+            checked={config().snapshot === true}
             onChange={(checked) => updateConfig({ snapshot: checked })}
             hideLabel
           >

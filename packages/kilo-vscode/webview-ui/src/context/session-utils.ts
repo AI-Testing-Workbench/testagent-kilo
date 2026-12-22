@@ -11,6 +11,7 @@ export type TimingMessage = {
     created: number
     completed?: number
     llm?: number
+    permissionWait?: number
   }
 }
 
@@ -46,6 +47,18 @@ type TaskPart = {
 export function childID(part: TaskPart): string | undefined {
   if (part.type !== "tool" || part.tool !== "task") return undefined
   return part.metadata?.sessionId ?? part.state?.metadata?.sessionId
+}
+
+/**
+ * testagent_change - 判断一个时间点是否落在给定窗口内。
+ * 同一个子会话可以被多次 task 调用复用（task_id 恢复），卡片必须只展示自己那次调用
+ * 产生的工具项，否则旧卡片会镜像恢复后的新执行。
+ */
+export function inSpan(start: number | undefined, span?: { start?: number; end?: number }): boolean {
+  if (span?.start === undefined) return true
+  // 没有开始时间的 part（pending）只在仍在进行的调用里展示
+  if (start === undefined) return span.end === undefined
+  return start >= span.start && (span.end === undefined || start <= span.end)
 }
 
 /**
@@ -298,7 +311,6 @@ export function buildFamilyTiming(
   permissionWaits: Record<string, number> = {},
   busySince: Record<string, number> = {},
 ): TimingInfo | undefined {
-  let llm = 0
   let wait = 0
   let tool = 0
   let permissionWait = 0
@@ -354,8 +366,12 @@ export function buildFamilyTiming(
           }
         }
       }
+      // 落盘的权限等待（插件重开后仍可用）
+      const stored = m.time?.permissionWait ?? 0
+      wait += stored
+      permissionWait += stored
     }
-    // 累加 permission 等待耗时
+    // 内存累计：仅覆盖尚未落盘的权限等待（当前会话未完成的确认）
     wait += permissionWaits[sid] ?? 0
     permissionWait += permissionWaits[sid] ?? 0
   }
@@ -365,7 +381,7 @@ export function buildFamilyTiming(
   if (!has) return undefined
 
   // LLM/工具按时间区间并集去重：并行/嵌套会话重叠的执行时间只计一次
-  llm = union(llmSpans)
+  const llm = union(llmSpans)
   tool = union(toolSpans)
   if (llm === 0) return undefined
 
@@ -382,21 +398,65 @@ export function buildFamilyTiming(
   const finalTotal = elapsed || accumulated
 
   const actual = Math.max(0, finalTotal - wait)
+  // 旧会话 time.llm 含权限/问题等待，限制在实际执行时间内；新数据 llm 已是纯请求到响应
+  return { total: finalTotal, llm: Math.min(llm, actual), wait, actual, tool, permissionWait, questionWait, toolBreakdown }
+}
 
-  return { total: finalTotal, llm, wait, actual, tool, permissionWait, questionWait, toolBreakdown }
+/** Compute actual execution time for one user-to-assistant turn. */
+export function buildTurnTiming(
+  family: Set<string>,
+  messages: Record<string, TimingMessage[]>,
+  parts: Record<string, TimingTaskPart[]>,
+  start: number,
+  end: number,
+  permissionWaits: Record<string, number> = {},
+): number | undefined {
+  if (!start || !end || end < start) return undefined
+
+  const intervals: Array<[number, number]> = []
+  const seenParts = new Set<string>()
+  let wait = 0
+
+  for (const sid of family) {
+    wait += permissionWaits[sid] ?? 0
+    const msgs = messages[sid] ?? []
+    for (const msg of msgs) {
+      if (msg.role !== "assistant" || !msg.time?.created) continue
+      const msgStart = msg.time.created
+      const msgEnd = msg.time.completed ?? end
+      if (msgEnd < start || msgStart > end) continue
+
+      intervals.push([Math.max(start, msgStart), Math.min(end, msgEnd)])
+      wait += msg.time.permissionWait ?? 0
+
+      for (const part of parts[msg.id] ?? []) {
+        if (part.id && seenParts.has(part.id)) continue
+        if (part.id) seenParts.add(part.id)
+        if (part.type !== "tool" || !part.state?.time?.start) continue
+        if (part.tool && WAIT_TOOLS.has(part.tool)) {
+          wait += part.state.time.end
+            ? part.state.time.end - part.state.time.start
+            : 0
+        }
+      }
+    }
+  }
+
+  if (intervals.length === 0) return Math.max(0, end - start - wait)
+  const elapsed = union(intervals)
+  return Math.max(0, elapsed - wait)
 }
 
 /**
  * Compute timing segments for the breakdown bar display.
- * Segments are: LLM, 工具执行, 等待用户, 其他开销.
- * "实际执行" (total - wait) is only shown in tooltip, not as a bar segment.
+ * Segments are: LLM, 等待用户, 其他开销.
+ * Tool time is folded into overhead; "实际执行" (total - wait) is tooltip-only.
  */
-export function buildTimingSegments(info: Pick<TimingInfo, "total" | "llm" | "tool" | "wait">): TimingSegment[] {
+export function buildTimingSegments(info: Pick<TimingInfo, "total" | "llm" | "wait">): TimingSegment[] {
   const pct = (v: number) => (info.total > 0 ? (v / info.total) * 100 : 0)
-  const overhead = Math.max(0, info.total - info.llm - info.tool - info.wait)
+  const overhead = Math.max(0, info.total - info.llm - info.wait)
   return [
     { key: "llm", label: "LLM", duration: info.llm, percent: pct(info.llm), width: pct(info.llm), color: "var(--syntax-property)" },
-    { key: "tool", label: "工具执行", duration: info.tool, percent: pct(info.tool), width: pct(info.tool), color: "var(--syntax-info)" },
     { key: "wait", label: "等待用户", duration: info.wait, percent: pct(info.wait), width: pct(info.wait), color: "var(--syntax-warning, #d2a106)" },
     { key: "overhead", label: "其他开销", duration: overhead, percent: pct(overhead), width: pct(overhead), color: "var(--syntax-muted, #888)" },
   ].filter((s) => s.duration > 0)

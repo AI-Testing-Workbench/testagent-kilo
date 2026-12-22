@@ -24,12 +24,14 @@ import { KiloNotifications } from "./KiloNotifications"
 import { WorkingIndicator } from "../shared/WorkingIndicator"
 import { QuestionDock } from "./QuestionDock"
 import { CloudLogo } from "../shared/CloudLogo"
+import { SandboxBrowserBanner } from "./SandboxBrowserBanner" // testagent_change
 import { Virtualizer, type VirtualizerHandle } from "virtua/solid"
 import { SuggestBar } from "./SuggestBar"
 import {
   activeUserMessageID as getActiveUserMessageID,
   messageTurns,
   queuedUserMessageIDs,
+  type MessageTurn,
 } from "../../context/session-queue"
 import type { QuestionRequest, SuggestionRequest } from "../../types/messages"
 import { PromptRail } from "./PromptRail"
@@ -41,6 +43,28 @@ import {
   type PromptRailEntry,
   type PromptRailItem,
 } from "./prompt-rail"
+
+// testagent_change start - detect synthetic user message turns (compaction/recovery)
+// Skip a turn when it has a text part with synthetic:true.
+// For such turns the like button should be tied to the nearest real user message.
+type SyntheticPart = { type: string; synthetic?: boolean }
+
+function isSynthetic(parts: SyntheticPart[]): boolean {
+  return parts.some((p) => p.type === "text" && p.synthetic)
+}
+
+function realUserMessageIDs(turns: MessageTurn[], getParts: (id: string) => SyntheticPart[]): Map<string, string> {
+  const map = new Map<string, string>()
+  let last: string | undefined
+  for (const turn of turns) {
+    const parts = getParts(turn.user.id)
+    const text = parts.some((p) => p.type === "text")
+    if (text && !isSynthetic(parts)) last = turn.user.id
+    if (last) map.set(turn.id, last)
+  }
+  return map
+}
+// testagent_change end
 
 interface MessageListProps {
   onSelectSession?: (id: string) => void
@@ -97,6 +121,10 @@ export const MessageList: Component<MessageListProps> = (props) => {
   const visibleTurns = createMemo(() => turns().filter((turn) => !queuedIDs().has(turn.user.id)))
   const queuedTurns = createMemo(() => turns().filter((turn) => queuedIDs().has(turn.user.id)))
   const indexes = createMemo(() => new Map(visibleTurns().map((turn, index) => [turn.id, index])))
+
+  // testagent_change start - map each turn to the nearest real user message ID
+  const realIDs = createMemo(() => realUserMessageIDs(turns(), session.getParts as (id: string) => SyntheticPart[]))
+  // testagent_change end
 
   const activeUserIndex = createMemo(() => {
     const active = activeUserID()
@@ -321,6 +349,8 @@ export const MessageList: Component<MessageListProps> = (props) => {
   return (
     <div class="message-list-container">
       <Show when={isEmpty()}>
+        {/* testagent_change - 沙箱下在首页顶部显示"打开沙箱浏览器"横幅 */}
+        <SandboxBrowserBanner />
         <div class="welcome-header">
           <AccountSwitcher class="account-switcher-welcome" />
           <KiloNotifications />
@@ -397,17 +427,45 @@ export const MessageList: Component<MessageListProps> = (props) => {
                     return index() > active
                   })
 
+                  /* testagent_change start - prior renderer had no archive read-only guard
                   return <VscodeSessionTurn turn={turn} queued={queued()} onForkMessage={props.onForkMessage} />
+                  testagent_change end */
+                  // testagent_change start - share the Local renderer while suppressing archive mutations
+                  return (
+                    <VscodeSessionTurn
+                      turn={turn}
+                      queued={queued()}
+                      readonly={props.readonly}
+                      onForkMessage={props.readonly ? undefined : props.onForkMessage}
+                      realUserMessageID={realIDs().get(turn.id)}
+                    />
+                  )
+                  // testagent_change end
                 }}
               </Virtualizer>
             </Show>
             <Show when={boundary()}>
               <RevertBanner />
             </Show>
+            {/* testagent_change start - queued turns use the same archive action guard
             <For each={queuedTurns()}>{(turn) => <VscodeSessionTurn turn={turn} queued />}</For>
+            testagent_change end */}
+            {/* testagent_change start - keep queued archive messages read-only */}
+            <For each={queuedTurns()}>
+              {(turn) => <VscodeSessionTurn turn={turn} queued readonly={props.readonly} realUserMessageID={realIDs().get(turn.id)} />}
+            </For>
+            {/* testagent_change end */}
             <WorkingIndicator />
+            {/* testagent_change start - archive questions/suggestions are historical, not live requests
             <For each={props.questions?.()}>{(req) => <QuestionDock request={req} />}</For>
             <For each={props.suggestions?.()}>{(req) => <SuggestBar request={req} />}</For>
+            testagent_change end */}
+            {/* testagent_change start - live request controls stay disabled in archive previews */}
+            <Show when={!props.readonly}>
+              <For each={props.questions?.()}>{(req) => <QuestionDock request={req} />}</For>
+              <For each={props.suggestions?.()}>{(req) => <SuggestBar request={req} />}</For>
+            </Show>
+            {/* testagent_change end */}
           </Show>
         </div>
       </div>

@@ -886,6 +886,30 @@ export const dict = {
   "session.empty": "Ingen sesjoner ennå. Klikk + for å starte en ny samtale.",
   "session.tab.local": "Lokal",
   "session.tab.cloud": "Sky",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Last opp til skyen",
+  "session.cloud.upload.append": "Legg til økt i skyen",
+  "session.cloud.upload.pending": "Laster opp...",
+  "session.cloud.upload.disabled": "Ikke tilgjengelig for dette arbeidsområdet",
+  "session.cloud.upload.success": "Økten er lastet opp til skyen",
+  "session.cloud.export.button": "Eksporter lokalt",
+  "session.cloud.export.pending": "Eksporterer...",
+  "session.cloud.fork.success": "Skyarkivet er overført til en ny lokal økt",
+  "cloud.archive.search": "Søk i skyarkiver...",
+  "cloud.archive.empty": "Ingen lokale skyarkiver funnet for dette repositoriet.",
+  "cloud.archive.listLoading": "Laster lokale skyarkiver...",
+  "cloud.archive.loading": "Laster arkiv...",
+  "cloud.archive.select": "Velg et arkiv for å vise det.",
+  "cloud.archive.preview": "Skrivebeskyttet arkivforhåndsvisning",
+  "cloud.archive.sessionId": "Økt {{id}}",
+  "cloud.archive.noMessages": "Dette arkivet har ingen samtalemeldinger.",
+  "cloud.archive.fork.button": "Overfør til lokal",
+  "cloud.archive.forking": "Overfører...",
+  "cloud.archive.fork.title": "Overfør arkiv til lokal",
+  "cloud.archive.fork.confirm": "Opprette en lokal økt fra {{name}}?",
+  "cloud.archive.fork.note": "Arkivet forblir uendret og kan overføres på nytt.",
+  "cloud.archive.fork.confirmButton": "Opprett lokal økt",
+  // testagent_change end
   "session.cloud.repoOnly": "Kun dette repositoriet",
   "session.cloud.import": "Importer fra skyen",
   "feedback.button": "Tilbakemelding & støtte",
@@ -1053,13 +1077,23 @@ export const dict = {
 
   "settings.browser.description":
     "Når aktivert kan AI-agenten samhandle med nettsider — navigere, klikke, skrive og ta skjermbilder. Et Chrome-vindu åpnes slik at du kan se agenten jobbe.",
+  "settings.browser.vscodeTools.title": "Bruk VS Codes innebygde nettleser",
+  "settings.browser.vscodeTools.description":
+    "La agenten arbeide i VS Codes egen nettleser. Ingen ekstra installasjon; sider åpnes i en redigeringsfane. Krever VS Code 1.110 eller nyere og Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Aktiver nettleserautomatisering",
-  "settings.browser.enable.description": "Registrer Playwright MCP-serveren med CLI-backend.",
+  "settings.browser.enable.description":
+    "Registrer Playwright MCP-serveren med CLI-backend. Slår av den innebygde nettleseren ovenfor.",
+  "settings.browser.playwrightOptions.title": "Playwright-alternativer",
   "settings.browser.systemChrome.title": "Bruk system-Chrome",
   "settings.browser.systemChrome.description":
     "Bruk den installerte Chrome-nettleseren i stedet for en separat Chromium-instans.",
   "settings.browser.headless.title": "Headless-modus",
   "settings.browser.headless.description": "Kjør i headless-modus (uten synlig nettleservindu).",
+  "settings.browser.cdpEndpoint.title": "Ekstern CDP-adresse",
+  "settings.browser.cdpEndpoint.description":
+    "Styr en eksisterende nettleser via Chrome DevTools-protokollen (f.eks. den delte Chrome på VNC-skrivebordet i sandkassen) i stedet for å starte en ny. La feltet stå tomt for å deaktivere.",
+  "settings.browser.cdp.title": "CDP-tilkoblingsinfo",
+  "settings.browser.cdp.notSet": "Ingen CDP-endepunkt oppdaget (kjører ikke i en sandkasse med nettleser aktivert).",
 
   "settings.language.description": 'Velg språket for Kilo Code-grensesnittet. "Auto" bruker VS Codes visningsspråk.',
   "settings.language.auto": "Auto (VS Code-språk)",
@@ -1274,7 +1308,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Aktiver øyeblikksbilder",
   "settings.checkpoints.enable.description": "Opprett kontrollpunkter før filredigeringer",
   "settings.context.autoCompaction.title": "Automatisk komprimering",
-  "settings.context.autoCompaction.description": "Når konteksten nærmer seg kapasitetsgrensen, sender eldre historikk (uten verktøy, uten systemprompter, media erstattet med plassholdere, verktøyutdata avkortet til 2000 tegn) til en dedikert komprimeringsagent for strukturert oppsummering, beholder de siste 2 samtalene og fortsetter automatisk økten",
+  "settings.context.autoCompaction.description":
+    "Når konteksten nærmer seg kapasitetsgrensen, sender eldre historikk (uten verktøy, uten systemprompter, media erstattet med plassholdere, verktøyutdata avkortet til 2000 tegn) til en dedikert komprimeringsagent for strukturert oppsummering, beholder de siste 2 samtalene og fortsetter automatisk økten",
   "settings.context.prune.title": "Fjern gamle utdata",
   "settings.context.prune.description": "Fjern gamle verktøyutdata under komprimering",
   "settings.context.watcherPatterns": "Filvakt-ignormønstre",

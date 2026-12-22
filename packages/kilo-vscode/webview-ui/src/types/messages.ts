@@ -6,9 +6,40 @@ import type { ProviderAuthAuthorization, ProviderAuthMethod } from "@kilocode/sd
 import type { PartBatch, PartUpdate } from "../../../src/shared/stream-messages"
 import type { EvalModelHistory, EvalRemoval, EvalReport } from "../../../src/shared/eval-suite"
 import type { AgentChoices, AgentReport, AgentView } from "../../../src/shared/eval-agent"
+// testagent_change start - centralize cloud request and response payloads in one contract module
+import type {
+  CloudHistoryExtensionMessage as CloudExtension,
+  RequestCloudArchiveForkMessage as CloudRequestFork,
+  RequestCloudArchiveListMessage as CloudRequestList,
+  RequestCloudArchiveMessage as CloudRequestRead,
+  RequestCloudExportMessage as CloudRequestExport,
+  RequestCloudUploadMessage as CloudRequestUpload,
+} from "./cloud-history"
+// testagent_change end
+import type {
+  MessageLikeResultMessage,
+  MessageLikeStateMessage,
+  RequestMessageLikeState,
+  ToggleMessageLikeRequest,
+} from "./message-like"
 // testagent_change start 增加sdt进度卡片
 import type { SdtFinishedMessage, SdtProgressMessage, SdtStartedMessage } from "./sdt"
-// testagent_change start 增加sdt进度卡片
+// testagent_change end
+
+// testagent_change start - define cloud wire messages for the message contract
+export type CloudHistoryExtensionMessage = CloudExtension
+export type RequestCloudArchiveListMessage = CloudRequestList & { type: "requestCloudArchiveList" }
+export type RequestCloudArchiveMessage = CloudRequestRead & { type: "requestCloudArchive" }
+export type RequestCloudArchiveForkMessage = CloudRequestFork & { type: "requestCloudArchiveFork" }
+export type RequestCloudUploadMessage = CloudRequestUpload & { type: "requestCloudUpload" }
+export type RequestCloudExportMessage = CloudRequestExport & { type: "requestCloudExport" }
+export type CloudHistoryWebviewMessage =
+  | RequestCloudArchiveListMessage
+  | RequestCloudArchiveMessage
+  | RequestCloudArchiveForkMessage
+  | RequestCloudUploadMessage
+  | RequestCloudExportMessage
+// testagent_change end
 
 // Connection states
 export type ConnectionState = "connecting" | "connected" | "disconnected" | "error"
@@ -131,7 +162,7 @@ export interface Message {
   content?: string
   parts?: Part[]
   createdAt: string
-  time?: { created: number; completed?: number; llm?: number }
+  time?: { created: number; completed?: number; llm?: number; permissionWait?: number }
   agent?: string
   model?: { providerID: string; modelID: string }
   providerID?: string
@@ -209,6 +240,7 @@ export interface PermissionRequest {
   }
   message?: string
   tool?: { messageID: string; callID: string }
+  userMessageID?: string
 }
 
 // Todo item
@@ -249,6 +281,7 @@ export interface QuestionRequest {
     messageID: string
     callID: string
   }
+  userMessageID?: string
 }
 
 export interface SuggestionAction {
@@ -658,6 +691,14 @@ export interface SessionUpdatedMessage {
   session: SessionInfo
 }
 
+// testagent_change start - complete the SSE session info message contract
+export interface SessionInfoMessage {
+  type: "sessionInfo"
+  sessionID?: string
+  message: string
+}
+// testagent_change end
+
 export interface SessionDeletedMessage {
   type: "sessionDeleted"
   sessionID: string
@@ -726,9 +767,20 @@ export interface OpenCloudSessionMessage {
   sessionId: string
 }
 
+// testagent_change - cross-window handoff: focus a backend session by id.
+export interface OpenSessionMessage {
+  type: "openSession"
+  sessionID: string
+}
+
 export interface ActionMessage {
   type: "action"
   action: string
+  // testagent_change start - optional values for direct agent/model selection
+  agent?: string
+  providerID?: string
+  modelID?: string
+  // testagent_change end
 }
 
 export interface SetChatBoxMessage {
@@ -950,6 +1002,16 @@ export interface BrowserSettings {
   enabled: boolean
   useSystemChrome: boolean
   headless: boolean
+  /** VS Code's integrated browser tools. Exclusive with Playwright: only one backend may be on. */
+  vscodeBrowserTools: boolean
+  /** User-configured remote CDP endpoint the agent should drive instead of launching a browser. */
+  cdpEndpoint: string
+  /** Value of the TESTAGENT_CDP_ENDPOINT env var injected by the sandbox image (read-only). */
+  cdpEndpointEnv: string
+  /** Value of the TESTAGENT_CDP_EXTERNAL env var injected by the sandbox image (read-only). */
+  cdpExternalEnv: string
+  /** Value of the TESTAGENT_VNC_URL env var injected by the sandbox image (read-only). */
+  vncUrl: string
 }
 
 export interface BrowserSettingsLoadedMessage {
@@ -1751,12 +1813,18 @@ export type ExtensionMessage =
   | SessionCreatedMessage
   | SessionForkedMessage
   | SessionUpdatedMessage
+  // testagent_change start - expose SSE session status to the webview message contract
+  | SessionInfoMessage
+  // testagent_change end
   | SessionDeletedMessage
   | MessageRemovedMessage
   | MessagesLoadedMessage
   | MessageCreatedMessage
   | SessionsLoadedMessage
   | CloudSessionsLoadedMessage
+  // testagent_change start - keep cloud history responses in the extension message union
+  | CloudHistoryExtensionMessage
+  // testagent_change end
   | GitRemoteUrlLoadedMessage
   | ActionMessage
   | ProfileDataMessage
@@ -1784,6 +1852,8 @@ export type ExtensionMessage =
   | SuggestionErrorMessage
   | BrowserSettingsLoadedMessage
   | ChatTipsLoadedMessage
+  | MessageLikeStateMessage
+  | MessageLikeResultMessage
   | ClaudeCompatSettingLoadedMessage
   | GitInstalledResultMessage
   | ConfigLoadedMessage
@@ -1815,6 +1885,7 @@ export type ExtensionMessage =
   | CloudSessionImportedMessage
   | CloudSessionImportFailedMessage
   | OpenCloudSessionMessage
+  | OpenSessionMessage
   | AgentManagerBranchesMessage
   | AgentManagerExternalWorktreesMessage
   | AgentManagerImportResultMessage
@@ -1842,6 +1913,8 @@ export type ExtensionMessage =
       envVars: {
         system: Record<string, { key: string; value: string }>
         custom: Record<string, { key: string; value: string }>
+        // testagent_change - 从远程接口获取的环境变量
+        remote: Record<string, { key: string; value: string }>
       }
     }
   | DiffViewerDiffsMessage
@@ -1902,6 +1975,7 @@ export type ExtensionMessage =
   | { type: "evalBatchLoaded"; token: string; batch?: EvalBatch; message?: string }
   | EvalScanLoadedMessage // testagent_change
   | EvalScansLoadedMessage // testagent_change
+  | PsBashDownloadResultMessage // testagent_change
 // testagent_change start - testflow messages
 // (extension→webview dedicated message types are no longer used; testflow
 //  renders via standard messageCreated / partUpdated events on the SSE pipeline)
@@ -1937,6 +2011,8 @@ export interface AbortRequest {
   sessionID: string
   queuedMessageIDs?: string[]
   reason?: "completed" | "user_abort" | "error"
+  // testagent_change - 取消范围：默认 "session"；"tree" 用于停止 subagent 及其子会话
+  scope?: "session" | "tree"
 }
 
 export interface RevertSessionRequest {
@@ -1969,6 +2045,7 @@ export interface PermissionResponseRequest {
   response: "once" | "always" | "reject"
   approvedAlways: string[]
   deniedAlways: string[]
+  messageID?: string
 }
 
 export interface CreateSessionRequest {
@@ -1985,6 +2062,9 @@ export interface LoadMessagesRequest {
   mode?: MessageLoadMode
   before?: string
   limit?: number
+  /** First load of this session: the webview shows a spinner until the
+   * response arrives, so the extension must not throttle-drop it. */
+  firstLoad?: boolean
 }
 
 export interface LoadSessionsRequest {
@@ -1998,13 +2078,13 @@ export interface RequestCloudSessionsMessage {
   gitUrl?: string
 }
 
-export interface RequestGitRemoteUrlMessage {
-  type: "requestGitRemoteUrl"
-}
-
 export interface RequestCloudSessionDataMessage {
   type: "requestCloudSessionData"
   sessionId: string
+}
+
+export interface RequestGitRemoteUrlMessage {
+  type: "requestGitRemoteUrl"
 }
 
 export interface ImportAndSendMessage {
@@ -2072,6 +2152,19 @@ export interface SetOrganizationRequest {
 export interface WebviewReadyRequest {
   type: "webviewReady"
 }
+
+// testagent_change start - white-screen self-diagnostics
+export interface WebviewCrashMessage {
+  type: "webviewCrash"
+  source: string
+  message: string
+  stack?: string
+}
+
+export interface ReloadWebviewRequest {
+  type: "reloadWebview"
+}
+// testagent_change end
 
 export interface RequestProvidersMessage {
   type: "requestProviders"
@@ -2677,6 +2770,7 @@ export interface QuestionReplyRequest {
   requestID: string
   sessionID?: string
   answers: string[][]
+  messageID?: string
 }
 
 export interface QuestionRejectRequest {
@@ -2763,6 +2857,11 @@ export interface RequestTimelineSettingMessage {
 
 export interface RequestBrowserSettingsMessage {
   type: "requestBrowserSettings"
+}
+
+// testagent_change - 在 tscode 内置 Simple Browser 中打开沙箱 VNC 桌面
+export interface OpenSandboxBrowserMessage {
+  type: "openSandboxBrowser"
 }
 
 // Chat tip (configured via `testagent.new.chatTips`)
@@ -2862,6 +2961,18 @@ export interface GetAvailableTerminalsMessage {
 export interface AvailableTerminalsResultMessage {
   type: "availableTerminalsResult"
   terminals: AvailableTerminalInfo[]
+  platform?: string
+}
+
+export interface DownloadPsBashMessage {
+  type: "downloadPsBash"
+}
+
+export interface PsBashDownloadResultMessage {
+  type: "psBashDownloadResult"
+  ok: boolean
+  path?: string
+  error?: string
 }
 // testagent_change end
 
@@ -3482,6 +3593,9 @@ export type WebviewMessage =
   | LoadMessagesRequest
   | LoadSessionsRequest
   | RequestCloudSessionsMessage
+  // testagent_change start - keep local archive actions in the webview message union
+  | CloudHistoryWebviewMessage
+  // testagent_change end
   | RequestGitRemoteUrlMessage
   | LoginRequest
   | LogoutRequest
@@ -3527,6 +3641,10 @@ export type WebviewMessage =
   | CancelLoginRequest
   | SetOrganizationRequest
   | WebviewReadyRequest
+  // testagent_change start - white-screen self-diagnostics
+  | WebviewCrashMessage
+  | ReloadWebviewRequest
+  // testagent_change end
   | RequestProvidersMessage
   | CompactRequest
   | RequestAgentsMessage
@@ -3560,9 +3678,12 @@ export type WebviewMessage =
   | UpdateSettingRequest
   | RequestTimelineSettingMessage
   | RequestBrowserSettingsMessage
+  | OpenSandboxBrowserMessage // testagent_change - 打开沙箱浏览器
   | RequestChatTipsMessage
   | ChatTipActionMessage
   | ChatTipReadManyMessage
+  | RequestMessageLikeState
+  | ToggleMessageLikeRequest
   | RequestClaudeCompatSettingMessage
   | RequestConfigMessage
   | RequestGlobalConfigMessage
@@ -3679,6 +3800,7 @@ export type WebviewMessage =
   | ReloadMcpRequest // testagent_change
   | ResolveShellPathMessage
   | GetAvailableTerminalsMessage // testagent_change
+  | DownloadPsBashMessage // testagent_change
   | GetRuntimeRequest // testagent_change
   | ChangeRuntimeRequest // testagent_change
   | RequestMemorySettingsMessage // testagent_change

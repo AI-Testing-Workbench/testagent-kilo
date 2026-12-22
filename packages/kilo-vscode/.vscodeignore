@@ -35,3 +35,6 @@ AGENTS.md
 # testagent_change start - Include node-notifier vendor for system notifications
 !node_modules/node-notifier/**
 # testagent_change end
+
+# testagent_change - ps-bash is downloaded on demand into ~/.psbash/ps-bash, never shipped in the VSIX
+resources/**

@@ -894,6 +894,30 @@ export const dict = {
   "session.empty": "Noch keine Sitzungen. Klicke + um eine neue Unterhaltung zu starten.",
   "session.tab.local": "Lokal",
   "session.tab.cloud": "Cloud",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "In die Cloud hochladen",
+  "session.cloud.upload.append": "Sitzung an die Cloud anhängen",
+  "session.cloud.upload.pending": "Wird hochgeladen...",
+  "session.cloud.upload.disabled": "Für diesen Arbeitsbereich nicht verfügbar",
+  "session.cloud.upload.success": "Sitzung in die Cloud hochgeladen",
+  "session.cloud.export.button": "Lokal exportieren",
+  "session.cloud.export.pending": "Wird exportiert...",
+  "session.cloud.fork.success": "Cloud-Archiv in eine neue lokale Sitzung migriert",
+  "cloud.archive.search": "Cloud-Archive durchsuchen...",
+  "cloud.archive.empty": "Keine lokalen Cloud-Archive für dieses Repository gefunden.",
+  "cloud.archive.listLoading": "Lokale Cloud-Archive werden geladen...",
+  "cloud.archive.loading": "Archiv wird geladen...",
+  "cloud.archive.select": "Wähle ein Archiv zur Anzeige aus.",
+  "cloud.archive.preview": "Schreibgeschützte Archivvorschau",
+  "cloud.archive.sessionId": "Sitzung {{id}}",
+  "cloud.archive.noMessages": "Dieses Archiv enthält keine Gesprächsnachrichten.",
+  "cloud.archive.fork.button": "Lokal migrieren",
+  "cloud.archive.forking": "Wird migriert...",
+  "cloud.archive.fork.title": "Archiv lokal migrieren",
+  "cloud.archive.fork.confirm": "Eine lokale Sitzung aus {{name}} erstellen?",
+  "cloud.archive.fork.note": "Das Archiv bleibt unverändert und kann erneut migriert werden.",
+  "cloud.archive.fork.confirmButton": "Lokale Sitzung erstellen",
+  // testagent_change end
   "session.cloud.repoOnly": "Nur dieses Repository",
   "session.cloud.import": "Aus der Cloud importieren",
   "feedback.button": "Feedback & Support",
@@ -1065,13 +1089,23 @@ export const dict = {
 
   "settings.browser.description":
     "Wenn aktiviert, kann der KI-Agent mit Webseiten interagieren — navigieren, klicken, tippen und Screenshots erstellen. Ein Chrome-Fenster wird geöffnet, damit Sie dem Agenten bei der Arbeit zusehen können.",
+  "settings.browser.vscodeTools.title": "Integrierten Browser von VS Code verwenden",
+  "settings.browser.vscodeTools.description":
+    "Den Agent im eigenen Browser von VS Code arbeiten lassen. Keine zusätzliche Installation; Seiten öffnen sich in einem Editor-Tab. Erfordert VS Code 1.110 oder neuer und die Einstellung Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Browser-Automatisierung aktivieren",
-  "settings.browser.enable.description": "Den Playwright-MCP-Server beim CLI-Backend registrieren.",
+  "settings.browser.enable.description":
+    "Den Playwright-MCP-Server beim CLI-Backend registrieren. Schaltet den integrierten Browser oben aus.",
+  "settings.browser.playwrightOptions.title": "Playwright-Optionen",
   "settings.browser.systemChrome.title": "System-Chrome verwenden",
   "settings.browser.systemChrome.description":
     "Verwenden Sie Ihren installierten Chrome-Browser anstelle einer separaten Chromium-Instanz.",
   "settings.browser.headless.title": "Headless-Modus",
   "settings.browser.headless.description": "Im Headless-Modus ausführen (kein sichtbares Browserfenster).",
+  "settings.browser.cdpEndpoint.title": "Remote-CDP-Adresse",
+  "settings.browser.cdpEndpoint.description":
+    "Eine vorhandene Browserinstanz über das Chrome DevTools Protocol steuern (z. B. das geteilte Chrome auf dem VNC-Desktop der Sandbox), statt einen neuen Browser zu starten. Leer lassen zum Deaktivieren.",
+  "settings.browser.cdp.title": "CDP-Verbindungsinfo",
+  "settings.browser.cdp.notSet": "Kein CDP-Endpunkt erkannt (keine Sandbox mit aktiviertem Browser).",
 
   "settings.language.description":
     'Wählen Sie die Sprache für die Kilo Code Oberfläche. „Auto" verwendet die VS Code Anzeigesprache.',
@@ -1298,7 +1332,8 @@ export const dict = {
   "settings.checkpoints.enable.description":
     "Prüfpunkte vor Dateibearbeitungen erstellen, um vorherige Zustände wiederherstellen zu können",
   "settings.context.autoCompaction.title": "Automatische Komprimierung",
-  "settings.context.autoCompaction.description": "Wenn der Kontext sich der Kapazitätsgrenze nähert, sendet den älteren Verlauf (keine Tools, keine System-Prompts, Medien durch Platzhalter ersetzt, Tool-Ausgaben auf 2000 Zeichen gekürzt) an einen speziellen Komprimierungsagenten zur strukturierten Zusammenfassung, behält die letzten 2 Gesprächsrunden und setzt die Sitzung automatisch fort",
+  "settings.context.autoCompaction.description":
+    "Wenn der Kontext sich der Kapazitätsgrenze nähert, sendet den älteren Verlauf (keine Tools, keine System-Prompts, Medien durch Platzhalter ersetzt, Tool-Ausgaben auf 2000 Zeichen gekürzt) an einen speziellen Komprimierungsagenten zur strukturierten Zusammenfassung, behält die letzten 2 Gesprächsrunden und setzt die Sitzung automatisch fort",
   "settings.context.prune.title": "Alte Ausgaben bereinigen",
   "settings.context.prune.description": "Alte Werkzeugausgaben während der Komprimierung entfernen",
   "settings.context.watcherPatterns": "Datei-Watcher-Ignorierungsmuster",

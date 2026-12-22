@@ -12,6 +12,7 @@ import { Dynamic } from "solid-js/web"
 import { Part, PART_MAPPING, ToolRegistry } from "@kilocode/kilo-ui/message-part"
 import { BasicTool } from "@kilocode/kilo-ui/basic-tool"
 import { Markdown } from "@kilocode/kilo-ui/markdown"
+import { Tooltip } from "@kilocode/kilo-ui/tooltip"
 import type {
   AssistantMessage as SDKAssistantMessage,
   Part as SDKPart,
@@ -23,6 +24,9 @@ import { useDialog } from "@kilocode/kilo-ui/context/dialog"
 import { useSession } from "../../context/session"
 import { useLanguage } from "../../context/language"
 import { useConfig } from "../../context/config"
+import { useServer } from "../../context/server"
+import { useVSCode } from "../../context/vscode"
+import { useWorktreeMode } from "../../context/worktree-mode"
 import { QuestionDock } from "./QuestionDock"
 import { SuggestBar } from "./SuggestBar"
 import { ReplayRunDialog } from "./ReplayRunDialog"
@@ -111,7 +115,9 @@ function matchToolRequest<T extends { tool?: { callID: string; messageID: string
 
 interface AssistantMessageProps {
   message: SDKAssistantMessage
+  readonly?: boolean
   showAssistantCopyPartID?: string | null
+  userMessageID?: string
 }
 
 function TodoToolCard(props: { part: ToolPart }) {
@@ -237,7 +243,7 @@ function TestflowToolCard(props: { part: ToolPart }) {
 // ---------------------------------------------------------------------------
 
 type TestflowResultInput = {
-  kind: "init" | "new" | "list" | "switch" | "validate" | "config-update" | "error" | "help"
+  kind: "init" | "new" | "list" | "switch" | "validate" | "config-update" | "branch" | "stages" | "error" | "help"
   [k: string]: unknown
 }
 
@@ -315,11 +321,78 @@ function buildResultMarkdown(kind: string, payload: Record<string, unknown>): st
     if (filesUpdated > 0) parts.push(`📄 更新文件: ${filesUpdated} 个`)
     return parts.join("\n")
   }
+  if (kind === "branch") {
+    return renderBranchResult(payload)
+  }
   if (kind === "help") {
     return `${String(payload.text ?? "")}`
   }
   // kind === "error"
   return `❌ **${String(payload.command ?? "命令")} 执行失败**\n\n\`\`\`\n${String(payload.error ?? "")}\n\`\`\``
+}
+
+// branch 命令族的 result 渲染（list 为各 branch 的阶段概览，其余为新绑定回执）
+type BranchStageSummary = {
+  stage_id: string
+  stage_status: string
+  execute_start_time: string | null
+  execute_end_time: string | null
+  execute_command: string | null
+}
+
+type BranchSummary = {
+  branch: string
+  created_at: string
+  current_stage: string | null
+  process_status: string
+  stages: BranchStageSummary[]
+}
+
+function renderBranchList(taskName: string, branches: BranchSummary[]): string {
+  if (branches.length === 0) {
+    return `任务 \`${taskName}\` 还没有 branch（任务可能尚未登记到项目库）`
+  }
+  // 裁掉年份（`MM-DD HH:mm:ss`），完整时刻保留在 JSON 输出里
+  const clock = (s: string | null) => (s ? s.slice(5) : "")
+  // 超长文本截断到 max 字符并加省略号
+  const fit = (s: string | null | undefined, max = 500) =>
+    s ? (s.length > max ? `${s.slice(0, max)}…` : s) : ""
+  const stageLine = (s: BranchStageSummary): string => {
+    const span =
+      s.execute_start_time && s.execute_end_time
+        ? ` · ${clock(s.execute_start_time)} → ${clock(s.execute_end_time)}`
+        : s.execute_start_time
+          ? ` · ${clock(s.execute_start_time)} 起`
+          : " · 未执行"
+    const cmd = s.execute_command ? ` · 命令 \`${fit(s.execute_command)}\`` : ""
+    return ` \`${s.stage_id}\` · \`${s.stage_status}\`${span}${cmd}`
+  }
+  const blocks = branches.map((b) => {
+    const current = b.current_stage ? `\`${b.current_stage}\`` : "——"
+    const stages = b.stages.length
+      ? b.stages.map(stageLine).join("\n")
+      : " _暂无阶段记录_"
+    return `**${b.branch}** · 状态 \`${b.process_status}\` · 当前阶段 ${current}\n${stages}`
+  })
+  return `任务 \`${taskName}\` 共 **${branches.length}** 个 branch\n${blocks.join("\n\n")}`
+}
+
+function renderBranchResult(payload: Record<string, unknown>): string {
+  const taskName = String(payload.taskName ?? "")
+  const action = String(payload.action ?? "")
+  if (action === "list") {
+    const branches = Array.isArray(payload.branches) ? (payload.branches as BranchSummary[]) : []
+    return renderBranchList(taskName, branches)
+  }
+  const branch = String(payload.branch ?? "")
+  if (action === "fork") {
+    const source = String(payload.source ?? "")
+    return `任务 \`${taskName}\` 的 branch \`${source}\` 已复制为 \`${branch}\``
+  }
+  if (action === "new") {
+    return `任务 \`${taskName}\` 已新建 branch \`${branch}\``
+  }
+  return `任务 \`${taskName}\` 已切换到 branch \`${branch}\``
 }
 
 function buildResultStatusClass(kind: string): string {
@@ -336,6 +409,8 @@ const TestflowResultCard: Component<{ input: TestflowResultInput; output: string
       case "new": return "创建测试任务"
       case "list": return "任务列表"
       case "switch": return "切换默认任务"
+      case "branch": return "执行分支"
+      case "stages": return "阶段列表"
       case "validate": return "校验流程配置"
       case "config-update": return "更新项目配置"
       case "error": return "命令执行失败"
@@ -372,9 +447,78 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
   const language = useLanguage()
   const { config } = useConfig()
   const dialog = useDialog()
+  const server = useServer()
+  const vscode = useVSCode()
+  const worktreeMode = useWorktreeMode()
+  const [liked, setLiked] = createSignal(false)
+  const [loaded, setLoaded] = createSignal(false)
+  const [pending, setPending] = createSignal(false)
+  const [err, setErr] = createSignal<string>()
+
+  const unsubscribe = vscode.onMessage((message) => {
+    if (message.type !== "messageLikeState" && message.type !== "messageLikeResult") return
+    if (message.messageID !== props.message.id) return
+    if (message.type === "messageLikeState") {
+      setLiked(message.liked)
+      setLoaded(true)
+      return
+    }
+    setPending(false)
+    setLiked(message.liked)
+    setLoaded(true)
+    setErr(message.error)
+  })
+  onCleanup(unsubscribe)
+  vscode.postMessage({ type: "requestMessageLikeState", messageID: props.message.id })
+
+  const toggle = () => {
+    const userId = server.userId()
+    if (!userId || !loaded() || pending()) return
+    const next = !liked()
+    setPending(true)
+    setErr(undefined)
+    vscode.postMessage({
+      type: "toggleMessageLike",
+      userId,
+      messageID: props.message.id,
+      userMessageID: props.userMessageID ?? "",
+      sessionID: props.message.sessionID,
+      liked: next,
+    })
+  }
+
+  const assistantActions = () => (
+    <Show when={props.message.time?.completed && !props.readonly && !worktreeMode}>
+      <Tooltip value={err() ?? (liked() ? "取消点赞" : "点赞")} placement="right" gutter={4}>
+        <button
+          data-component="icon-button"
+          data-icon="assistant-like"
+          data-size="normal"
+          data-variant="ghost"
+          data-slot="assistant-like"
+          data-liked={liked() ? "" : undefined}
+          disabled={!server.userId() || !loaded() || pending()}
+          aria-label={liked() ? "取消点赞" : "点赞"}
+          aria-pressed={liked()}
+          onClick={toggle}
+        >
+          <svg data-slot="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M7.5 10.5H4.75A1.75 1.75 0 0 0 3 12.25v6A1.75 1.75 0 0 0 4.75 20h2.5m.25-9.5 4.1-7.1a1.5 1.5 0 0 1 2.8.8v4.3h4.1a2 2 0 0 1 1.95 2.45l-1.6 7A2.5 2.5 0 0 1 16.4 20H7.5V10.5Zm0 0V20"
+              fill={liked() ? "currentColor" : "none"}
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </Tooltip>
+    </Show>
+  )
 
   const steps = createMemo(() => groupSteps(data.store.part?.[props.message.id] as SDKPart[] | undefined))
-  const canReplay = () => session.status() === "idle" && !session.revert()
+  const canReplay = () => !props.readonly && session.status() === "idle" && !session.revert()
   const enabled = () => config().experimental?.replay === true
   const [open, setOpen] = createSignal<string>()
   const prompt = createMemo(() =>
@@ -493,10 +637,16 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
             part.type === "tool" && UPSTREAM_SUPPRESSED_TOOLS.has((part as SDKPart & { tool: string }).tool)
 
           // Active question tool parts render the interactive QuestionDock inline
-          const activeQuestion = createMemo(() => matchToolRequest(part, "question", session.questions()))
+          // testagent_change start - archived tool calls are history, not live question/suggestion prompts
+          const activeQuestion = createMemo(() =>
+            props.readonly ? undefined : matchToolRequest(part, "question", session.questions()),
+          )
 
           // Active suggestion tool parts render the interactive SuggestBar inline
-          const activeSuggestion = createMemo(() => matchToolRequest(part, "suggest", session.suggestions()))
+          const activeSuggestion = createMemo(() =>
+            props.readonly ? undefined : matchToolRequest(part, "suggest", session.suggestions()),
+          )
+          // testagent_change end
 
           // testagent_change: shell timeout renders the tool part with a yellow warning variant
           const isTimedOut = createMemo(() => {
@@ -542,6 +692,7 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
                                   part={part}
                                   message={props.message as SDKMessage}
                                   showAssistantCopyPartID={props.showAssistantCopyPartID}
+                                  assistantActions={assistantActions()}
                                   animate={
                                     part.type === "tool" &&
                                     ((part as unknown as ToolPart).state?.status === "pending" ||

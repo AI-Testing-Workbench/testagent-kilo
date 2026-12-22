@@ -1,7 +1,7 @@
 // testagent_change - new file
 /**
- * Hook: 当用户在输入框中输入 /sdt-run 时，自动查询任务的阶段列表，
- * 并弹出下拉选择框让用户选择阶段。选择后回填到输入框。
+ * Hook: 当用户在输入框中输入 /sdt-run（或 /sdt-yolo-run）时，自动查询任务的阶段列表，
+ * 并弹出下拉选择框让用户选择阶段。选择后回填到输入框（保持用户敲的命令名）。
  */
 
 import { createEffect, createSignal, onCleanup } from "solid-js"
@@ -52,11 +52,11 @@ export interface SdtStages {
   cancelPending: () => void // testagent_change - add cancelPending to SdtStages
 }
 
-/** 匹配以 /sdt-run 开头的文本 */
-const SDT_RUN_PATTERN = /^\/sdt-run\s*/
+/** 匹配以 /sdt-run 或 /sdt-yolo-run 开头的文本（捕获命令名，命令后须为空白或结尾） */
+const SDT_RUN_PATTERN = /^\/(sdt-run|sdt-yolo-run)(?:\s|$)/
 
 /**
- * Hook: 当用户在输入框中输入 /sdt-run 时，自动查询任务的阶段列表，
+ * Hook: 当用户在输入框中输入 /sdt-run（或 /sdt-yolo-run）时，自动查询任务的阶段列表，
  * 并弹出下拉选择框让用户选择阶段。选择后回填到输入框。
  */
 export function useSdtStages(vscode: VSCodeContext, sessionID?: () => string | undefined): SdtStages {
@@ -149,14 +149,17 @@ export function useSdtStages(vscode: VSCodeContext, sessionID?: () => string | u
   }
   // testagent_change end
 
-  /** 选择某个阶段后，将输入框内容替换为 /sdt-run <stage_id> */
+  // 用户当前输入的 sdt run 类命令名（回填时保持用户敲的命令，不写死 /sdt-run）
+  let runCmd = "sdt-run"
+
+  /** 选择某个阶段后，将输入框内容替换为 /<runCmd> <stage_id> */
   const selectStage = (
     stage: StageOption,
     textarea: HTMLTextAreaElement,
     setText: (text: string) => void,
     onSelect?: () => void,
   ) => {
-    const text = `/sdt-run ${stage.stage_id}`
+    const text = `/${runCmd} ${stage.stage_id}`
     textarea.value = text
     setText(text)
 
@@ -169,16 +172,18 @@ export function useSdtStages(vscode: VSCodeContext, sessionID?: () => string | u
   }
 
   const onInput = (val: string, _cursor: number) => {
-    // 仅当 /sdt-run 后面没有参数时（刚选择命令/刚输入完），才触发下拉列表
-    if (SDT_RUN_PATTERN.test(val)) {
-      const rest = val.trim().slice('/sdt-run'.length).trim()
+    // 仅当 /sdt-run（或 /sdt-yolo-run）后面没有参数时（刚选择命令/刚输入完），才触发下拉列表
+    const m = SDT_RUN_PATTERN.exec(val)
+    if (m) {
+      runCmd = m[1] as typeof runCmd
+      const rest = val.trim().slice(m[1].length + 1).trim()
       if (rest.length > 0) {
         // 已经有阶段参数了（用户已选择了一个 stage 或在手动输入），关闭下拉框
         if (showStages()) closeStages()
         return
       }
 
-      // 首次检测到 /sdt-run 且无参数时请求阶段列表
+      // 首次检测到命令且无参数时请求阶段列表
       if (stagesResults().length === 0 && !loading()) {
         setShowStages(true)
         requestStages()

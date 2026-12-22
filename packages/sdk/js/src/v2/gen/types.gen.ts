@@ -171,6 +171,7 @@ export type PermissionRequest = {
     messageID: string
     callID: string
   }
+  userMessageID?: string
 }
 
 export type SnapshotFileDiff = {
@@ -283,6 +284,7 @@ export type QuestionRequest = {
    */
   questions: Array<QuestionInfo>
   tool?: QuestionTool
+  userMessageID?: string
 }
 
 export type QuestionAnswer = Array<string>
@@ -4025,6 +4027,63 @@ export type TestagentYoloSetResponses = {
 }
 
 export type TestagentYoloSetResponse = TestagentYoloSetResponses[keyof TestagentYoloSetResponses]
+
+export type TestagentQuestionPolicyClearData = {
+  body?: {
+    sessionID: string
+  }
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/testagent/question-policy"
+}
+
+export type TestagentQuestionPolicyClearResponses = {
+  /**
+   * Question policy cleared successfully
+   */
+  200: boolean
+}
+
+export type TestagentQuestionPolicyClearResponse =
+  TestagentQuestionPolicyClearResponses[keyof TestagentQuestionPolicyClearResponses]
+
+export type TestagentQuestionPolicySetData = {
+  body?: {
+    sessionID: string
+    entries?: Array<{
+      id: string
+      header?: string
+      question?: string
+      answer: string
+      note?: string
+    }>
+    answerModel?: {
+      providerID: string
+      modelID: string
+    }
+  }
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/testagent/question-policy"
+}
+
+export type TestagentQuestionPolicySetResponses = {
+  /**
+   * Question policy set successfully
+   */
+  200: {
+    applied: boolean
+  }
+}
+
+export type TestagentQuestionPolicySetResponse =
+  TestagentQuestionPolicySetResponses[keyof TestagentQuestionPolicySetResponses]
 
 export type TestagentServerAuthData = {
   body?: never

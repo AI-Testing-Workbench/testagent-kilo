@@ -883,6 +883,30 @@ export const dict = {
   "session.empty": "Nenhuma sessão ainda. Clique + para iniciar uma nova conversa.",
   "session.tab.local": "Local",
   "session.tab.cloud": "Nuvem",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Enviar para a nuvem",
+  "session.cloud.upload.append": "Adicionar sessão à nuvem",
+  "session.cloud.upload.pending": "Enviando...",
+  "session.cloud.upload.disabled": "Indisponível para este workspace",
+  "session.cloud.upload.success": "Sessão enviada para a nuvem",
+  "session.cloud.export.button": "Exportar localmente",
+  "session.cloud.export.pending": "Exportando...",
+  "session.cloud.fork.success": "Arquivo da nuvem migrado para uma nova sessão local",
+  "cloud.archive.search": "Pesquisar arquivos da nuvem...",
+  "cloud.archive.empty": "Nenhum arquivo local da nuvem encontrado para este repositório.",
+  "cloud.archive.listLoading": "Carregando arquivos locais da nuvem...",
+  "cloud.archive.loading": "Carregando arquivo...",
+  "cloud.archive.select": "Selecione um arquivo para visualizá-lo.",
+  "cloud.archive.preview": "Visualização do arquivo somente leitura",
+  "cloud.archive.sessionId": "Sessão {{id}}",
+  "cloud.archive.noMessages": "Este arquivo não contém mensagens de conversa.",
+  "cloud.archive.fork.button": "Migrar para Local",
+  "cloud.archive.forking": "Migrando...",
+  "cloud.archive.fork.title": "Migrar arquivo para Local",
+  "cloud.archive.fork.confirm": "Criar uma sessão local a partir de {{name}}?",
+  "cloud.archive.fork.note": "O arquivo original será mantido e poderá ser migrado novamente.",
+  "cloud.archive.fork.confirmButton": "Criar sessão local",
+  // testagent_change end
   "session.cloud.repoOnly": "Apenas este repositório",
   "session.cloud.import": "Importar da nuvem",
   "feedback.button": "Feedback e suporte",
@@ -1054,13 +1078,23 @@ export const dict = {
 
   "settings.browser.description":
     "Quando ativado, o agente de IA pode interagir com páginas da web — navegar, clicar, digitar e capturar telas. Uma janela do Chrome será aberta para que você possa acompanhar o trabalho do agente.",
+  "settings.browser.vscodeTools.title": "Usar o Navegador Integrado do VS Code",
+  "settings.browser.vscodeTools.description":
+    "Permita que o agente trabalhe no navegador do próprio VS Code. Sem instalação extra; as páginas abrem em uma aba do editor. Requer VS Code 1.110 ou superior e a configuração Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Ativar Automação do Navegador",
-  "settings.browser.enable.description": "Registrar o servidor Playwright MCP no backend CLI.",
+  "settings.browser.enable.description":
+    "Registrar o servidor Playwright MCP no backend CLI. Desativa o navegador integrado acima.",
+  "settings.browser.playwrightOptions.title": "Opções do Playwright",
   "settings.browser.systemChrome.title": "Usar Chrome do Sistema",
   "settings.browser.systemChrome.description":
     "Usar o navegador Chrome instalado em vez de uma instância separada do Chromium.",
   "settings.browser.headless.title": "Modo Headless",
   "settings.browser.headless.description": "Executar em modo headless (sem janela do navegador visível).",
+  "settings.browser.cdpEndpoint.title": "Endereço CDP remoto",
+  "settings.browser.cdpEndpoint.description":
+    "Controle um navegador existente pelo protocolo Chrome DevTools (ex.: o Chrome compartilhado na área de trabalho VNC do sandbox) em vez de iniciar um novo. Deixe vazio para desativar.",
+  "settings.browser.cdp.title": "Informações de conexão CDP",
+  "settings.browser.cdp.notSet": "Nenhum endpoint CDP detectado (não está em um sandbox com navegador habilitado).",
 
   "settings.language.description":
     'Escolha o idioma da interface do Kilo Code. "Auto" usa o idioma de exibição do VS Code.',
@@ -1286,7 +1320,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Ativar snapshots",
   "settings.checkpoints.enable.description": "Criar pontos de verificação antes de editar arquivos",
   "settings.context.autoCompaction.title": "Compactação automática",
-  "settings.context.autoCompaction.description": "Quando o contexto se aproxima do limite, envia o histórico anterior (sem ferramentas, sem prompts de sistema, mídia substituída por placeholders, saídas de ferramentas truncadas para 2000 caracteres) para um agente de compactação para resumo estruturado, mantém as últimas 2 rodadas e continua automaticamente a sessão",
+  "settings.context.autoCompaction.description":
+    "Quando o contexto se aproxima do limite, envia o histórico anterior (sem ferramentas, sem prompts de sistema, mídia substituída por placeholders, saídas de ferramentas truncadas para 2000 caracteres) para um agente de compactação para resumo estruturado, mantém as últimas 2 rodadas e continua automaticamente a sessão",
   "settings.context.prune.title": "Remover saídas antigas",
   "settings.context.prune.description": "Remover saídas antigas de ferramentas durante a compactação",
   "settings.context.watcherPatterns": "Padrões de ignorar do observador",

@@ -879,6 +879,30 @@ export const dict = {
   "session.empty": "セッションがありません。+ をクリックして新しい会話を始めましょう。",
   "session.tab.local": "ローカル",
   "session.tab.cloud": "クラウド",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "クラウドにアップロード",
+  "session.cloud.upload.append": "セッションをクラウドに追加",
+  "session.cloud.upload.pending": "アップロード中...",
+  "session.cloud.upload.disabled": "このワークスペースでは利用できません",
+  "session.cloud.upload.success": "セッションをクラウドにアップロードしました",
+  "session.cloud.export.button": "ローカルにエクスポート",
+  "session.cloud.export.pending": "エクスポート中...",
+  "session.cloud.fork.success": "クラウドアーカイブを新しいローカルセッションに移行しました",
+  "cloud.archive.search": "クラウドアーカイブを検索...",
+  "cloud.archive.empty": "このリポジトリにローカルのクラウドアーカイブはありません。",
+  "cloud.archive.listLoading": "ローカルのクラウドアーカイブを読み込み中...",
+  "cloud.archive.loading": "アーカイブを読み込み中...",
+  "cloud.archive.select": "表示するアーカイブを選択してください。",
+  "cloud.archive.preview": "読み取り専用アーカイブプレビュー",
+  "cloud.archive.sessionId": "セッション {{id}}",
+  "cloud.archive.noMessages": "このアーカイブには会話メッセージがありません。",
+  "cloud.archive.fork.button": "ローカルに移行",
+  "cloud.archive.forking": "移行中...",
+  "cloud.archive.fork.title": "アーカイブをローカルに移行",
+  "cloud.archive.fork.confirm": "{{name}} からローカルセッションを作成しますか？",
+  "cloud.archive.fork.note": "アーカイブは変更されず、再度移行できます。",
+  "cloud.archive.fork.confirmButton": "ローカルセッションを作成",
+  // testagent_change end
   "session.cloud.repoOnly": "このリポジトリのみ",
   "session.cloud.import": "クラウドからインポート",
   "feedback.button": "フィードバック & サポート",
@@ -1049,13 +1073,24 @@ export const dict = {
 
   "settings.browser.description":
     "有効にすると、AIエージェントがWebページを操作できるようになります — ナビゲーション、クリック、入力、スクリーンショットの撮影。Chromeウィンドウが開き、エージェントの作業を確認できます。",
+  "settings.browser.vscodeTools.title": "VS Code内蔵ブラウザを使用",
+  "settings.browser.vscodeTools.description":
+    "エージェントがVS Code自体のブラウザで操作できるようにします。追加インストールは不要で、ページはエディタータブで開きます。VS Code 1.110以降と Workbench > Browser: Enable Chat Tools 設定が必要です。",
   "settings.browser.enable.title": "ブラウザ自動化を有効にする",
-  "settings.browser.enable.description": "Playwright MCPサーバーをCLIバックエンドに登録します。",
+  "settings.browser.enable.description":
+    "Playwright MCPサーバーをCLIバックエンドに登録します。上の内蔵ブラウザはオフになります。",
+  "settings.browser.playwrightOptions.title": "Playwright のオプション",
   "settings.browser.systemChrome.title": "システムChromeを使用",
   "settings.browser.systemChrome.description":
     "別のChromiumインスタンスの代わりに、インストール済みのChromeブラウザを使用します。",
   "settings.browser.headless.title": "ヘッドレスモード",
   "settings.browser.headless.description": "ヘッドレスモードで実行します（ブラウザウィンドウは表示されません）。",
+  "settings.browser.cdpEndpoint.title": "リモート CDP アドレス",
+  "settings.browser.cdpEndpoint.description":
+    "Chrome DevTools プロトコルで既存のブラウザ（サンドボックスの VNC デスクトップ上の共有 Chrome など）を操作します。新しいブラウザは起動しません。空欄にすると無効になります。",
+  "settings.browser.cdp.title": "CDP 接続情報",
+  "settings.browser.cdp.notSet":
+    "CDP エンドポイントが検出されませんでした（ブラウザを有効にしたサンドボックスではありません）。",
 
   "settings.language.description": "Kilo Code UIの言語を選択します。「自動」はVS Codeの表示言語を使用します。",
   "settings.language.auto": "自動（VS Code言語）",
@@ -1272,7 +1307,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "スナップショットを有効にする",
   "settings.checkpoints.enable.description": "ファイル編集前にチェックポイントを作成して以前の状態を復元可能にする",
   "settings.context.autoCompaction.title": "自動圧縮",
-  "settings.context.autoCompaction.description": "コンテキストが容量に近づくと、古い履歴（ツールなし、システムプロンプトなし、メディアはプレースホルダーに置換、ツール出力は2000文字に切り捨て）を専用の圧縮エージェントに送り構造化要約し、最新2ターンを保持して自動的に会話を続行します",
+  "settings.context.autoCompaction.description":
+    "コンテキストが容量に近づくと、古い履歴（ツールなし、システムプロンプトなし、メディアはプレースホルダーに置換、ツール出力は2000文字に切り捨て）を専用の圧縮エージェントに送り構造化要約し、最新2ターンを保持して自動的に会話を続行します",
   "settings.context.prune.title": "古い出力を削除",
   "settings.context.prune.description": "圧縮時に古いツール出力を削除",
   "settings.context.watcherPatterns": "ファイルウォッチャー無視パターン",

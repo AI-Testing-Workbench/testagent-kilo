@@ -19,7 +19,7 @@ import { useI18n } from "@kilocode/kilo-ui/context/i18n"
 import { createAutoScroll } from "@kilocode/kilo-ui/hooks"
 import { useSession } from "../../context/session"
 import { useVSCode } from "../../context/vscode"
-import { childID } from "../../context/session-utils"
+import { childID, inSpan } from "../../context/session-utils"
 import type { ToolPart, Message as SDKMessage } from "@kilocode/sdk/v2"
 
 /** Collect all tool parts from all assistant messages in a given session. */
@@ -53,11 +53,39 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
       state: { metadata: props.metadata as { sessionId?: string } },
     })
 
-  const running = createMemo(() => props.status === "pending" || props.status === "running")
+  // testagent_change - part 状态可能是进程崩溃前遗留的（被杀时 processor 来不及收尾），
+  // 必须以子会话实时状态为准：子会话不忙时不显示"启动中"，也不给停止按钮
   const busy = createMemo(() => {
     const id = childSessionId()
-    return id ? session.allStatusMap()[id]?.type === "busy" : false
+    const status = id ? session.allStatusMap()[id]?.type : undefined
+    return status === "busy" || status === "retry"
   })
+  const running = createMemo(() => (props.status === "pending" || props.status === "running") && busy())
+
+  // testagent_change start - sub-agent status indicator
+  // 子 agent 窗口上的状态点：运行中(脉冲) / 已结束 / 失败 / 等待。
+  // 信号源：父会话 task part 状态(running) ∪ 子会话实时 SSE 状态(busy)。
+  // handleSubtask 在 prompt.ts 里把 part 从 running 翻到 completed/error，
+  // 两个信号任一为真即视为仍在运行，避免 SSE 抖动导致早翻完成态(误判已结束)。
+  const dotState = createMemo<"running" | "completed" | "idle" | "error">(() => {
+    if (props.status === "error") return "error"
+    if (running() || busy()) return "running"
+    if (props.status === "completed") return "completed"
+    return "idle"
+  })
+  const dotLabel = createMemo(() => {
+    switch (dotState()) {
+      case "running":
+        return language.t("session.messages.subagent.running")
+      case "completed":
+        return language.t("session.messages.subagent.ended")
+      case "error":
+        return language.t("session.messages.subagent.failed")
+      default:
+        return language.t("session.messages.subagent.pending")
+    }
+  })
+  // testagent_change end - sub-agent status indicator
 
   // Warm child session data immediately so completed task tools already have
   // their compact child tool list available when the user expands them.
@@ -87,11 +115,15 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
     return short ? `${short}/${first.modelID}` : first.modelID
   })
 
-  // All tool parts from the child session — the compact summary list
+  // All tool parts from the child session — the compact summary list.
+  // testagent_change - 按本次 task 调用的时间窗裁剪：同一个子会话可能被多次调用复用
+  // （task_id 恢复），旧卡片不能镜像后续执行产生的工具项
   const childToolParts = createMemo(() => {
     const id = childSessionId()
     if (!id) return []
-    return getSessionToolParts(data.store, id)
+    return getSessionToolParts(data.store, id).filter((p) =>
+      inSpan("time" in p.state ? p.state.time.start : undefined, props.time),
+    )
   })
 
   const autoScroll = createAutoScroll({
@@ -105,16 +137,41 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
     vscode.postMessage({ type: "openSubAgentViewer", sessionID: id, title: description() })
   }
 
+  // testagent_change - 停止这个 subagent 及其启动的子会话；父会话继续运行
   const stop = (e: MouseEvent) => {
     e.stopPropagation()
     const id = childSessionId()
     if (!id) return
-    session.abort(id)
+    session.abort(id, "tree")
   }
+  // testagent_change - 只有「本次调用在飞」才可停止：同一个子会话可能被多次调用复用，
+  // 已结束的旧卡片不应再给出停止按钮（否则点任一张都会停掉同一个子会话）
+  const stoppable = () => running()
+
+  // testagent_change - 本次调用结束后子会话又被后续调用复用（task_id 恢复）。
+  // 此时不能再提供“打开子任务”入口：那边展示的是子会话的最新状态（还在跑、还在计时），
+  // 与这张已结束的卡片不是同一次运行
+  const superseded = createMemo(() => {
+    const id = childSessionId()
+    const end = props.time?.end
+    if (!id || !end) return false
+    const msgs = (data.store.message as Record<string, SDKMessage[]> | undefined)?.[id] ?? []
+    return msgs.some((m) => (m.time?.created ?? 0) > end)
+  })
 
   const trigger = () => (
     <div data-slot="basic-tool-tool-info-structured">
       <div data-slot="basic-tool-tool-info-main">
+        {/* testagent_change start - sub-agent status indicator dot */}
+        <Tooltip value={dotLabel()} placement="top">
+          <span
+            data-component="task-tool-status-dot"
+            data-state={dotState()}
+            role="img"
+            aria-label={dotLabel()}
+          />
+        </Tooltip>
+        {/* testagent_change end - sub-agent status indicator dot */}
         <span data-slot="basic-tool-tool-title" class="capitalize">
           {title()}
         </span>
@@ -133,18 +190,20 @@ const TaskToolRenderer: Component<ToolProps> = (props) => {
         </Show>
       </div>
       {/* testagent_change start - sub-agent stop functionality */}
-      {/* <Show when={childSessionId() && (running() || busy())}>
+      <Show when={stoppable()}>
         <Tooltip value={language.t("prompt.action.stop")} placement="top">
           <IconButton
             icon="stop"
             size="small"
             variant="ghost"
+            data-slot="task-tool-stop"
             aria-label={language.t("prompt.action.stop")}
             onClick={stop}
           />
         </Tooltip>
-      </Show> */}
-      <Show when={childSessionId()}>
+      </Show>
+      {/* testagent_change end */}
+      <Show when={childSessionId() && !superseded()}>
         <IconButton
           icon="square-arrow-top-right"
           size="small"

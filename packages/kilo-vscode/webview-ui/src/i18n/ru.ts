@@ -889,6 +889,30 @@ export const dict = {
   "session.empty": "Сессий пока нет. Нажмите + чтобы начать новый разговор.",
   "session.tab.local": "Локальный",
   "session.tab.cloud": "Облако",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Загрузить в облако",
+  "session.cloud.upload.append": "Добавить сессию в облако",
+  "session.cloud.upload.pending": "Загрузка...",
+  "session.cloud.upload.disabled": "Недоступно для этой рабочей области",
+  "session.cloud.upload.success": "Сессия загружена в облако",
+  "session.cloud.export.button": "Экспортировать локально",
+  "session.cloud.export.pending": "Экспорт...",
+  "session.cloud.fork.success": "Облачный архив перенесён в новую локальную сессию",
+  "cloud.archive.search": "Поиск облачных архивов...",
+  "cloud.archive.empty": "Локальные облачные архивы для этого репозитория не найдены.",
+  "cloud.archive.listLoading": "Загрузка локальных облачных архивов...",
+  "cloud.archive.loading": "Загрузка архива...",
+  "cloud.archive.select": "Выберите архив для просмотра.",
+  "cloud.archive.preview": "Предпросмотр архива только для чтения",
+  "cloud.archive.sessionId": "Сессия {{id}}",
+  "cloud.archive.noMessages": "В архиве нет сообщений диалога.",
+  "cloud.archive.fork.button": "Перенести локально",
+  "cloud.archive.forking": "Перенос...",
+  "cloud.archive.fork.title": "Перенести архив локально",
+  "cloud.archive.fork.confirm": "Создать локальную сессию из {{name}}?",
+  "cloud.archive.fork.note": "Архив останется без изменений и его можно перенести повторно.",
+  "cloud.archive.fork.confirmButton": "Создать локальную сессию",
+  // testagent_change end
   "session.cloud.repoOnly": "Только этот репозиторий",
   "session.cloud.import": "Импорт из облака",
   "feedback.button": "Отзывы и поддержка",
@@ -1056,13 +1080,23 @@ export const dict = {
 
   "settings.browser.description":
     "При включении ИИ-агент может взаимодействовать с веб-страницами — переходить по ссылкам, нажимать, вводить текст и делать скриншоты. Откроется окно Chrome, чтобы вы могли наблюдать за работой агента.",
+  "settings.browser.vscodeTools.title": "Использовать встроенный браузер VS Code",
+  "settings.browser.vscodeTools.description":
+    "Разрешить агенту работать во встроенном браузере VS Code. Без дополнительной установки; страницы открываются во вкладке редактора. Требуется VS Code 1.110 или новее и параметр Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Включить автоматизацию браузера",
-  "settings.browser.enable.description": "Зарегистрировать сервер Playwright MCP в CLI-бэкенде.",
+  "settings.browser.enable.description":
+    "Зарегистрировать сервер Playwright MCP в CLI-бэкенде. Отключит встроенный браузер выше.",
+  "settings.browser.playwrightOptions.title": "Параметры Playwright",
   "settings.browser.systemChrome.title": "Использовать системный Chrome",
   "settings.browser.systemChrome.description":
     "Использовать установленный браузер Chrome вместо отдельного экземпляра Chromium.",
   "settings.browser.headless.title": "Безголовый режим",
   "settings.browser.headless.description": "Запуск в безголовом режиме (без видимого окна браузера).",
+  "settings.browser.cdpEndpoint.title": "Удалённый адрес CDP",
+  "settings.browser.cdpEndpoint.description":
+    "Управляйте существующим браузером по протоколу Chrome DevTools (например, общим Chrome на рабочем столе VNC песочницы) вместо запуска нового. Оставьте пустым, чтобы отключить.",
+  "settings.browser.cdp.title": "Информация о подключении CDP",
+  "settings.browser.cdp.notSet": "Конечная точка CDP не обнаружена (не в песочнице с включённым браузером).",
 
   "settings.language.description": "Выберите язык интерфейса Kilo Code. «Авто» использует язык отображения VS Code.",
   "settings.language.auto": "Авто (язык VS Code)",
@@ -1281,7 +1315,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Включить снимки",
   "settings.checkpoints.enable.description": "Создавать контрольные точки перед редактированием файлов",
   "settings.context.autoCompaction.title": "Автоматическое сжатие",
-  "settings.context.autoCompaction.description": "Когда контекст приближается к лимиту, отправляет старую историю (без инструментов, без системных подсказок, медиа заменены плейсхолдерами, вывод инструментов сокращён до 2000 символов) специальному агенту сжатия для структурированного обобщения, сохраняет последние 2 оборота и автоматически продолжает сессию",
+  "settings.context.autoCompaction.description":
+    "Когда контекст приближается к лимиту, отправляет старую историю (без инструментов, без системных подсказок, медиа заменены плейсхолдерами, вывод инструментов сокращён до 2000 символов) специальному агенту сжатия для структурированного обобщения, сохраняет последние 2 оборота и автоматически продолжает сессию",
   "settings.context.prune.title": "Очистить старые выходные данные",
   "settings.context.prune.description": "Удалить старые выходные данные инструментов при сжатии",
   "settings.context.watcherPatterns": "Шаблоны игнорирования наблюдателя файлов",

@@ -889,6 +889,30 @@ export const dict = {
   "session.empty": "Još nema sesija. Kliknite + za početak novog razgovora.",
   "session.tab.local": "Lokalno",
   "session.tab.cloud": "Oblak",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Pošalji u oblak",
+  "session.cloud.upload.append": "Dodaj sesiju u oblak",
+  "session.cloud.upload.pending": "Slanje...",
+  "session.cloud.upload.disabled": "Nije dostupno za ovaj radni prostor",
+  "session.cloud.upload.success": "Sesija je poslana u oblak",
+  "session.cloud.export.button": "Izvezi lokalno",
+  "session.cloud.export.pending": "Izvoz...",
+  "session.cloud.fork.success": "Oblačna arhiva je prenesena u novu lokalnu sesiju",
+  "cloud.archive.search": "Pretraži oblačne arhive...",
+  "cloud.archive.empty": "Nema lokalnih oblačnih arhiva za ovaj repozitorij.",
+  "cloud.archive.listLoading": "Učitavanje lokalnih oblačnih arhiva...",
+  "cloud.archive.loading": "Učitavanje arhive...",
+  "cloud.archive.select": "Odaberite arhivu za pregled.",
+  "cloud.archive.preview": "Pregled arhive samo za čitanje",
+  "cloud.archive.sessionId": "Sesija {{id}}",
+  "cloud.archive.noMessages": "Ova arhiva nema poruke razgovora.",
+  "cloud.archive.fork.button": "Prenesi lokalno",
+  "cloud.archive.forking": "Prijenos...",
+  "cloud.archive.fork.title": "Prenesi arhivu lokalno",
+  "cloud.archive.fork.confirm": "Kreirati lokalnu sesiju iz {{name}}?",
+  "cloud.archive.fork.note": "Arhiva ostaje nepromijenjena i može se ponovo prenijeti.",
+  "cloud.archive.fork.confirmButton": "Kreiraj lokalnu sesiju",
+  // testagent_change end
   "session.cloud.repoOnly": "Samo ovaj repozitorij",
   "session.cloud.import": "Uvezi iz oblaka",
   "feedback.button": "Povratne informacije i podrška",
@@ -1056,13 +1080,23 @@ export const dict = {
 
   "settings.browser.description":
     "Kada je omogućeno, AI agent može komunicirati s web stranicama — navigirati, klikati, tipkati i snimati ekran. Chrome prozor će se otvoriti kako biste mogli pratiti rad agenta.",
+  "settings.browser.vscodeTools.title": "Koristi ugrađeni preglednik VS Codea",
+  "settings.browser.vscodeTools.description":
+    "Dozvoli agentu da radi u ugrađenom pregledniku VS Codea. Bez dodatne instalacije; stranice se otvaraju u kartici editora. Zahtijeva VS Code 1.110 ili noviji i postavku Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Omogući automatizaciju preglednika",
-  "settings.browser.enable.description": "Registriraj Playwright MCP server s CLI pozadinom.",
+  "settings.browser.enable.description":
+    "Registriraj Playwright MCP server s CLI pozadinom. Isključuje ugrađeni preglednik iznad.",
+  "settings.browser.playwrightOptions.title": "Playwright opcije",
   "settings.browser.systemChrome.title": "Koristi sistemski Chrome",
   "settings.browser.systemChrome.description":
     "Koristite instalirani Chrome preglednik umjesto zasebne Chromium instance.",
   "settings.browser.headless.title": "Headless način",
   "settings.browser.headless.description": "Pokreni u headless načinu (bez vidljivog prozora preglednika).",
+  "settings.browser.cdpEndpoint.title": "Udaljena CDP adresa",
+  "settings.browser.cdpEndpoint.description":
+    "Upravljajte postojećim preglednikom putem Chrome DevTools protokola (npr. zajednički Chrome na VNC radnoj površini sandboxa) umjesto pokretanja novog. Ostavite prazno da onemogućite.",
+  "settings.browser.cdp.title": "CDP informacije o vezi",
+  "settings.browser.cdp.notSet": "CDP endpoint nije pronađen (niste u sandboxu s omogućenim preglednikom).",
 
   "settings.language.description": 'Odaberite jezik za Kilo Code sučelje. "Auto" koristi jezik prikaza VS Code-a.',
   "settings.language.auto": "Auto (VS Code jezik)",
@@ -1282,7 +1316,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Omogući snimke",
   "settings.checkpoints.enable.description": "Kreiraj kontrolne točke prije uređivanja datoteka",
   "settings.context.autoCompaction.title": "Automatska kompresija",
-  "settings.context.autoCompaction.description": "Kada se kontekst približi kapacitetu, šalje stariju povijest (bez alata, bez sistemskih upita, mediji zamijenjeni placeholderima, izlazi alata skraćeni na 2000 znakova) namjenskom agentu za kompresiju radi strukturiranog sažimanja, zadržava posljednje 2 runde i automatski nastavlja sesiju",
+  "settings.context.autoCompaction.description":
+    "Kada se kontekst približi kapacitetu, šalje stariju povijest (bez alata, bez sistemskih upita, mediji zamijenjeni placeholderima, izlazi alata skraćeni na 2000 znakova) namjenskom agentu za kompresiju radi strukturiranog sažimanja, zadržava posljednje 2 runde i automatski nastavlja sesiju",
   "settings.context.prune.title": "Očisti stare izlaze",
   "settings.context.prune.description": "Ukloni stare izlaze alata tokom kompresije",
   "settings.context.watcherPatterns": "Uzorci ignoriranja za promatrač datoteka",

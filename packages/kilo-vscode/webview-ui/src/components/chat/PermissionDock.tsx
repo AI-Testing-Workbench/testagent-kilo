@@ -110,6 +110,20 @@ export const PermissionDock: Component<{
     return value
   }
 
+  // testagent_change start - 检测是否是危险删除命令
+  const isDeleteCommand = () => {
+    if (props.request.toolName !== "bash") return false
+    const patterns = props.request.patterns || []
+    
+    // 简化方案：检测命令字符串中是否包含删除关键词（带词边界）
+    // 匹配所有常见的删除命令，无论它们在命令中的位置
+    // \b 确保是完整单词，避免误匹配（如 "format" 不会匹配 "rm"）
+    const deleteKeywords = /\b(rm|rmdir|del|erase|remove-item|rd|delete|unlink|remove|uninstall)\b/i
+    
+    return patterns.some(pattern => deleteKeywords.test(pattern))
+  }
+  // testagent_change end
+
   const title = () =>
     fromChild() ? language.t("notification.permission.titleSubagent") : language.t("notification.permission.title")
 
@@ -160,12 +174,23 @@ export const PermissionDock: Component<{
       <DockPrompt
         kind="permission"
         header={
-          <div data-slot="permission-row" data-variant="header">
-            <span data-slot="permission-icon">
-              <Icon name="warning" size="small" />
-            </span>
-            <div data-slot="permission-header-title">{title()}</div>
-          </div>
+          isDeleteCommand() ? (
+            <div data-slot="permission-row" data-variant="header">
+              <span data-slot="permission-icon">
+                <span style={{ "margin-right": "4px" }}>⚠️</span>
+              </span>
+              <div data-slot="permission-header-title" style={{ color: "var(--text-on-critical-base)" }}>
+                {title()}（危险删除命令）
+              </div>
+            </div>
+          ) : (
+            <div data-slot="permission-row" data-variant="header">
+              <span data-slot="permission-icon">
+                <Icon name="warning" size="small" />
+              </span>
+              <div data-slot="permission-header-title">{title()}</div>
+            </div>
+          )
         }
         footer={
           <Show when={hasRules()}>

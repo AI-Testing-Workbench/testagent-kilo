@@ -882,6 +882,30 @@ export const dict = {
   "session.empty": "Ingen sessioner endnu. Klik + for at starte en ny samtale.",
   "session.tab.local": "Lokal",
   "session.tab.cloud": "Sky",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Upload til skyen",
+  "session.cloud.upload.append": "Tilføj session til skyen",
+  "session.cloud.upload.pending": "Uploader...",
+  "session.cloud.upload.disabled": "Ikke tilgængelig for dette arbejdsområde",
+  "session.cloud.upload.success": "Session uploadet til skyen",
+  "session.cloud.export.button": "Eksportér lokalt",
+  "session.cloud.export.pending": "Eksporterer...",
+  "session.cloud.fork.success": "Cloud-arkivet er overført til en ny lokal session",
+  "cloud.archive.search": "Søg i Cloud-arkiver...",
+  "cloud.archive.empty": "Ingen lokale Cloud-arkiver fundet for dette repository.",
+  "cloud.archive.listLoading": "Indlæser lokale Cloud-arkiver...",
+  "cloud.archive.loading": "Indlæser arkiv...",
+  "cloud.archive.select": "Vælg et arkiv for at få vist det.",
+  "cloud.archive.preview": "Arkivforhåndsvisning skrivebeskyttet",
+  "cloud.archive.sessionId": "Session {{id}}",
+  "cloud.archive.noMessages": "Dette arkiv indeholder ingen samtalebeskeder.",
+  "cloud.archive.fork.button": "Overfør til lokal",
+  "cloud.archive.forking": "Overfører...",
+  "cloud.archive.fork.title": "Overfør arkiv til lokal",
+  "cloud.archive.fork.confirm": "Oprette en lokal session fra {{name}}?",
+  "cloud.archive.fork.note": "Arkivet forbliver uændret og kan overføres igen.",
+  "cloud.archive.fork.confirmButton": "Opret lokal session",
+  // testagent_change end
   "session.cloud.repoOnly": "Kun dette repository",
   "session.cloud.import": "Importér fra skyen",
   "feedback.button": "Feedback & support",
@@ -1050,13 +1074,23 @@ export const dict = {
 
   "settings.browser.description":
     "Når aktiveret kan AI-agenten interagere med websider — navigere, klikke, skrive og tage skærmbilleder. Et Chrome-vindue åbnes, så du kan se agenten arbejde.",
+  "settings.browser.vscodeTools.title": "Brug VS Codes indbyggede browser",
+  "settings.browser.vscodeTools.description":
+    "Lad agenten arbejde i VS Codes egen browser. Ingen ekstra installation; sider åbnes i en editorfane. Kræver VS Code 1.110 eller nyere og Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Aktivér browserautomatisering",
-  "settings.browser.enable.description": "Registrér Playwright MCP-serveren hos CLI-backend'en.",
+  "settings.browser.enable.description":
+    "Registrér Playwright MCP-serveren hos CLI-backend'en. Slår den indbyggede browser ovenfor fra.",
+  "settings.browser.playwrightOptions.title": "Playwright-indstillinger",
   "settings.browser.systemChrome.title": "Brug system-Chrome",
   "settings.browser.systemChrome.description":
     "Brug din installerede Chrome-browser i stedet for en separat Chromium-instans.",
   "settings.browser.headless.title": "Headless-tilstand",
   "settings.browser.headless.description": "Kør i headless-tilstand (intet synligt browservindue).",
+  "settings.browser.cdpEndpoint.title": "Ekstern CDP-adresse",
+  "settings.browser.cdpEndpoint.description":
+    "Styr en eksisterende browser via Chrome DevTools-protokollen (f.eks. den delte Chrome på sandkassens VNC-skrivebord) i stedet for at starte en ny. Lad feltet stå tomt for at deaktivere.",
+  "settings.browser.cdp.title": "CDP-forbindelsesinfo",
+  "settings.browser.cdp.notSet": "Ingen CDP-endpoint fundet (kører ikke i en sandkasse med browser aktiveret).",
 
   "settings.language.description": 'Vælg sproget til Kilo Code-brugerfladen. "Auto" bruger VS Codes visningssprog.',
   "settings.language.auto": "Auto (VS Code-sprog)",
@@ -1272,7 +1306,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Aktiver snapshots",
   "settings.checkpoints.enable.description": "Opret kontrolpunkter før filredigeringer",
   "settings.context.autoCompaction.title": "Automatisk komprimering",
-  "settings.context.autoCompaction.description": "Når konteksten nærmer sig kapacitetsgrænsen, sender ældre historik (uden værktøjer, uden systemprompter, medier erstattet af pladsholdere, værktøjsoutput afkortet til 2000 tegn) til en dedikeret komprimeringsagent til struktureret opsummering, bevarer de sidste 2 samtalerunder og fortsætter automatisk sessionen",
+  "settings.context.autoCompaction.description":
+    "Når konteksten nærmer sig kapacitetsgrænsen, sender ældre historik (uden værktøjer, uden systemprompter, medier erstattet af pladsholdere, værktøjsoutput afkortet til 2000 tegn) til en dedikeret komprimeringsagent til struktureret opsummering, bevarer de sidste 2 samtalerunder og fortsætter automatisk sessionen",
   "settings.context.prune.title": "Fjern gamle output",
   "settings.context.prune.description": "Fjern gamle værktøjsoutput under komprimering",
   "settings.context.watcherPatterns": "Filvagt-ignormønstre",

@@ -895,6 +895,30 @@ export const dict = {
   "session.empty": "Aucune session pour l'instant. Cliquez + pour démarrer une nouvelle conversation.",
   "session.tab.local": "Local",
   "session.tab.cloud": "Cloud",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Envoyer vers le cloud",
+  "session.cloud.upload.append": "Ajouter la session au cloud",
+  "session.cloud.upload.pending": "Envoi en cours...",
+  "session.cloud.upload.disabled": "Indisponible pour cet espace de travail",
+  "session.cloud.upload.success": "Session envoyée vers le cloud",
+  "session.cloud.export.button": "Exporter localement",
+  "session.cloud.export.pending": "Exportation en cours...",
+  "session.cloud.fork.success": "Archive cloud migrée vers une nouvelle session locale",
+  "cloud.archive.search": "Rechercher dans les archives cloud...",
+  "cloud.archive.empty": "Aucune archive cloud locale trouvée pour ce dépôt.",
+  "cloud.archive.listLoading": "Chargement des archives cloud locales...",
+  "cloud.archive.loading": "Chargement de l’archive...",
+  "cloud.archive.select": "Sélectionnez une archive pour l’afficher.",
+  "cloud.archive.preview": "Aperçu de l’archive en lecture seule",
+  "cloud.archive.sessionId": "Session {{id}}",
+  "cloud.archive.noMessages": "Cette archive ne contient aucun message de conversation.",
+  "cloud.archive.fork.button": "Migrer vers Local",
+  "cloud.archive.forking": "Migration en cours...",
+  "cloud.archive.fork.title": "Migrer l’archive vers Local",
+  "cloud.archive.fork.confirm": "Créer une session locale à partir de {{name}} ?",
+  "cloud.archive.fork.note": "L’archive restera inchangée et pourra être migrée à nouveau.",
+  "cloud.archive.fork.confirmButton": "Créer une session locale",
+  // testagent_change end
   "session.cloud.repoOnly": "Uniquement ce dépôt",
   "session.cloud.import": "Importer depuis le cloud",
   "feedback.button": "Commentaires & support",
@@ -1067,13 +1091,23 @@ export const dict = {
 
   "settings.browser.description":
     "Lorsqu'il est activé, l'agent IA peut interagir avec les pages web — naviguer, cliquer, saisir du texte et prendre des captures d'écran. Une fenêtre Chrome s'ouvrira pour que vous puissiez observer l'agent travailler.",
+  "settings.browser.vscodeTools.title": "Utiliser le navigateur intégré de VS Code",
+  "settings.browser.vscodeTools.description":
+    "Permettre à l'agent de travailler dans le navigateur intégré de VS Code. Aucune installation supplémentaire ; les pages s'ouvrent dans un onglet d'éditeur. Nécessite VS Code 1.110 ou une version ultérieure et le paramètre Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Activer l'automatisation du navigateur",
-  "settings.browser.enable.description": "Enregistrer le serveur Playwright MCP auprès du backend CLI.",
+  "settings.browser.enable.description":
+    "Enregistrer le serveur Playwright MCP auprès du backend CLI. Désactive le navigateur intégré ci-dessus.",
+  "settings.browser.playwrightOptions.title": "Options Playwright",
   "settings.browser.systemChrome.title": "Utiliser le Chrome système",
   "settings.browser.systemChrome.description":
     "Utiliser votre navigateur Chrome installé au lieu d'une instance Chromium séparée.",
   "settings.browser.headless.title": "Mode headless",
   "settings.browser.headless.description": "Exécuter en mode headless (sans fenêtre de navigateur visible).",
+  "settings.browser.cdpEndpoint.title": "Adresse CDP distante",
+  "settings.browser.cdpEndpoint.description":
+    "Piloter un navigateur existant via le protocole Chrome DevTools (p. ex. le Chrome partagé sur le bureau VNC du sandbox) au lieu d'en lancer un nouveau. Laisser vide pour désactiver.",
+  "settings.browser.cdp.title": "Infos de connexion CDP",
+  "settings.browser.cdp.notSet": "Aucun point de terminaison CDP détecté (pas dans un sandbox avec navigateur activé).",
 
   "settings.language.description":
     "Choisissez la langue de l'interface de Kilo Code. \"Auto\" utilise la langue d'affichage de VS Code.",
@@ -1303,7 +1337,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Activer les instantanés",
   "settings.checkpoints.enable.description": "Créer des points de contrôle avant les modifications de fichiers",
   "settings.context.autoCompaction.title": "Compaction automatique",
-  "settings.context.autoCompaction.description": "Lorsque le contexte approche de sa capacité, envoie l'historique ancien (sans outils, sans invites système, médias remplacés par des placeholders, sorties d'outils tronquées à 2000 caractères) à un agent de compression pour un résumé structuré, conserve les 2 derniers tours et continue automatiquement la session",
+  "settings.context.autoCompaction.description":
+    "Lorsque le contexte approche de sa capacité, envoie l'historique ancien (sans outils, sans invites système, médias remplacés par des placeholders, sorties d'outils tronquées à 2000 caractères) à un agent de compression pour un résumé structuré, conserve les 2 derniers tours et continue automatiquement la session",
   "settings.context.prune.title": "Élaguer les anciennes sorties",
   "settings.context.prune.description": "Supprimer les anciennes sorties d'outils pendant la compaction",
   "settings.context.watcherPatterns": "Motifs d'ignorance de l'observateur",

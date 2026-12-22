@@ -136,6 +136,7 @@ export const dict = {
   "replay.edit.output.dirty": "Output changed, so only replay is available.",
   "replay.edit.json": "Tool arguments must be a JSON object",
   "replay.disabled.noSnapshot": "This step has no file snapshot",
+  "revert.confirm.warning.conversationOnly": "Checkpoint snapshots are disabled, so resetting this checkpoint will only revert the conversation. File changes will not be undone.",
   "revert.confirm.confirm": "Confirm",
   "revert.confirm.cancel": "Cancel",
   "command.session.compact": "Compact session",
@@ -1386,6 +1387,30 @@ export const dict = {
   "session.tab.cloud": "Cloud",
   "session.cloud.repoOnly": "Only this repository",
   "session.cloud.import": "Import session",
+  // testagent_change start - local/cloud archive history actions
+  "session.cloud.upload.button": "Upload to Cloud",
+  "session.cloud.upload.append": "Upload to Cloud (append)",
+  "session.cloud.upload.pending": "Uploading...",
+  "session.cloud.upload.disabled": "Unavailable for this workspace",
+  "session.cloud.upload.success": "Session uploaded to Cloud",
+  "session.cloud.export.button": "Export locally",
+  "session.cloud.export.pending": "Exporting...",
+  "session.cloud.fork.success": "Cloud archive migrated to a new local session",
+  "cloud.archive.search": "Search Cloud archives...",
+  "cloud.archive.empty": "No local Cloud archives found for this repository.",
+  "cloud.archive.listLoading": "Loading local Cloud archives...",
+  "cloud.archive.loading": "Loading archive...",
+  "cloud.archive.select": "Select an archive to view it.",
+  "cloud.archive.preview": "Read-only archive preview",
+  "cloud.archive.sessionId": "Session {{id}}",
+  "cloud.archive.noMessages": "This archive has no conversation messages.",
+  "cloud.archive.fork.button": "Migrate to Local",
+  "cloud.archive.forking": "Migrating...",
+  "cloud.archive.fork.title": "Migrate archive to Local",
+  "cloud.archive.fork.confirm": "Create a local session from {{name}}?",
+  "cloud.archive.fork.note": "The archive will remain unchanged and can be migrated again.",
+  "cloud.archive.fork.confirmButton": "Create local session",
+  // testagent_change end
   "feedback.button": "Feedback & Support",
   "feedback.dialog.message": "We'd love to hear your feedback or help with any issues you're experiencing.",
   "feedback.dialog.github": "Report an issue on GitHub",
@@ -1475,6 +1500,10 @@ export const dict = {
   "session.messages.scrollToBottom": "Scroll to bottom",
   "session.messages.initializing": "Initializing...",
   "session.messages.taskStarting": "Starting...",
+  "session.messages.subagent.running": "Sub-agent running", // testagent_change
+  "session.messages.subagent.ended": "Sub-agent finished", // testagent_change
+  "session.messages.subagent.failed": "Sub-agent failed", // testagent_change
+  "session.messages.subagent.pending": "Sub-agent pending", // testagent_change
   "session.status.writingResponse": "Writing response...",
   "session.status.retry": "Retrying…",
   "session.status.retrying": "Retrying (attempt {{ attempt }})… {{ message }}",
@@ -1559,14 +1588,24 @@ export const dict = {
   "settings.agentBehaviour.subtab.skills": "Skills",
 
   "settings.browser.description":
-    "When enabled, the AI agent can interact with web pages — navigating, clicking, typing, and taking screenshots. A Chrome window will open so you can watch the agent work.",
+    "Choose how the AI agent interacts with web pages — navigating, clicking, typing, and taking screenshots. Only one of the two backends below can be enabled at a time.",
+  "settings.browser.vscodeTools.title": "Use VS Code's Integrated Browser",
+  "settings.browser.vscodeTools.description":
+    'Let the agent work in VS Code\'s own browser. No extra install; pages open in an editor tab. Requires VS Code 1.110 or newer and "Workbench > Browser: Enable Chat Tools".',
   "settings.browser.enable.title": "Enable Browser Automation",
-  "settings.browser.enable.description": "Register the Playwright MCP server with the CLI backend.",
+  "settings.browser.enable.description":
+    "Register the Playwright MCP server with the CLI backend. Turns off the integrated browser above.",
+  "settings.browser.playwrightOptions.title": "Playwright options",
   "settings.browser.systemChrome.title": "Use System Chrome",
   "settings.browser.systemChrome.description":
     "Use your installed Chrome browser instead of a separate Chromium instance.",
   "settings.browser.headless.title": "Headless Mode",
   "settings.browser.headless.description": "Run in headless mode (no visible browser window).",
+  "settings.browser.cdpEndpoint.title": "Remote CDP Endpoint",
+  "settings.browser.cdpEndpoint.description":
+    "Drive an existing browser over the Chrome DevTools Protocol (e.g. the shared Chrome on the sandbox VNC desktop) instead of launching a new one. Leave empty to disable.",
+  "settings.browser.cdp.title": "CDP connection info",
+  "settings.browser.cdp.notSet": "No CDP endpoint detected (not running in a browser-enabled sandbox).",
 
   "settings.language.description":
     'Choose the language for the Kilo Code UI. "Auto" uses your VS Code display language.',
@@ -1663,7 +1702,8 @@ export const dict = {
   "settings.agentBehaviour.maxSteps.title": "Max Steps",
   "settings.agentBehaviour.maxSteps.description": "Maximum agentic iterations",
   "settings.agentBehaviour.thinking.title": "Thinking",
-  "settings.agentBehaviour.thinking.description": "Enable model thinking/reasoning output in chat input. When disabled, thinking is suppressed",
+  "settings.agentBehaviour.thinking.description":
+    "Enable model thinking/reasoning output in chat input. When disabled, thinking is suppressed",
   "settings.agentBehaviour.hidden.title": "Hidden",
   "settings.agentBehaviour.hidden.description": "Hide this agent from the mode switcher in the chat input",
   "settings.agentBehaviour.disable.title": "Disabled",
@@ -1815,7 +1855,8 @@ export const dict = {
     "Prevent repeated identical actions. Triggered when the same tool call repeats with identical input.",
 
   "settings.checkpoints.enable.title": "Enable Snapshots",
-  "settings.checkpoints.enable.description": "Create checkpoints before file edits so you can restore previous states",
+  "settings.checkpoints.enable.description":
+    "Record snapshots before file edits so previous file states can be restored. When disabled, no snapshots are recorded and Revert cannot restore file changes. Git repositories only",
 
   "settings.context.autoCompaction.title": "Auto Compaction",
   "settings.context.autoCompaction.description":

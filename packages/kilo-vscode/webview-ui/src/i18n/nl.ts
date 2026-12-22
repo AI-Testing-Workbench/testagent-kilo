@@ -883,6 +883,30 @@ export const dict = {
   "session.empty": "Nog geen sessies. Klik op + om een nieuw gesprek te starten.",
   "session.tab.local": "Lokaal",
   "session.tab.cloud": "Cloud",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Uploaden naar Cloud",
+  "session.cloud.upload.append": "Sessie toevoegen aan Cloud",
+  "session.cloud.upload.pending": "Uploaden...",
+  "session.cloud.upload.disabled": "Niet beschikbaar voor deze werkruimte",
+  "session.cloud.upload.success": "Sessie geüpload naar Cloud",
+  "session.cloud.export.button": "Lokaal exporteren",
+  "session.cloud.export.pending": "Exporteren...",
+  "session.cloud.fork.success": "Cloud-archief gemigreerd naar een nieuwe lokale sessie",
+  "cloud.archive.search": "Cloud-archieven zoeken...",
+  "cloud.archive.empty": "Geen lokale Cloud-archieven gevonden voor deze repository.",
+  "cloud.archive.listLoading": "Lokale Cloud-archieven laden...",
+  "cloud.archive.loading": "Archief laden...",
+  "cloud.archive.select": "Selecteer een archief om het te bekijken.",
+  "cloud.archive.preview": "Alleen-lezen archiefvoorbeeld",
+  "cloud.archive.sessionId": "Sessie {{id}}",
+  "cloud.archive.noMessages": "Dit archief bevat geen gespreksberichten.",
+  "cloud.archive.fork.button": "Naar lokaal migreren",
+  "cloud.archive.forking": "Migreren...",
+  "cloud.archive.fork.title": "Archief naar lokaal migreren",
+  "cloud.archive.fork.confirm": "Een lokale sessie maken van {{name}}?",
+  "cloud.archive.fork.note": "Het archief blijft ongewijzigd en kan opnieuw worden gemigreerd.",
+  "cloud.archive.fork.confirmButton": "Lokale sessie maken",
+  // testagent_change end
   "session.cloud.repoOnly": "Alleen deze repository",
   "session.cloud.import": "Importeer uit de cloud",
   "feedback.button": "Feedback & Ondersteuning",
@@ -1053,13 +1077,23 @@ export const dict = {
 
   "settings.browser.description":
     "Indien ingeschakeld kan de AI agent interactie hebben met webpagina's — navigeren, klikken, typen en screenshots maken. Er wordt een Chrome-venster geopend zodat je de agent aan het werk kunt zien.",
+  "settings.browser.vscodeTools.title": "Ingebouwde browser van VS Code gebruiken",
+  "settings.browser.vscodeTools.description":
+    "Laat de agent werken in de eigen browser van VS Code. Geen extra installatie; pagina's openen in een editor-tabblad. Vereist VS Code 1.110 of nieuwer en de instelling Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Browserautomatisering inschakelen",
-  "settings.browser.enable.description": "Registreer de Playwright MCP-server bij de CLI backend.",
+  "settings.browser.enable.description":
+    "Registreer de Playwright MCP-server bij de CLI backend. Schakelt de ingebouwde browser hierboven uit.",
+  "settings.browser.playwrightOptions.title": "Playwright-opties",
   "settings.browser.systemChrome.title": "Gebruik Systeem Chrome",
   "settings.browser.systemChrome.description":
     "Gebruik je geïnstalleerde Chrome-browser in plaats van een aparte Chromium-instantie.",
   "settings.browser.headless.title": "Headless Modus",
   "settings.browser.headless.description": "Draai in headless modus (geen zichtbaar browservenster).",
+  "settings.browser.cdpEndpoint.title": "Extern CDP-adres",
+  "settings.browser.cdpEndpoint.description":
+    "Bedien een bestaande browser via het Chrome DevTools-protocol (bijv. de gedeelde Chrome op het VNC-bureaublad van de sandbox) in plaats van een nieuwe te starten. Laat leeg om uit te schakelen.",
+  "settings.browser.cdp.title": "CDP-verbindingsinfo",
+  "settings.browser.cdp.notSet": "Geen CDP-endpoint gedetecteerd (niet in een sandbox met browser ingeschakeld).",
 
   "settings.language.description": 'Kies de taal voor de Kilo Code UI. "Auto" gebruikt je VS Code schermtaal.',
   "settings.language.auto": "Auto (VS Code taal)",
@@ -1255,7 +1289,8 @@ export const dict = {
     "Maak checkpoints aan voor het bewerken van bestanden zodat je eerdere staten kunt herstellen",
 
   "settings.context.autoCompaction.title": "Automatische Compactie",
-  "settings.context.autoCompaction.description": "Wanneer de context bijna vol is, stuurt oudere geschiedenis (geen tools, geen systeemprompts, media vervangen door placeholders, tooluitvoer ingekort tot 2000 tekens) naar een speciale compressie-agent voor gestructureerde samenvatting, behoudt de laatste 2 gespreksrondes en zet de sessie automatisch voort",
+  "settings.context.autoCompaction.description":
+    "Wanneer de context bijna vol is, stuurt oudere geschiedenis (geen tools, geen systeemprompts, media vervangen door placeholders, tooluitvoer ingekort tot 2000 tekens) naar een speciale compressie-agent voor gestructureerde samenvatting, behoudt de laatste 2 gespreksrondes en zet de sessie automatisch voort",
   "settings.context.prune.title": "Oude Uitvoer Opschonen",
   "settings.context.prune.description": "Verwijder oude tool uitvoer tijdens compactie",
   "settings.context.watcherPatterns": "File Watcher Negeer Patronen",

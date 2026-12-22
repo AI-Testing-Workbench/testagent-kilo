@@ -886,6 +886,30 @@ export const dict = {
   "session.empty": "Brak sesji. Kliknij + aby rozpocząć nową rozmowę.",
   "session.tab.local": "Lokalny",
   "session.tab.cloud": "Chmura",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Prześlij do chmury",
+  "session.cloud.upload.append": "Dodaj sesję do chmury",
+  "session.cloud.upload.pending": "Przesyłanie...",
+  "session.cloud.upload.disabled": "Niedostępne dla tego obszaru roboczego",
+  "session.cloud.upload.success": "Sesja została przesłana do chmury",
+  "session.cloud.export.button": "Eksportuj lokalnie",
+  "session.cloud.export.pending": "Eksportowanie...",
+  "session.cloud.fork.success": "Archiwum chmurowe przeniesiono do nowej sesji lokalnej",
+  "cloud.archive.search": "Szukaj archiwów chmurowych...",
+  "cloud.archive.empty": "Nie znaleziono lokalnych archiwów chmurowych dla tego repozytorium.",
+  "cloud.archive.listLoading": "Wczytywanie lokalnych archiwów chmurowych...",
+  "cloud.archive.loading": "Wczytywanie archiwum...",
+  "cloud.archive.select": "Wybierz archiwum, aby je wyświetlić.",
+  "cloud.archive.preview": "Podgląd archiwum tylko do odczytu",
+  "cloud.archive.sessionId": "Sesja {{id}}",
+  "cloud.archive.noMessages": "To archiwum nie zawiera wiadomości rozmowy.",
+  "cloud.archive.fork.button": "Przenieś lokalnie",
+  "cloud.archive.forking": "Przenoszenie...",
+  "cloud.archive.fork.title": "Przenieś archiwum lokalnie",
+  "cloud.archive.fork.confirm": "Utworzyć lokalną sesję z {{name}}?",
+  "cloud.archive.fork.note": "Archiwum pozostanie bez zmian i będzie można przenieść je ponownie.",
+  "cloud.archive.fork.confirmButton": "Utwórz lokalną sesję",
+  // testagent_change end
   "session.cloud.repoOnly": "Tylko to repozytorium",
   "session.cloud.import": "Importuj z chmury",
   "feedback.button": "Opinie i wsparcie",
@@ -1054,13 +1078,23 @@ export const dict = {
 
   "settings.browser.description":
     "Po włączeniu agent AI może wchodzić w interakcję ze stronami internetowymi — nawigować, klikać, pisać i robić zrzuty ekranu. Otworzy się okno Chrome, abyś mógł obserwować pracę agenta.",
+  "settings.browser.vscodeTools.title": "Użyj wbudowanej przeglądarki VS Code",
+  "settings.browser.vscodeTools.description":
+    "Pozwól agentowi pracować w przeglądarce wbudowanej w VS Code. Bez dodatkowej instalacji; strony otwierają się w karcie edytora. Wymaga VS Code 1.110 lub nowszego oraz ustawienia Workbench > Browser: Enable Chat Tools.",
   "settings.browser.enable.title": "Włącz automatyzację przeglądarki",
-  "settings.browser.enable.description": "Zarejestruj serwer Playwright MCP w backendzie CLI.",
+  "settings.browser.enable.description":
+    "Zarejestruj serwer Playwright MCP w backendzie CLI. Wyłączy wbudowaną przeglądarkę powyżej.",
+  "settings.browser.playwrightOptions.title": "Opcje Playwright",
   "settings.browser.systemChrome.title": "Użyj systemowego Chrome",
   "settings.browser.systemChrome.description":
     "Użyj zainstalowanej przeglądarki Chrome zamiast oddzielnej instancji Chromium.",
   "settings.browser.headless.title": "Tryb headless",
   "settings.browser.headless.description": "Uruchom w trybie headless (bez widocznego okna przeglądarki).",
+  "settings.browser.cdpEndpoint.title": "Zdalny adres CDP",
+  "settings.browser.cdpEndpoint.description":
+    "Steruj istniejącą przeglądarką przez protokół Chrome DevTools (np. współdzielonym Chrome na pulpicie VNC sandboxa) zamiast uruchamiać nową. Pozostaw puste, aby wyłączyć.",
+  "settings.browser.cdp.title": "Informacje o połączeniu CDP",
+  "settings.browser.cdp.notSet": "Nie wykryto punktu końcowego CDP (brak sandboxa z włączoną przeglądarką).",
 
   "settings.language.description": 'Wybierz język interfejsu Kilo Code. „Auto" używa języka wyświetlania VS Code.',
   "settings.language.auto": "Auto (język VS Code)",
@@ -1282,7 +1316,8 @@ export const dict = {
   "settings.checkpoints.enable.title": "Włącz migawki",
   "settings.checkpoints.enable.description": "Twórz punkty kontrolne przed edycją plików",
   "settings.context.autoCompaction.title": "Automatyczna kompakcja",
-  "settings.context.autoCompaction.description": "Gdy kontekst zbliża się do limitu, wysyła starszą historię (bez narzędzi, bez podpowiedzi systemowych, multimedia zastąpione placeholderami, wyniki narzędzi przycięte do 2000 znaków) do dedykowanego agenta kompresji w celu strukturyzowanego podsumowania, zachowuje ostatnie 2 rundy rozmowy i automatycznie kontynuuje sesję",
+  "settings.context.autoCompaction.description":
+    "Gdy kontekst zbliża się do limitu, wysyła starszą historię (bez narzędzi, bez podpowiedzi systemowych, multimedia zastąpione placeholderami, wyniki narzędzi przycięte do 2000 znaków) do dedykowanego agenta kompresji w celu strukturyzowanego podsumowania, zachowuje ostatnie 2 rundy rozmowy i automatycznie kontynuuje sesję",
   "settings.context.prune.title": "Przytnij stare wyjścia",
   "settings.context.prune.description": "Usuń stare wyjścia narzędzi podczas kompakcji",
   "settings.context.watcherPatterns": "Wzorce ignorowania obserwatora plików",

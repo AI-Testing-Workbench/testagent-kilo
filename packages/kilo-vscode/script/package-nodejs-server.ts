@@ -89,6 +89,11 @@ await fs.cp(serverDist, TARGET, { recursive: true })
 //   }
 // }
 
+// Step 2.5: ps-bash (Windows POSIX shell) is no longer bundled. The settings UI offers a
+// download button that fetches the zip from the intranet on demand and extracts it into
+// ~/.psbash/ps-bash (ps-bash's own user-state dir, where host.log lives);
+// see src/services/cli-backend/ps-bash-installer.ts.
+
 // Step 3: Install dependencies (for native node-pty bindings)
 console.log("Step 3: Installing nodejs-server dependencies...")
 
@@ -115,9 +120,10 @@ if (hasNodeModules) {
     "darwin-x64": ["darwin-x64"],
     "darwin-arm64": ["darwin-arm64"],
     "win32-x64": ["win32-x64"],
+    "win32-arm64": ["win32-arm64"],
   }
 
-  // jieba uses -msvc suffix on win32-x64
+  // jieba uses -msvc suffix on win32
   const jiebaPlatformMap: Record<string, string[]> = {
     "linux-x64": ["linux-x64-gnu"],
     "linux-arm64": ["linux-arm64-gnu"],
@@ -126,6 +132,7 @@ if (hasNodeModules) {
     "darwin-x64": ["darwin-x64"],
     "darwin-arm64": ["darwin-arm64"],
     "win32-x64": ["win32-x64-msvc"],
+    "win32-arm64": ["win32-arm64-msvc"],
   }
 
   const platforms = targetPlatform ? targetMap[targetPlatform] || [] : Object.values(targetMap).flat()
@@ -183,6 +190,7 @@ const platformMap: Record<string, string[]> = {
   "darwin-x64": ["darwin-x64"],
   "darwin-arm64": ["darwin-arm64"],
   "win32-x64": ["win32-x64"],
+  "win32-arm64": ["win32-arm64"],
 }
 const jiebaPlatformMap: Record<string, string[]> = {
   "linux-x64": ["linux-x64-gnu"],
@@ -192,6 +200,7 @@ const jiebaPlatformMap: Record<string, string[]> = {
   "darwin-x64": ["darwin-x64"],
   "darwin-arm64": ["darwin-arm64"],
   "win32-x64": ["win32-x64-msvc"],
+  "win32-arm64": ["win32-arm64-msvc"],
 }
 const platforms = targetPlatform ? platformMap[targetPlatform] || [] : Object.values(platformMap).flat()
 const uniquePlatforms = [...new Set(platforms)]

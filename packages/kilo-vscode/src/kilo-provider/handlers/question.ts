@@ -43,6 +43,7 @@ export async function fetchAndSendPendingQuestions(ctx: QuestionContext): Promis
             questions: q.questions,
             blocking: q.blocking,
             tool: q.tool,
+            userMessageID: q.userMessageID,
           },
         })
       }

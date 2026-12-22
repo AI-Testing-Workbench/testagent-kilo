@@ -884,6 +884,30 @@ export const dict = {
   "session.empty": "Henüz oturum yok. Yeni bir sohbet başlatmak için + tıklayın.",
   "session.tab.local": "Local",
   "session.tab.cloud": "Cloud",
+  // testagent_change start - translated local/cloud archive history actions
+  "session.cloud.upload.button": "Cloud'a yükle",
+  "session.cloud.upload.append": "Oturumu Cloud'a ekle",
+  "session.cloud.upload.pending": "Yükleniyor...",
+  "session.cloud.upload.disabled": "Bu çalışma alanında kullanılamıyor",
+  "session.cloud.upload.success": "Oturum Cloud'a yüklendi",
+  "session.cloud.export.button": "Yerel olarak dışa aktar",
+  "session.cloud.export.pending": "Dışa aktarılıyor...",
+  "session.cloud.fork.success": "Cloud arşivi yeni bir yerel oturuma taşındı",
+  "cloud.archive.search": "Cloud arşivlerinde ara...",
+  "cloud.archive.empty": "Bu depo için yerel Cloud arşivi bulunamadı.",
+  "cloud.archive.listLoading": "Yerel Cloud arşivleri yükleniyor...",
+  "cloud.archive.loading": "Arşiv yükleniyor...",
+  "cloud.archive.select": "Görüntülemek için bir arşiv seçin.",
+  "cloud.archive.preview": "Salt okunur arşiv önizlemesi",
+  "cloud.archive.sessionId": "Oturum {{id}}",
+  "cloud.archive.noMessages": "Bu arşivde konuşma mesajı yok.",
+  "cloud.archive.fork.button": "Yerel'e taşı",
+  "cloud.archive.forking": "Taşınıyor...",
+  "cloud.archive.fork.title": "Arşivi Yerel'e taşı",
+  "cloud.archive.fork.confirm": "{{name}} kaynağından yerel oturum oluşturulsun mu?",
+  "cloud.archive.fork.note": "Arşiv değişmeden kalır ve tekrar taşınabilir.",
+  "cloud.archive.fork.confirmButton": "Yerel oturum oluştur",
+  // testagent_change end
   "session.cloud.repoOnly": "Yalnızca bu depo",
   "session.cloud.import": "Buluttan içe aktar",
   "feedback.button": "Geri Bildirim ve Destek",
@@ -1053,12 +1077,22 @@ export const dict = {
 
   "settings.browser.description":
     "Etkinleştirildiğinde, yapay zeka ajanı web sayfalarıyla etkileşime girebilir — gezinme, tıklama, yazma ve ekran görüntüsü alma. Ajanın çalışmasını izleyebilmeniz için bir Chrome penceresi açılacak.",
+  "settings.browser.vscodeTools.title": "VS Code'un Yerleşik Tarayıcısını Kullan",
+  "settings.browser.vscodeTools.description":
+    "Aracının VS Code'un kendi tarayıcısında çalışmasını sağlar. Ek kurulum gerekmez; sayfalar bir düzenleyici sekmesinde açılır. VS Code 1.110 veya üzeri ve Workbench > Browser: Enable Chat Tools ayarı gerekir.",
   "settings.browser.enable.title": "Tarayıcı Otomasyonunu Etkinleştir",
-  "settings.browser.enable.description": "Playwright MCP sunucusunu CLI arka ucuyla kaydet.",
+  "settings.browser.enable.description":
+    "Playwright MCP sunucusunu CLI arka ucuyla kaydet. Yukarıdaki yerleşik tarayıcıyı kapatır.",
+  "settings.browser.playwrightOptions.title": "Playwright seçenekleri",
   "settings.browser.systemChrome.title": "Sistem Chrome'unu Kullan",
   "settings.browser.systemChrome.description": "Ayrı bir Chromium örneği yerine yüklü Chrome tarayıcınızı kullanın.",
   "settings.browser.headless.title": "Başsız Mod",
   "settings.browser.headless.description": "Başsız modda çalıştır (görünür tarayıcı penceresi yok).",
+  "settings.browser.cdpEndpoint.title": "Uzak CDP Adresi",
+  "settings.browser.cdpEndpoint.description":
+    "Yeni bir tarayıcı başlatmak yerine Chrome DevTools Protokolü üzerinden mevcut bir tarayıcıyı (ör. sandbox VNC masaüstündeki paylaşılan Chrome) yönetin. Devre dışı bırakmak için boş bırakın.",
+  "settings.browser.cdp.title": "CDP bağlantı bilgileri",
+  "settings.browser.cdp.notSet": "CDP uç noktası bulunamadı (tarayıcı etkin bir sandbox'ta değilsiniz).",
 
   "settings.language.description":
     '"Otomatik" VS Code görüntüleme dilinizi kullanır. Kilo Code arayüzü için dil seçin.',
@@ -1248,7 +1282,8 @@ export const dict = {
     "Dosya düzenlemelerinden önce kontrol noktaları oluştur, böylece önceki durumları geri yükleyebilirsiniz",
 
   "settings.context.autoCompaction.title": "Otomatik Sıkıştırma",
-  "settings.context.autoCompaction.description": "Bağlam kapasiteye yaklaştığında, eski geçmişi (araçlar olmadan, sistem komutları olmadan, medya yer tutucularla değiştirilmiş, araç çıktıları 2000 karaktere kısaltılmış) özel bir sıkıştırma aracısına yapılandırılmış özet için gönderir, son 2 konuşma turunu korur ve oturumu otomatik olarak sürdürür",
+  "settings.context.autoCompaction.description":
+    "Bağlam kapasiteye yaklaştığında, eski geçmişi (araçlar olmadan, sistem komutları olmadan, medya yer tutucularla değiştirilmiş, araç çıktıları 2000 karaktere kısaltılmış) özel bir sıkıştırma aracısına yapılandırılmış özet için gönderir, son 2 konuşma turunu korur ve oturumu otomatik olarak sürdürür",
   "settings.context.prune.title": "Eski Çıktıları Temizle",
   "settings.context.prune.description": "Sıkıştırma sırasında eski araç çıktılarını kaldır",
   "settings.context.watcherPatterns": "Dosya İzleyici Yok Sayma Kalıpları",
