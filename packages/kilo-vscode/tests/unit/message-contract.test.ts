@@ -15,6 +15,7 @@ import path from "node:path"
 
 const ROOT = path.resolve(import.meta.dir, "../..")
 const MESSAGES_FILE = path.join(ROOT, "webview-ui/src/types/messages.ts")
+const LIKES = path.join(ROOT, "webview-ui/src/types/message-like.ts")
 const KILO_PROVIDER_FILE = path.join(ROOT, "src/KiloProvider.ts")
 const KILO_PROVIDER_UTILS_FILE = path.join(ROOT, "src/kilo-provider-utils.ts")
 // Some wire types (partUpdated, partsUpdated) live in a file shared by the
@@ -26,7 +27,7 @@ function readFile(filePath: string): string {
 }
 
 function readMessageTypeSources(): string {
-  return readFile(MESSAGES_FILE) + "\n" + readFile(SHARED_STREAM_MESSAGES_FILE)
+  return [MESSAGES_FILE, SHARED_STREAM_MESSAGES_FILE, LIKES].map(readFile).join("\n")
 }
 
 describe("ExtensionMessage type members", () => {
