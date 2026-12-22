@@ -20,12 +20,16 @@ import type {
   ToolPart,
 } from "@kilocode/sdk/v2"
 import { useData } from "@kilocode/kilo-ui/context/data"
+import { useDialog } from "@kilocode/kilo-ui/context/dialog"
 import { useSession } from "../../context/session"
+import { useLanguage } from "../../context/language"
+import { useConfig } from "../../context/config"
 import { useServer } from "../../context/server"
 import { useVSCode } from "../../context/vscode"
 import { useWorktreeMode } from "../../context/worktree-mode"
 import { QuestionDock } from "./QuestionDock"
 import { SuggestBar } from "./SuggestBar"
+import { ReplayRunDialog } from "./ReplayRunDialog"
 
 // Tools that the upstream message-part renderer suppresses (returns null for).
 // We render these ourselves via ToolRegistry when they complete,
@@ -55,6 +59,49 @@ function isRenderable(part: SDKPart): boolean {
   if (part.type === "reasoning") return !!(part as SDKPart & { text: string }).text?.trim()
   return !!PART_MAPPING[part.type]
 }
+
+type Step = {
+  id: string
+  snapshot?: string
+  replay: boolean
+  parts: SDKPart[]
+}
+
+function groupSteps(all: SDKPart[] | undefined): Step[] {
+  if (!all?.length) return []
+  return all.reduce<Step[]>((out, part) => {
+    const last = out[out.length - 1]
+    if (part.type === "step-start") {
+      const rec = part as SDKPart & { snapshot?: string }
+      out.push({ id: part.id, snapshot: rec.snapshot, replay: false, parts: [] })
+      return out
+    }
+    if (part.type === "step-finish") {
+      if (last) last.replay = true
+      return out
+    }
+    if (!isRenderable(part)) return out
+    if (!last) {
+      out.push({ id: part.id, replay: false, parts: [part] })
+      return out
+    }
+    last.parts.push(part)
+    return out
+  }, [])
+}
+
+function promptOf(parts: SDKPart[] | undefined) {
+  if (!parts?.length) return ""
+  return parts
+    .flatMap((part) => {
+      if (part.type !== "text") return []
+      const rec = part as SDKPart & { text?: string; synthetic?: boolean; ignored?: boolean }
+      if (rec.synthetic || rec.ignored || !rec.text) return []
+      return [rec.text]
+    })
+    .join("")
+}
+
 function matchToolRequest<T extends { tool?: { callID: string; messageID: string } }>(
   part: SDKPart,
   name: string,
@@ -397,6 +444,9 @@ const TestflowResultCard: Component<{ input: TestflowResultInput; output: string
 export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
   const data = useData()
   const session = useSession()
+  const language = useLanguage()
+  const { config } = useConfig()
+  const dialog = useDialog()
   const server = useServer()
   const vscode = useVSCode()
   const worktreeMode = useWorktreeMode()
@@ -467,15 +517,113 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
     </Show>
   )
 
-  const parts = createMemo(() => {
-    const stored = data.store.part?.[props.message.id]
-    if (!stored) return []
-    return (stored as SDKPart[]).filter((part) => isRenderable(part))
+  const steps = createMemo(() => groupSteps(data.store.part?.[props.message.id] as SDKPart[] | undefined))
+  const canReplay = () => !props.readonly && session.status() === "idle" && !session.revert()
+  const enabled = () => config().experimental?.replay === true
+  const [open, setOpen] = createSignal<string>()
+  const prompt = createMemo(() =>
+    promptOf(
+      (data.store.part?.[props.message.parentID] ?? session.getParts(props.message.parentID)) as SDKPart[] | undefined,
+    ),
+  )
+  const first = createMemo(() => {
+    const msgs = session.messages()
+    const head = msgs.find((item) => item.role === "assistant" && item.parentID === props.message.parentID)
+    if (head && head.id !== props.message.id) return
+    return steps()[0]?.id
   })
+  const hide = (event: MouseEvent) => {
+    const node = event.target
+    if (node instanceof Element && node.closest(".assistant-step-replay-wrap")) return
+    setOpen(undefined)
+  }
+  document.addEventListener("click", hide)
+  onCleanup(() => document.removeEventListener("click", hide))
 
   return (
     <>
-      <For each={parts()}>
+      <For each={steps()}>
+        {(step) => (
+          <div class="assistant-step">
+            <Show when={step.replay && canReplay() && enabled()}>
+              <div class="assistant-step-head">
+                <div class="assistant-step-replay-wrap">
+                  <button
+                    type="button"
+                    class="assistant-step-replay-btn"
+                    disabled={!step.snapshot}
+                    title={step.snapshot ? language.t("replay.from.hint") : language.t("replay.disabled.noSnapshot")}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      if (!step.snapshot) return
+                      setOpen((id) => (id === step.id ? undefined : step.id))
+                    }}
+                  >
+                    {language.t("replay.from")}
+                  </button>
+                <Show when={open() === step.id && step.snapshot}>
+                  <div class="assistant-step-replay-menu">
+                    <button
+                      type="button"
+                      title={language.t("replay.live.hint")}
+                      onClick={() => {
+                        setOpen(undefined)
+                        session.replayStep(props.message.id, step.id, step.snapshot, "live", "step")
+                      }}
+                    >
+                      {language.t("replay.live")}
+                    </button>
+                    <button
+                      type="button"
+                      title={language.t("replay.loop.step.hint")}
+                      onClick={() => {
+                        setOpen(undefined)
+                        session.replayStep(props.message.id, step.id, step.snapshot, "loop", "step")
+                      }}
+                    >
+                      {language.t("replay.loop.step")}
+                    </button>
+                    <button
+                      type="button"
+                      title={language.t("replay.loop.rest.hint")}
+                      onClick={() => {
+                        setOpen(undefined)
+                        session.replayStep(props.message.id, step.id, step.snapshot, "loop", "rest")
+                      }}
+                    >
+                      {language.t("replay.loop.rest")}
+                    </button>
+                    <button
+                      type="button"
+                      class="assistant-step-replay-edit"
+                      title={language.t("replay.edit.hint")}
+                      onClick={() => {
+                        const snap = step.snapshot
+                        if (!snap) return
+                        setOpen(undefined)
+                        dialog.show(() => (
+                          <ReplayRunDialog
+                            draft={{
+                              sessionID: props.message.sessionID,
+                              messageID: props.message.id,
+                              partID: step.id,
+                              snapshot: snap,
+                              head: first() === step.id,
+                              prompt: prompt(),
+                            }}
+                            onClose={() => dialog.close()}
+                          />
+                        ))
+                      }}
+                    >
+                      {language.t("replay.edit")}
+                    </button>
+                  </div>
+                </Show>
+                </div>
+              </div>
+            </Show>
+            <For each={step.parts}>
         {(part) => {
           // testagent_change start - testflow tools bypass ToolPartDisplay entirely
           const isTestflow =
@@ -574,6 +722,9 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
             </Show>
           )
         }}
+            </For>
+          </div>
+        )}
       </For>
     </>
   )

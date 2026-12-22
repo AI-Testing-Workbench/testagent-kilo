@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test"
-import { formatRelativeDate } from "../../webview-ui/src/utils/date"
+import { formatDate, formatRelativeDate } from "../../webview-ui/src/utils/date"
 
 function ago(ms: number): string {
   return new Date(Date.now() - ms).toISOString()
@@ -10,6 +10,16 @@ const MIN = 60 * SEC
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
 const MONTH = 30 * DAY
+
+describe("formatDate", () => {
+  it("formats the recorded date and time", () => {
+    expect(formatDate("2026-01-02T03:04:05")).toBe("2026-01-02 03:04:05")
+  })
+
+  it("keeps an invalid timestamp readable", () => {
+    expect(formatDate("not-a-date")).toBe("not-a-date")
+  })
+})
 
 describe("formatRelativeDate", () => {
   it("returns 'just now' for future timestamps", () => {

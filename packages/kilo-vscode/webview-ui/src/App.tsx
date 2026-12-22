@@ -10,6 +10,7 @@ import { Diff } from "@kilocode/kilo-ui/diff"
 import { File } from "@kilocode/kilo-ui/file"
 import { DataProvider } from "@kilocode/kilo-ui/context/data"
 import { Toast } from "@kilocode/kilo-ui/toast"
+import { Button } from "@kilocode/kilo-ui/button"
 import Settings from "./components/settings/Settings"
 import ProfileView from "./components/profile/ProfileView"
 import { VSCodeProvider, useVSCode } from "./context/vscode"
@@ -18,7 +19,7 @@ import { ProviderProvider, useProvider } from "./context/provider"
 import { ConfigProvider } from "./context/config"
 import { SessionProvider, useSession } from "./context/session"
 import { LocalTabsProvider, useLocalTabs } from "./context/local-tabs"
-import { LanguageProvider } from "./context/language"
+import { LanguageProvider, useLanguage } from "./context/language"
 import { ChatView } from "./components/chat"
 import { MarketplaceView } from "./components/marketplace"
 import { registerExpandedTaskTool } from "./components/chat/TaskToolExpanded"
@@ -30,6 +31,8 @@ registerExpandedTaskTool()
 // Apply VS Code sidebar preferences to other tools (e.g. bash expanded by default).
 registerVscodeToolOverrides()
 import HistoryView from "./components/history/HistoryView"
+import EvalView from "./components/eval/EvalView"
+import { useEvalAssistant } from "./context/eval-scope"
 import { MigrationWizard } from "./components/migration" // legacy-migration
 import { NotificationsProvider } from "./context/notifications"
 import type { Message as SDKMessage, Part as SDKPart } from "@kilocode/sdk/v2"
@@ -39,8 +42,8 @@ import type { ExtensionMessage } from "./types/messages"
 // testagent_change end
 import "./styles/chat.css"
 
-type ViewType = "newTask" | "marketplace" | "history" | "profile" | "settings" | "subAgentViewer"
-const VALID_VIEWS = new Set<string>(["newTask", "marketplace", "history", "profile", "settings", "subAgentViewer"])
+type ViewType = "newTask" | "marketplace" | "history" | "profile" | "settings" | "subAgentViewer" | "eval"
+const VALID_VIEWS = new Set<string>(["newTask", "marketplace", "history", "profile", "settings", "subAgentViewer", "eval"])
 
 /**
  * Bridge our session store to the DataProvider's expected Data shape.
@@ -158,6 +161,8 @@ const AppContent: Component = () => {
   const tabs = useLocalTabs()
   const server = useServer()
   const vscode = useVSCode()
+  const language = useLanguage()
+  const evalChat = useEvalAssistant(() => setCurrentView("newTask"))
 
   const handleViewAction = (message: { action: string; agent?: string; providerID?: string; modelID?: string }) => {
     switch (message.action) {
@@ -308,6 +313,15 @@ const AppContent: Component = () => {
         fallback={
           <Switch>
             <Match when={currentView() === "newTask"}>
+              <Show when={evalChat.active()}>
+                <div class="eval-analysis-actions">
+                  <span>{language.t(evalChat.analyzed() ? "eval.analysis.hint" : "eval.assistant.hint")}</span>
+                  <Show when={evalChat.analyzed()}>
+                    <Button size="small" disabled={!evalChat.canRepeat()} onClick={evalChat.repeat}>{language.t("eval.analysis.again")}</Button>
+                  </Show>
+                  <Button size="small" onClick={() => setCurrentView("eval")}>{language.t("eval.analysis.back")}</Button>
+                </div>
+              </Show>
               <ChatView
                 onSelectSession={handleSelectSession}
                 onShowHistory={() => setCurrentView("history")}
@@ -330,6 +344,9 @@ const AppContent: Component = () => {
                 onSelectArchive={handleSelectArchive}
                 onBack={() => setCurrentView("newTask")}
               />
+            </Match>
+            <Match when={currentView() === "eval"}>
+              <></>
             </Match>
             <Match when={currentView() === "profile"}>
               <ProfileView
@@ -362,6 +379,11 @@ const AppContent: Component = () => {
         }
       >
         <MigrationWizard onBack={() => setMigrationNeeded(false)} onComplete={() => setMigrationNeeded(false)} />
+      </Show>
+      <Show when={!migrationNeeded() && (currentView() === "eval" || evalChat.assistant())}>
+        <div style={{ display: currentView() === "eval" ? "contents" : "none" }}>
+          <EvalView analyze={evalChat.analyze} assistant={() => evalChat.open()} preparing={!!evalChat.opening()} />
+        </div>
       </Show>
       {/* legacy-migration end */}
     </div>

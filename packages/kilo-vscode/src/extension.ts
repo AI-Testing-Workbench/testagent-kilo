@@ -270,6 +270,7 @@ export function activate(context: vscode.ExtensionContext) {
   provider.setContinueInWorktreeHandler((sessionId, progress) =>
     agentManagerProvider.continueFromSidebar(sessionId, progress),
   )
+  provider.setReplayInWorktreeHandler((args, progress) => agentManagerProvider.replayFromSidebar(args, progress))
 
   // Register serializer so Agent Manager restores when VS Code restarts
   context.subscriptions.push(
@@ -303,6 +304,9 @@ export function activate(context: vscode.ExtensionContext) {
         if (remoteService) tabProvider.setRemoteService(remoteService)
         tabProvider.setContinueInWorktreeHandler((sessionId, progress) =>
           agentManagerProvider.continueFromSidebar(sessionId, progress),
+        )
+        tabProvider.setReplayInWorktreeHandler((args, progress) =>
+          agentManagerProvider.replayFromSidebar(args, progress),
         )
         tabProvider.setDiffVirtualProvider(diffVirtualProvider)
         tabProvider.resolveWebviewPanel(panel)
@@ -344,7 +348,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(subAgentViewerProvider)
 
   // Register serializers so settings/diff/sub-agent panels restore on restart
-  const settingsViews = ["settingsPanel", "profilePanel", "marketplacePanel"] as const
+  const settingsViews = ["settingsPanel", "profilePanel", "marketplacePanel", "evalPanel"] as const
   for (const suffix of settingsViews) {
     context.subscriptions.push(
       vscode.window.registerWebviewPanelSerializer(`testagent.new.${suffix}`, {
@@ -703,6 +707,9 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("testagent.new.settingsButtonClicked", (tab?: string) => {
       settingsEditorProvider.openPanel("settings", tab)
     }),
+    vscode.commands.registerCommand("testagent.new.evalButtonClicked", (tab?: string) => {
+      settingsEditorProvider.openPanel("eval", tab)
+    }),
     vscode.commands.registerCommand("testagent.new.toggleZhAnswer", async () => {
       const config = vscode.workspace.getConfiguration("testagent.new.notifications")
       const enabled = config.get<boolean>("zhAnswer", false)
@@ -1000,6 +1007,7 @@ async function openKiloInNewTab(
   tabProvider.setContinueInWorktreeHandler((sessionId, progress) =>
     agentManagerProvider.continueFromSidebar(sessionId, progress),
   )
+  tabProvider.setReplayInWorktreeHandler((args, progress) => agentManagerProvider.replayFromSidebar(args, progress))
   tabProvider.setDiffVirtualProvider(diffVirtualProvider)
   tabProvider.resolveWebviewPanel(panel)
   tabPanels.set(panel, tabProvider)

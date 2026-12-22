@@ -283,6 +283,21 @@ interface SessionContextValue {
     draftID?: string,
   ) => void
   continueTask: () => void // testagent_change - 添加继续任务方法
+  replayStep: (
+    messageID: string,
+    partID: string,
+    snapshot?: string,
+    mode?: "tools" | "loop" | "live",
+    span?: "step" | "rest",
+    extra?: {
+      prompt?: string
+      note?: string
+      script?: {
+        text?: string
+        tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }>
+      }
+    },
+  ) => void
   abort: (sessionID?: string, scope?: "session" | "tree") => void
   compact: () => void
   respondToPermission: (
@@ -2330,6 +2345,41 @@ export const SessionProvider: ParentComponent = (props) => {
   }
   // testagent_change end
 
+  function replayStep(
+    messageID: string,
+    partID: string,
+    snapshot?: string,
+    mode?: "tools" | "loop" | "live",
+    span?: "step" | "rest",
+    extra?: {
+      prompt?: string
+      note?: string
+      script?: {
+        text?: string
+        tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }>
+      }
+    },
+  ) {
+    if (!server.isConnected()) return
+    const sid = currentSessionID()
+    if (!sid || isArchiveSession(sid)) return
+    if (status() !== "idle") return
+    if (revert()) return
+    if (config().experimental?.replay !== true) return
+    vscode.postMessage({
+      type: "replaySession",
+      sessionID: sid,
+      messageID,
+      partID,
+      snapshot,
+      mode,
+      span,
+      prompt: extra?.prompt,
+      note: extra?.note,
+      script: extra?.script,
+    })
+  }
+
   function abort(sessionID?: string, scope?: "session" | "tree") {
     const sid = sessionID ?? currentSessionID()
     if (isArchiveSession(sid)) return
@@ -2943,6 +2993,7 @@ export const SessionProvider: ParentComponent = (props) => {
     sendMessage,
     sendCommand,
     continueTask, // testagent_change - 添加继续任务方法
+    replayStep,
     abort,
     compact,
     respondToPermission,

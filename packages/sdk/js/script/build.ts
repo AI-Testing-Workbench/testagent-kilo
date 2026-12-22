@@ -37,8 +37,11 @@ await createClient({
   ],
 })
 
-await $`bun prettier --write src/gen`
-await $`bun prettier --write src/v2`
+// testagent_change start - run Prettier through Node instead of Bun's Windows executable shim.
+const prettier = fileURLToPath(import.meta.resolve("prettier/bin/prettier.cjs"))
+await $`node ${prettier} --write src/gen`
+await $`node ${prettier} --write src/v2`
+// testagent_change end
 await $`rm -rf dist tsconfig.tsbuildinfo`
 await $`bun tsc`
 await $`rm openapi.json`

@@ -161,6 +161,8 @@ import type {
   SessionInitErrors,
   SessionInitResponses,
   SessionListResponses,
+  SessionMaterializeErrors,
+  SessionMaterializeResponses,
   SessionMessageErrors,
   SessionMessageResponses,
   SessionMessagesErrors,
@@ -169,6 +171,8 @@ import type {
   SessionPromptAsyncResponses,
   SessionPromptErrors,
   SessionPromptResponses,
+  SessionReplayErrors,
+  SessionReplayResponses,
   SessionResumeErrors,
   SessionResumeResponses,
   SessionRevertErrors,
@@ -210,6 +214,7 @@ import type {
   TestagentEnvVarsListResponses,
   TestagentQuestionPolicyClearResponses,
   TestagentQuestionPolicySetResponses,
+  TestagentServerAuthResponses,
   TestagentUserSetResponses,
   TestagentYoloGetResponses,
   TestagentYoloSetResponses,
@@ -1290,6 +1295,38 @@ export class QuestionPolicy extends HeyApiClient {
   }
 }
 
+export class Server extends HeyApiClient {
+  /**
+   * Get server Basic auth credential
+   *
+   * Returns the username and base64 credential (base64 of `user:password`) that the web UI share link embeds as `?auth_token=`. When no server password is configured the token is null and no auth is required. When a password is configured this route is reachable without credentials from loopback, or from any host when TESTAGENT_SERVER_AUTH_PUBLIC is set.
+   */
+  public auth<ThrowOnError extends boolean = false>(
+    parameters?: {
+      directory?: string
+      workspace?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).get<TestagentServerAuthResponses, unknown, ThrowOnError>({
+      url: "/testagent/server/auth",
+      ...options,
+      ...params,
+    })
+  }
+}
+
 export class Testagent extends HeyApiClient {
   private _user?: User
   get user(): User {
@@ -1324,6 +1361,11 @@ export class Testagent extends HeyApiClient {
   private _questionPolicy?: QuestionPolicy
   get questionPolicy(): QuestionPolicy {
     return (this._questionPolicy ??= new QuestionPolicy({ client: this.client }))
+  }
+
+  private _server?: Server
+  get server(): Server {
+    return (this._server ??= new Server({ client: this.client }))
   }
 }
 
@@ -5111,6 +5153,137 @@ export class Session2 extends HeyApiClient {
     )
     return (options?.client ?? this.client).post<SessionResumeResponses, SessionResumeErrors, ThrowOnError>({
       url: "/session/{sessionID}/resume",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Replay a model step
+   *
+   * Replay a recorded model step. Default mode re-runs tools without calling the LLM. Loop mode feeds recorded output through the real agent loop. Live mode calls the real model from this step.
+   */
+  public replay<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionID: string
+      directory?: string
+      workspace?: string
+      messageID?: string
+      partID?: string
+      mode?: "tools" | "loop" | "live"
+      script?: {
+        text?: string
+        reasoning?: string
+        tools: Array<{
+          tool: string
+          callID: string
+          input: {
+            [key: string]: unknown
+          }
+        }>
+        reason?: string
+      }
+      scripts?: Array<{
+        text?: string
+        reasoning?: string
+        tools: Array<{
+          tool: string
+          callID: string
+          input: {
+            [key: string]: unknown
+          }
+        }>
+        reason?: string
+      }>
+      turns?: Array<{
+        parts: Array<TextPartInput | FilePartInput | AgentPartInput | SubtaskPartInput>
+        scripts: Array<{
+          text?: string
+          reasoning?: string
+          tools: Array<{
+            tool: string
+            callID: string
+            input: {
+              [key: string]: unknown
+            }
+          }>
+          reason?: string
+        }>
+        agent?: string
+        model?: {
+          providerID: string
+          modelID: string
+        }
+      }>
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "sessionID" },
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "messageID" },
+            { in: "body", key: "partID" },
+            { in: "body", key: "mode" },
+            { in: "body", key: "script" },
+            { in: "body", key: "scripts" },
+            { in: "body", key: "turns" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<SessionReplayResponses, SessionReplayErrors, ThrowOnError>({
+      url: "/session/{sessionID}/replay",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Materialize a snapshot
+   *
+   * Write a session snapshot into a target directory without changing the original workspace.
+   */
+  public materialize<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionID: string
+      directory?: string
+      workspace?: string
+      snapshot?: string
+      target?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "sessionID" },
+            { in: "query", key: "directory" },
+            { in: "query", key: "workspace" },
+            { in: "body", key: "snapshot" },
+            { in: "body", key: "target" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<SessionMaterializeResponses, SessionMaterializeErrors, ThrowOnError>({
+      url: "/session/{sessionID}/snapshot/materialize",
       ...options,
       ...params,
       headers: {

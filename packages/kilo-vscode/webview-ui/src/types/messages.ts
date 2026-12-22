@@ -4,6 +4,8 @@
 
 import type { ProviderAuthAuthorization, ProviderAuthMethod } from "@kilocode/sdk/v2/client"
 import type { PartBatch, PartUpdate } from "../../../src/shared/stream-messages"
+import type { EvalModelHistory, EvalRemoval, EvalReport } from "../../../src/shared/eval-suite"
+import type { AgentChoices, AgentReport, AgentView } from "../../../src/shared/eval-agent"
 // testagent_change start - centralize cloud request and response payloads in one contract module
 import type {
   CloudHistoryExtensionMessage as CloudExtension,
@@ -497,6 +499,7 @@ export interface ExperimentalConfig {
   primary_tools?: string[]
   continue_loop_on_deny?: boolean
   mcp_timeout?: number
+  replay?: boolean
 }
 
 export interface CommitMessageConfig {
@@ -854,7 +857,7 @@ export interface DeviceAuthCancelledMessage {
 
 export interface NavigateMessage {
   type: "navigate"
-  view: "newTask" | "marketplace" | "history" | "profile" | "settings" | "subAgentViewer"
+  view: "newTask" | "marketplace" | "history" | "profile" | "settings" | "subAgentViewer" | "eval"
   tab?: string
 }
 
@@ -1783,6 +1786,13 @@ export interface MemorySettingsFailedMessage {
 // testagent_change end
 
 export type ExtensionMessage =
+  | {
+      type: "replayDraftLoaded"
+      token: string
+      script?: { text?: string; tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }> }
+      error?: string
+    }
+  | { type: "evalAssistantReady"; token: string; ok: boolean; sessionId?: string; message?: string }
   | ReadyMessage
   | GitStatusMessage
   | ConnectionStateMessage
@@ -1936,6 +1946,35 @@ export type ExtensionMessage =
   | RemoteStatusMessage
   | ShellPathResolvedMessage
   | AvailableTerminalsResultMessage // testagent_change
+  | EvalDatasetsLoadedMessage // testagent_change
+  | EvalDatasetDeletedMessage // testagent_change
+  | EvalDatasetReviewedMessage // testagent_change
+  | EvalCatalogLoadedMessage // testagent_change
+  | EvalModelsLoadedMessage // testagent_change
+  | EvalImagesLoadedMessage
+  | EvalModelCfgsLoadedMessage // testagent_change
+  | EvalModelCfgSavedMessage // testagent_change
+  | EvalModelCfgDeletedMessage // testagent_change
+  | EvalJobsLoadedMessage // testagent_change
+  | EvalRunsLoadedMessage // testagent_change
+  | EvalJobSavedMessage // testagent_change
+  | { type: "evalResultDeleted"; token: string; ok: boolean; message?: string }
+  | { type: "evalJobDeleted"; id: string; ok: boolean; message?: string }
+  | EvalJobRanMessage // testagent_change
+  | EvalJobLogLoadedMessage // testagent_change
+  | EvalResultsLoadedMessage // testagent_change
+  | EvalResultsSyncMessage
+  | AgentEvalLoadedMessage // testagent_change
+  | EvalRulesLoadedMessage // testagent_change
+  | EvalRuleSavedMessage // testagent_change
+  | EvalRuleDeletedMessage // testagent_change
+  | EvalRuleRunMessage // testagent_change
+  | EvalSessionScannedMessage // testagent_change
+  | { type: "evalModelHistoryLoaded"; token: string; history?: EvalModelHistory; message?: string }
+  | { type: "evalImportLoaded"; token: string; page?: EvalImportPage; detail?: EvalImportDetail; removed?: string; message?: string }
+  | { type: "evalBatchLoaded"; token: string; batch?: EvalBatch; message?: string }
+  | EvalScanLoadedMessage // testagent_change
+  | EvalScansLoadedMessage // testagent_change
   | PsBashDownloadResultMessage // testagent_change
 // testagent_change start - testflow messages
 // (extension→webview dedicated message types are no longer used; testflow
@@ -2141,6 +2180,488 @@ export interface CompactRequest {
 export interface OpenSettingsPanelRequest {
   type: "openSettingsPanel"
   tab?: string
+}
+
+export interface OpenEvalPanelRequest {
+  type: "openEvalPanel"
+  tab?: string
+}
+
+export interface EvalSet {
+  id: string
+  sessionId?: string
+  userId?: string
+  messageId?: string
+  nodeCount?: number
+  toolCount?: number
+  skillName?: string
+  skillContent?: string
+  title?: string
+  createdAt?: string
+  domain?: string
+  scale?: string
+  detail?: string
+  kind?: "view" | "review" | "skillsbench" | "evalscope"
+  hasProviders?: boolean
+}
+
+export interface RequestEvalDatasetsMessage {
+  type: "requestEvalDatasets"
+  kind: "view" | "review" | "skillsbench" | "evalscope"
+}
+
+export interface DeleteEvalDatasetMessage {
+  type: "deleteEvalDataset"
+  id: string
+}
+
+export interface EvalDatasetsLoadedMessage {
+  type: "evalDatasetsLoaded"
+  kind: "view" | "review" | "skillsbench" | "evalscope"
+  items: EvalSet[]
+  message?: string
+}
+
+export interface EvalDatasetDeletedMessage {
+  type: "evalDatasetDeleted"
+  id: string
+  ok: boolean
+  message?: string
+}
+
+export interface ReviewEvalDatasetMessage {
+  type: "reviewEvalDataset"
+  id: string
+  action: "approve" | "reject"
+}
+
+export interface EvalDatasetReviewedMessage {
+  type: "evalDatasetReviewed"
+  id: string
+  ok: boolean
+  message?: string
+}
+
+export interface EvalModel {
+  id: string
+  name: string
+}
+
+export interface EvalModelCfg {
+  id: string
+  name: string
+  modelId: string
+  apiUrl: string
+  hasKey: boolean
+  createdAt?: string
+}
+
+export interface EvalJob {
+  id: string
+  builtin: boolean
+  name?: string
+  models?: { id: string; name: string; provider?: string; configId?: string; apiUrl?: string }[]
+  datasetIds: string[]
+  datasetNames: string[]
+  modelId: string
+  modelName: string
+  modelIds?: string[]
+  modelNames?: string[]
+  suite?: "domain" | "builtin" | "skillsbench"
+  mode: "now" | "later"
+  at?: string
+  cron?: string
+  play?: "call" | "node"
+  image?: string
+  status: "pending" | "scheduled" | "running" | "done" | "failed" | "cancelled"
+  createdAt: string
+  error?: string
+}
+
+export interface EvalRunMetrics {
+  toolCalls?: number
+  toolErrorCount?: number
+  elapsedMs?: number
+}
+
+export interface EvalRun {
+  id: string
+  jobId: string
+  datasetId: string
+  datasetName?: string
+  datasetKind?: "domain" | "skillsbench" | "evalscope"
+  modelId: string
+  modelName: string
+  suite?: "domain" | "builtin" | "skillsbench"
+  status: "queued" | "cloning" | "restoring" | "running" | "done" | "failed" | "skipped"
+  sessionId?: string
+  sourceSessionId?: string
+  startedAt?: string
+  endedAt?: string
+  error?: string
+  metrics?: EvalRunMetrics
+}
+
+export interface RequestEvalCatalogMessage {
+  type: "requestEvalCatalog"
+}
+
+export interface RequestEvalModelsMessage {
+  type: "requestEvalModels"
+}
+
+export interface RequestEvalImagesMessage {
+  type: "requestEvalImages"
+}
+
+export interface EvalImagesLoadedMessage {
+  type: "evalImagesLoaded"
+  items: string[]
+  message?: string
+}
+
+export interface RequestEvalJobsMessage {
+  type: "requestEvalJobs"
+}
+
+export interface RequestEvalRunsMessage {
+  type: "requestEvalRuns"
+  kind?: "domain" | "skillsbench" | "evalscope"
+  page?: number
+  limit?: number
+}
+
+export interface SaveEvalJobMessage {
+  type: "saveEvalJob"
+  id?: string
+  name?: string
+  datasetIds: string[]
+  modelId?: string
+  modelIds?: string[]
+  modelNames?: string[]
+  evalModelIds?: string[]
+  suite?: "domain" | "builtin" | "skillsbench"
+  mode: "now" | "later"
+  at?: string
+  cron?: string
+  play?: "call" | "node"
+  image?: string
+}
+
+export interface RequestEvalModelCfgsMessage {
+  type: "requestEvalModelCfgs"
+}
+
+export interface SaveEvalModelCfgMessage {
+  type: "saveEvalModelCfg"
+  id?: string
+  name: string
+  modelId: string
+  apiUrl: string
+  apiKey?: string
+}
+
+export interface DeleteEvalModelCfgMessage {
+  type: "deleteEvalModelCfg"
+  id: string
+}
+
+export interface EvalModelCfgsLoadedMessage {
+  type: "evalModelCfgsLoaded"
+  items: EvalModelCfg[]
+  message?: string
+}
+
+export interface EvalModelCfgSavedMessage {
+  type: "evalModelCfgSaved"
+  ok: boolean
+  item?: EvalModelCfg
+  message?: string
+}
+
+export interface EvalModelCfgDeletedMessage {
+  type: "evalModelCfgDeleted"
+  id: string
+  ok: boolean
+  message?: string
+}
+
+export interface RunEvalJobMessage {
+  type: "runEvalJob"
+  id: string
+}
+
+export interface EvalCatalogLoadedMessage {
+  type: "evalCatalogLoaded"
+  items: EvalSet[]
+  message?: string
+}
+
+export interface EvalModelsLoadedMessage {
+  type: "evalModelsLoaded"
+  items: EvalModel[]
+}
+
+export interface EvalJobsLoadedMessage {
+  type: "evalJobsLoaded"
+  items: EvalJob[]
+  message?: string
+}
+
+export interface EvalRunsLoadedMessage {
+  type: "evalRunsLoaded"
+  items: EvalRun[]
+  total?: number
+  page?: number
+  limit?: number
+  kind?: "domain" | "skillsbench" | "evalscope"
+  message?: string
+}
+
+export interface EvalJobSavedMessage {
+  type: "evalJobSaved"
+  ok: boolean
+  job?: EvalJob
+  message?: string
+}
+
+export interface EvalJobRanMessage {
+  type: "evalJobRan"
+  ok: boolean
+  job?: EvalJob
+  message?: string
+}
+
+export interface RequestEvalJobLogMessage {
+  type: "requestEvalJobLog"
+  id: string
+}
+
+export interface EvalJobLogLoadedMessage {
+  type: "evalJobLogLoaded"
+  id: string
+  text: string
+  message?: string
+}
+
+export interface RequestEvalResultsMessage {
+  type: "requestEvalResults"
+  token: string
+  source: "real" | "mock"
+  jobId?: string
+}
+
+export interface EvalResultsLoadedMessage {
+  type: "evalResultsLoaded"
+  token: string
+  report?: EvalReport
+  message?: string
+}
+
+export interface SyncEvalResultsMessage {
+  type: "syncEvalResults"
+  start: boolean
+}
+
+export interface EvalResultsSyncMessage {
+  type: "evalResultsSync"
+  status: string
+  message: string
+}
+
+export interface RequestAgentEvalMessage {
+  type: "requestAgentEval"
+  token: string
+  source: "real" | "mock"
+  view: AgentView
+  agentId?: string
+  modelId?: string
+  suiteId?: string
+}
+
+export interface AgentEvalLoadedMessage {
+  type: "agentEvalLoaded"
+  token: string
+  report?: AgentReport
+  choices?: AgentChoices
+  message?: string
+}
+
+export interface EvalRule {
+  id: string
+  name: string
+  pattern: string
+  description?: string
+  enabled: boolean
+  sandboxIds?: string
+  scheduleIerval: number
+  runRequestedTime?: string
+  lastRunTime?: string
+  lastRunSandboxId?: string
+  lastRunStatus?: string
+  lastRunStats?: {
+    runRequestedTime?: string
+    stats?: Record<string, unknown>
+    error?: string
+  }
+  createdAt?: string
+  updatedAt?: string
+  deleted?: boolean
+}
+
+export interface RequestEvalRulesMessage {
+  type: "requestEvalRules"
+}
+
+export interface SaveEvalRuleMessage {
+  type: "saveEvalRule"
+  id?: string
+  name: string
+  pattern: string
+  description?: string
+  sandboxIds?: string
+  scheduleIerval?: number
+  enabled?: boolean
+  runNow?: boolean
+}
+
+export interface DeleteEvalRuleMessage {
+  type: "deleteEvalRule"
+  id: string
+}
+
+export interface RunEvalRuleMessage {
+  type: "runEvalRule"
+  id: string
+}
+
+export interface EvalRulesLoadedMessage {
+  type: "evalRulesLoaded"
+  items: EvalRule[]
+  message?: string
+}
+
+export interface EvalRuleSavedMessage {
+  type: "evalRuleSaved"
+  ok: boolean
+  rule?: EvalRule
+  ran?: boolean
+  message?: string
+}
+
+export interface EvalRuleDeletedMessage {
+  type: "evalRuleDeleted"
+  id: string
+  ok: boolean
+  message?: string
+}
+
+export interface EvalRuleRunMessage {
+  type: "evalRuleRun"
+  ok: boolean
+  rule?: EvalRule
+  message?: string
+}
+
+interface EvalFilters {
+  start: number
+  end: number
+  configured: boolean
+  containerType: string
+  maxMessages: number
+  image: string
+}
+
+
+export type EvalImportKey = { kind: "session" | "time"; id: string }
+
+export interface EvalImport extends EvalImportKey {
+  status: "queued" | "done" | "failed"
+  requestedTime: string
+  endedTime: string
+  sandboxId: string
+  sessionId: string
+  image: string
+  maxMessages: number
+  total: number
+  done: number
+  failed: number
+  messages: number
+  stopping: boolean
+  filters: Partial<EvalFilters>
+}
+
+export interface EvalImportPage {
+  items: EvalImport[]
+  page: number
+  limit: number
+  total: number
+}
+
+export interface EvalImportDetail {
+  entry: EvalImport
+  logs: string[]
+  scans: EvalScan[]
+}
+
+export interface EvalBatch {
+  history: { id: string; requested_time: string; status: EvalScan["status"] }[]
+  id?: string
+  filters?: EvalFilters
+  status?: EvalScan["status"]
+  logs?: string[]
+  scans?: EvalScan[]
+}
+
+export interface EvalScan {
+  id: string
+  executionSandboxId?: string
+  sandboxId: string
+  sessionId: string
+  maxMessages?: number
+  status: "queued" | "done" | "failed"
+  requestedTime?: string
+  ackedTime?: string
+  collectionId?: string
+  stats?: Record<string, unknown>
+  error?: string
+}
+
+export interface ScanEvalSessionMessage {
+  type: "scanEvalSession"
+  sandboxId: string
+  sessionId: string
+  maxMessages?: number
+  image?: string
+}
+
+export interface EvalSessionScannedMessage {
+  type: "evalSessionScanned"
+  ok: boolean
+  scan?: EvalScan
+  message?: string
+}
+
+export interface RequestEvalScanMessage {
+  type: "requestEvalScan"
+  id: string
+}
+
+export interface EvalScanLoadedMessage {
+  type: "evalScanLoaded"
+  ok: boolean
+  scan?: EvalScan
+  message?: string
+}
+
+export interface RequestEvalScansMessage {
+  type: "requestEvalScans"
+}
+
+export interface EvalScansLoadedMessage {
+  type: "evalScansLoaded"
+  items: EvalScan[]
+  message?: string
 }
 
 export interface OpenConfigFileRequest {
@@ -2979,6 +3500,22 @@ export interface ContinueInWorktreeRequest {
   sessionId: string
 }
 
+export interface ReplaySessionRequest {
+  type: "replaySession"
+  sessionID: string
+  messageID: string
+  partID: string
+  snapshot?: string
+  mode?: "tools" | "loop" | "live"
+  span?: "step" | "rest"
+  prompt?: string
+  note?: string
+  script?: {
+    text?: string
+    tools: Array<{ tool: string; callID: string; input: Record<string, unknown> }>
+  }
+}
+
 // Section CRUD messages (webview → extension)
 export interface CreateSectionRequest {
   type: "agentManager.createSection"
@@ -3026,7 +3563,10 @@ export type ContinueInWorktreeStatus =
   | "creating"
   | "setup"
   | "transferring"
+  | "restoring"
   | "forking"
+  | "replaying"
+  | "running"
   | "done"
   | "error"
 
@@ -3039,6 +3579,8 @@ export interface ContinueInWorktreeProgressMessage {
 }
 
 export type WebviewMessage =
+  | { type: "requestReplayDraft"; token: string; sessionID: string; messageID: string; partID: string }
+  | { type: "prepareEvalAssistant"; token: string; sessionId?: string }
   | SendMessageRequest
   | AbortRequest
   | RevertSessionRequest
@@ -3062,6 +3604,36 @@ export type WebviewMessage =
   | OpenBeeEyesRequest // testagent_change
   | OpenTaskQueryRequest // testagent_change
   | OpenSettingsPanelRequest
+  | OpenEvalPanelRequest
+  | RequestEvalDatasetsMessage
+  | DeleteEvalDatasetMessage
+  | ReviewEvalDatasetMessage
+  | RequestEvalCatalogMessage
+  | RequestEvalModelsMessage
+  | RequestEvalImagesMessage
+  | RequestEvalModelCfgsMessage
+  | SaveEvalModelCfgMessage
+  | DeleteEvalModelCfgMessage
+  | RequestEvalJobsMessage
+  | RequestEvalRunsMessage
+  | SaveEvalJobMessage
+  | { type: "deleteEvalResult"; token: string; target: EvalRemoval }
+  | { type: "deleteEvalJob"; id: string }
+  | RunEvalJobMessage
+  | RequestEvalJobLogMessage
+  | RequestEvalResultsMessage
+  | SyncEvalResultsMessage
+  | RequestAgentEvalMessage
+  | RequestEvalRulesMessage
+  | SaveEvalRuleMessage
+  | DeleteEvalRuleMessage
+  | RunEvalRuleMessage
+  | ScanEvalSessionMessage
+  | { type: "requestEvalModelHistory"; token: string; source: "real" | "mock"; modelId: string; provider: string }
+  | { type: "evalImport"; token: string; action: "list" | "detail" | "delete"; kind?: "session" | "time"; id?: string; page?: number; limit?: number }
+  | { type: "evalBatch"; token: string; id?: string; filters?: EvalFilters }
+  | RequestEvalScanMessage
+  | RequestEvalScansMessage
   | OpenConfigFileRequest
   | OpenVSCodeSettingsRequest
   | OpenMarketplacePanelRequest
@@ -3215,6 +3787,7 @@ export type WebviewMessage =
   | SetRemoteEnabledMessage
   | RequestRemoteStatusMessage
   | ContinueInWorktreeRequest
+  | ReplaySessionRequest
   | CreateSectionRequest
   | RenameSectionRequest
   | DeleteSectionRequest

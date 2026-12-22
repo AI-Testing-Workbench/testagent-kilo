@@ -133,14 +133,8 @@ export const LocalTabsProvider: ParentComponent = (props) => {
     persist()
   }
 
-  const add = () => {
+  const addFresh = () => {
     const state = current()
-    const existing = state.ids.find(isPendingTab)
-    if (existing) {
-      apply(activatePendingTab(state))
-      focus(existing)
-      return existing
-    }
     const id = pending()
     // testagent_change start - 达到 tab 上限时不再阻止新建任务，默认关闭最左边的 tab
     if (state.ids.length >= MAX_TABS) {
@@ -157,6 +151,17 @@ export const LocalTabsProvider: ParentComponent = (props) => {
     if (!applyTab(addPendingTab(state, id))) return ""
     focus(id)
     return id
+  }
+
+  const add = () => {
+    const state = current()
+    const existing = state.ids.find(isPendingTab)
+    if (existing) {
+      apply(activatePendingTab(state))
+      focus(existing)
+      return existing
+    }
+    return addFresh()
   }
 
   const close = (id: string) => {

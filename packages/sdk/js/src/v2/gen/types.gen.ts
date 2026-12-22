@@ -1326,6 +1326,7 @@ export type Config = {
     continue_loop_on_deny?: boolean
     mcp_timeout?: number
     agent_manager?: boolean
+    replay?: boolean
   }
 }
 
@@ -4083,6 +4084,28 @@ export type TestagentQuestionPolicySetResponses = {
 
 export type TestagentQuestionPolicySetResponse =
   TestagentQuestionPolicySetResponses[keyof TestagentQuestionPolicySetResponses]
+
+export type TestagentServerAuthData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/testagent/server/auth"
+}
+
+export type TestagentServerAuthResponses = {
+  /**
+   * 服务器认证凭据（未设置密码时 token 为 null）
+   */
+  200: {
+    username: string
+    token: string
+  }
+}
+
+export type TestagentServerAuthResponse = TestagentServerAuthResponses[keyof TestagentServerAuthResponses]
 
 export type EventSubscribeData = {
   body?: never
@@ -6967,6 +6990,128 @@ export type SessionResumeResponses = {
 }
 
 export type SessionResumeResponse = SessionResumeResponses[keyof SessionResumeResponses]
+
+export type SessionReplayData = {
+  body?: {
+    messageID: string
+    partID: string
+    mode?: "tools" | "loop" | "live"
+    script?: {
+      text?: string
+      reasoning?: string
+      tools: Array<{
+        tool: string
+        callID: string
+        input: {
+          [key: string]: unknown
+        }
+      }>
+      reason?: string
+    }
+    scripts?: Array<{
+      text?: string
+      reasoning?: string
+      tools: Array<{
+        tool: string
+        callID: string
+        input: {
+          [key: string]: unknown
+        }
+      }>
+      reason?: string
+    }>
+    turns?: Array<{
+      parts: Array<TextPartInput | FilePartInput | AgentPartInput | SubtaskPartInput>
+      scripts: Array<{
+        text?: string
+        reasoning?: string
+        tools: Array<{
+          tool: string
+          callID: string
+          input: {
+            [key: string]: unknown
+          }
+        }>
+        reason?: string
+      }>
+      agent?: string
+      model?: {
+        providerID: string
+        modelID: string
+      }
+    }>
+  }
+  path: {
+    sessionID: string
+  }
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/session/{sessionID}/replay"
+}
+
+export type SessionReplayErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+  /**
+   * Not found
+   */
+  404: NotFoundError
+}
+
+export type SessionReplayError = SessionReplayErrors[keyof SessionReplayErrors]
+
+export type SessionReplayResponses = {
+  /**
+   * Replayed message
+   */
+  200: {
+    info: Message
+    parts: Array<Part>
+  }
+}
+
+export type SessionReplayResponse = SessionReplayResponses[keyof SessionReplayResponses]
+
+export type SessionMaterializeData = {
+  body?: {
+    snapshot: string
+    target: string
+  }
+  path: {
+    sessionID: string
+  }
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/session/{sessionID}/snapshot/materialize"
+}
+
+export type SessionMaterializeErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+  /**
+   * Not found
+   */
+  404: NotFoundError
+}
+
+export type SessionMaterializeError = SessionMaterializeErrors[keyof SessionMaterializeErrors]
+
+export type SessionMaterializeResponses = {
+  /**
+   * Snapshot materialized
+   */
+  200: boolean
+}
+
+export type SessionMaterializeResponse = SessionMaterializeResponses[keyof SessionMaterializeResponses]
 
 export type SessionClearContextData = {
   body?: never
