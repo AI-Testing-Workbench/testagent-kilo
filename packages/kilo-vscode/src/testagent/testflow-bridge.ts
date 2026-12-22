@@ -11,15 +11,22 @@
  *   response_part  -> tool/text  (forwarded to AssistantMessage for native rendering)
  *   new_assistant  -> closes current assistant message, opens a new one
  *   text           -> text part  (appended to the assistant message)
- *   log            -> buffered, flushed to the stage output tail with a "! " prefix
- *                     (so the /sdt command message only keeps its config/result cards)
- *   error          -> text part  (prefixed with "! ")
+ *   log            -> appended in arrival order as a testflow log part
+ *   error          -> text part  (appended in arrival order)
  *   done           -> closes the assistant message (sessionStatus idle)
  */
 
 import { randomUUID } from "crypto"
 
 const uid = () => randomUUID()
+
+/**
+ * 去掉框架日志行首的标记：CLI 侧会带 "!" / "ℹ" / "⚠" / "✖" / "✓" / "i"（info）等。
+ * 一条日志可能连着带多个标记（如 "! ! …"、"! ⚠ …"），所以整组要重复匹配，
+ * 否则只会去掉第一个；卡片里只保留正文，状态由卡片头部表达。
+ */
+const MARK_RE = /^[ \t]*(?:(?:[!！‼⁉❗❕]+|[ℹ⚠✖✓❌]\ufe0f?|i(?=[ \t]))[ \t]*)+/gm
+const strip = (text: string) => text.replace(MARK_RE, "").trimEnd()
 
 export interface BridgeOpts {
   sessionID: string
@@ -31,6 +38,8 @@ export interface BridgeOpts {
   unattended?: boolean
   /** 取当前 session 最近一条 assistant 消息 ID：阶段失败信息挂到该消息结尾 */
   anchor?: () => string | null
+  /** 取当前 session 最近一条 user 消息 ID：框架日志跟随最新一轮对话落位 */
+  lastUser?: () => string | null
   post: (msg: unknown) => void
 }
 
@@ -62,6 +71,15 @@ export class TestflowMessageBridge {
   private lastError: string | null = null
   private unattended = false
   private anchor: (() => string | null) | null = null
+  private lastUser: (() => string | null) | null = null
+  /** 命令开始时已存在的最后一条真实 user 消息：之后出现新 user 消息才算「新一轮」 */
+  private tailUser: string | null = null
+  /** 当前 shell 的归属 user 消息（封存时沿用，避免消息被移动到别的轮次） */
+  private shellParent = ""
+  /** 当前 shell 的 createdAt，保证新消息时间戳单调递增 */
+  private shellAt = 0
+  /** 已同步的真实消息签名（user|assistant）：变化时框架日志要另起一条消息 */
+  private realKey = ""
   private post: ((msg: unknown) => void) | null = null
 
   start(opts: BridgeOpts): void {
@@ -78,6 +96,11 @@ export class TestflowMessageBridge {
     this.lastError = null
     this.unattended = opts.unattended === true
     this.anchor = opts.anchor ?? null
+    this.lastUser = opts.lastUser ?? null
+    this.tailUser = this.lastUser?.() ?? null
+    this.shellParent = ""
+    this.shellAt = 0
+    this.realKey = this.key()
 
     this.post({
       type: "sdt.started",
@@ -90,7 +113,10 @@ export class TestflowMessageBridge {
 
     const now = this.startedAt
     this.userMsgID = opts.userMessageID ?? uid()
-    this.asstMsgID = uid()
+    // assistant 消息壳惰性创建：直到确实有内容要写入时才开消息，
+    // 保证框架日志能按到达顺序落在对应的 AI 输出之后
+    this.asstMsgID = ""
+    this.shellAt = now
 
     // 1. Inject/confirm the user message.
     //    If userMessageID was provided, the webview already has an optimistic entry with this ID.
@@ -116,21 +142,77 @@ export class TestflowMessageBridge {
       },
     })
 
-    // 2. Inject the assistant message shell (no parts yet)
-    this.post({
+    // 2. Mark session as busy
+    this.post({ type: "sessionStatus", sessionID: this.sessionID, status: "busy" })
+  }
+
+  /** 真实消息签名：user 消息或 assistant 输出变化时，框架日志需要另起一条消息跟随其后 */
+  private key(): string {
+    return `${this.lastUser?.() ?? ""}|${this.anchor?.() ?? ""}`
+  }
+
+  /** 框架日志归属的 user 消息：出现新的真实 user 消息时跟随它，否则回到命令自身 */
+  private parent(): string {
+    const latest = this.lastUser?.() ?? null
+    if (latest && latest !== this.tailUser) return latest
+    return this.userMsgID
+  }
+
+  /** 惰性开启一条 assistant 消息壳（确保新消息时间戳单调递增） */
+  private open(): void {
+    this.asstMsgID = uid()
+    this.logPartID = ""
+    this.logText = ""
+    this.shellParent = this.parent()
+    this.shellAt = Math.max(Date.now(), this.shellAt + 1)
+    this.post?.({
       type: "messageCreated",
       message: {
         id: this.asstMsgID,
         sessionID: this.sessionID,
         role: "assistant",
-        parentID: this.userMsgID,
-        createdAt: new Date(now + 1).toISOString(),
-        time: { created: now + 1 },
+        parentID: this.shellParent,
+        createdAt: new Date(this.shellAt).toISOString(),
+        time: { created: this.shellAt },
       },
     })
+  }
 
-    // 3. Mark session as busy
-    this.post({ type: "sessionStatus", sessionID: this.sessionID, status: "busy" })
+  /** 封存当前消息壳：标记完成，后续内容另起一条消息 */
+  private seal(finish: "stop" | "error" = "stop"): void {
+    if (!this.asstMsgID) return
+    // createdAt 沿用开启时间（不然后续按 createdAt 重排时消息会跳位），completed 取当前时间
+    const done = Math.max(Date.now(), this.shellAt + 1)
+    this.post?.({
+      type: "messageCreated",
+      message: {
+        id: this.asstMsgID,
+        sessionID: this.sessionID,
+        role: "assistant",
+        parentID: this.shellParent,
+        createdAt: new Date(this.shellAt).toISOString(),
+        time: { created: this.shellAt, completed: done },
+        finish,
+      },
+    })
+    this.shellAt = done
+    this.asstMsgID = ""
+    this.logPartID = ""
+    this.logText = ""
+  }
+
+  /**
+   * 写入前校准消息壳：
+   * 真实 AI 输出/新一轮用户消息已经出现（签名变化）→ 封存旧壳，日志另起一条跟在它后面；
+   * 这样日志、失败提示、重试的 agent 操作会按真实到达顺序排布。
+   */
+  private sync(): void {
+    const current = this.key()
+    if (current !== this.realKey) {
+      this.realKey = current
+      this.seal()
+    }
+    if (!this.asstMsgID) this.open()
   }
 
   onProgress(
@@ -142,6 +224,7 @@ export class TestflowMessageBridge {
     nextHint: string,
     exceptionHint: string | null,
   ): void {
+    this.sync()
     const partID = uid()
     this.post?.({
       type: "partUpdated",
@@ -236,40 +319,11 @@ export class TestflowMessageBridge {
   }
 
   onNewAssistant(): void {
-    // 阶段成功收尾：把本阶段的框架日志统一追加到阶段输出结尾
+    // 阶段收尾：封存本阶段的消息壳，下一阶段的内容在真正写入时才另起一条
     this.flush()
-    const now = Date.now()
-    // Close the current assistant message
-    this.post?.({
-      type: "messageCreated",
-      message: {
-        id: this.asstMsgID,
-        sessionID: this.sessionID,
-        role: "assistant",
-        parentID: this.userMsgID,
-        createdAt: new Date(now).toISOString(),
-        time: { created: now, completed: now },
-        finish: "stop",
-      },
-    })
-
-    // Create a new assistant message shell
-    this.asstMsgID = uid()
-    this.logPartID = ""
-    this.logText = ""
+    this.seal()
     this.pending = []
-
-    this.post?.({
-      type: "messageCreated",
-      message: {
-        id: this.asstMsgID,
-        sessionID: this.sessionID,
-        role: "assistant",
-        parentID: this.userMsgID,
-        createdAt: new Date(now + 1).toISOString(),
-        time: { created: now + 1 },
-      },
-    })
+    this.realKey = this.key()
   }
 
   onResponsePart(sessionID: string, messageID: string, sequence: number, part: any): void {
@@ -302,10 +356,14 @@ export class TestflowMessageBridge {
 
   onLog(level: string, message: string): void {
     if (!message.trim()) return
-    if (level === "error") this.lastError = message
-    // "!" 框架日志先缓冲，阶段结束时统一追加到阶段输出结尾，
-    // 避免 /sdt 命令开头的消息里堆满框架日志
-    this.pending.push(`${level === "error" ? "! " : ""}${message}`)
+    // 框架日志（进程 stderr）即时落在当前位置，不再缓冲到阶段输出结尾：
+    // 结尾只保留结果卡（错误卡 / 阶段失败红字）
+    if (level === "error") {
+      this.lastError = message
+      this.appendLog(message)
+      return
+    }
+    this.pending.push(message)
   }
 
   onText(text: string): void {
@@ -314,7 +372,7 @@ export class TestflowMessageBridge {
 
   onError(error: string): void {
     if (error.trim()) this.lastError = error
-    this.appendLog(`! ${error}`)
+    this.appendLog(error)
   }
 
   /**
@@ -342,15 +400,19 @@ export class TestflowMessageBridge {
     }
     const title = titles[kind] ?? "命令结果"
     // 阶段失败（latestProgress.errorMessage 非空表示已由 sdt_progress 上报）：
-    // 红字与结果卡都挂到阶段输出（最后一条 assistant 消息）的结尾，
+    // 结果卡挂到阶段输出（最后一条 assistant 消息）的结尾，
     // 不要单独开一条位于 /sdt 命令下的消息
     const stageFailure = kind === "error" && !!this.latestProgress?.errorMessage
-    const target = stageFailure ? (this.anchor?.() ?? this.asstMsgID) : this.asstMsgID
-    if (stageFailure) {
+    const anchor = stageFailure ? this.anchor?.() ?? null : null
+    if (anchor) {
       // 顺序：本阶段框架日志 → 结果卡，全部落在阶段输出结尾；
       // 错误详情已完整展示在「命令执行失败」卡片里，不再重复输出红字行
-      this.flush(target)
+      this.flush(anchor)
+    } else {
+      // 有真实 AI 输出在前时另起一条消息，保证卡片落在当前时间点
+      this.sync()
     }
+    const target = anchor ?? this.asstMsgID
     this.post?.({
       type: "partUpdated",
       sessionID: this.sessionID,
@@ -383,20 +445,8 @@ export class TestflowMessageBridge {
     const detail = summary ?? (exitCode === 0 ? null : this.lastError)
     this.onFinished(exitCode === 0 ? "completed" : "failed", detail)
 
-    const now = Date.now()
-    // Close the assistant message with a completed timestamp
-    this.post?.({
-      type: "messageCreated",
-      message: {
-        id: this.asstMsgID,
-        sessionID: this.sessionID,
-        role: "assistant",
-        parentID: this.userMsgID,
-        createdAt: new Date(now).toISOString(),
-        time: { created: now, completed: now },
-        finish: exitCode === 0 ? "stop" : "error",
-      },
-    })
+    // 封存最后一条消息（带完成时间），本轮对话到此结束
+    this.seal(exitCode === 0 ? "stop" : "error")
     // Mark session idle
     this.post?.({ type: "sessionStatus", sessionID: this.sessionID, status: "idle" })
   }
@@ -419,7 +469,8 @@ export class TestflowMessageBridge {
 
   /** 向指定消息末尾追加一段 testflow 文本（用于把阶段失败红字挂到阶段输出结尾） */
   private appendText(messageID: string, text: string): void {
-    if (!text.trim()) return
+    const body = strip(text)
+    if (!body.trim()) return
     this.post?.({
       type: "partUpdated",
       sessionID: this.sessionID,
@@ -428,15 +479,18 @@ export class TestflowMessageBridge {
         type: "text",
         id: uid(),
         messageID,
-        text,
+        text: body,
         testflow: true,
       },
     })
   }
 
   private appendLog(text: string): void {
-    if (!text.trim()) return
-    this.logText = this.logText ? `${this.logText}\n${text}` : text
+    const body = strip(text)
+    if (!body.trim()) return
+    // 校准消息壳：真实的 AI 输出已经出现时另起一条消息，日志按到达顺序紧跟其后
+    this.sync()
+    this.logText = this.logText ? `${this.logText}\n${body}` : body
 
     if (!this.logPartID) {
       this.logPartID = uid()

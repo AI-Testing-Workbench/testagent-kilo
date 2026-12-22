@@ -7,10 +7,11 @@
  * Active questions render inline via QuestionDock; permissions are in the bottom dock.
  */
 
-import { Component, For, Show, createMemo, createSignal, onCleanup } from "solid-js"
+import { Component, For, JSX, Show, createMemo, createSignal, onCleanup } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { Part, PART_MAPPING, ToolRegistry } from "@kilocode/kilo-ui/message-part"
 import { BasicTool } from "@kilocode/kilo-ui/basic-tool"
+import { Collapsible } from "@kilocode/kilo-ui/collapsible"
 import { Markdown } from "@kilocode/kilo-ui/markdown"
 import { Tooltip } from "@kilocode/kilo-ui/tooltip"
 import type {
@@ -100,7 +101,11 @@ function TestflowToolCard(props: { part: ToolPart }) {
 
   // testflow-result
   if (props.part.tool === "testflow-result") {
-    return <TestflowResultCard input={input() as TestflowResultInput} output={String(state?.output ?? "")} />
+    const payload = input() as TestflowResultInput
+    // validate / error 走独立状态卡（成功绿 / 失败红），其余 kind 仍用通用结果卡
+    if (payload.kind === "validate") return <TestflowValidateCard input={payload} />
+    if (payload.kind === "error") return <TestflowErrorCard input={payload} />
+    return <TestflowResultCard input={payload} output={String(state?.output ?? "")} />
   }
 
   // testflow-progress
@@ -242,23 +247,6 @@ function buildResultMarkdown(kind: string, payload: Record<string, unknown>): st
   if (kind === "switch") {
     return `当前默认任务已切换为 \`${String(payload.current ?? "")}\``
   }
-  if (kind === "validate") {
-    const taskName = String(payload.taskName ?? "")
-    const passed = Boolean(payload.passed)
-    const configFile = payload.configFile ? String(payload.configFile) : ""
-    const errors = Array.isArray(payload.errors) ? (payload.errors as string[]) : []
-    if (passed) {
-      return [
-        `任务 \`${taskName}\` 的流程配置校验通过。`,
-        configFile ? `\n**配置**: \`${configFile}\`` : "",
-      ].join("")
-    }
-    return [
-      `任务 \`${taskName}\` 的流程配置校验失败：`,
-      "",
-      errors.map((e) => `- ${e}`).join("\n"),
-    ].join("\n")
-  }
   if (kind === "config-update") {
     const report = String(payload.report ?? "")
     if (report.trim()) return report
@@ -278,8 +266,8 @@ function buildResultMarkdown(kind: string, payload: Record<string, unknown>): st
   if (kind === "help") {
     return `${String(payload.text ?? "")}`
   }
-  // kind === "error"
-  return `❌ **${String(payload.command ?? "命令")} 执行失败**\n\n\`\`\`\n${String(payload.error ?? "")}\n\`\`\``
+  // error 由 TestflowErrorCard 渲染，其余未覆盖的 kind 不产出正文
+  return "" 
 }
 
 // branch 命令族的 result 渲染（list 为各 branch 的阶段概览，其余为新绑定回执）
@@ -346,10 +334,107 @@ function renderBranchResult(payload: Record<string, unknown>): string {
   return `任务 \`${taskName}\` 已切换到 branch \`${branch}\``
 }
 
-function buildResultStatusClass(kind: string): string {
-  if (kind === "error") return "testflow-result-error"
-  if (kind === "validate") return "testflow-result-warning"
-  return "testflow-result-success"
+// 状态卡外壳：模板里「校验流程配置 / 命令执行失败」共用同一排版
+//（胶囊 + 标题 + 说明 + 正文），失败时整卡换语义红色。
+const TestflowStatusCard: Component<{
+  ok: boolean
+  badge: string
+  title: string
+  defaultOpen?: boolean
+  children: JSX.Element
+}> = (props) => {
+  const [open, setOpen] = createSignal(props.defaultOpen ?? true)
+
+  return (
+    <Collapsible open={open()} onOpenChange={setOpen}>
+      <article class="testflow-status-card" classList={{ "testflow-status-card--danger": !props.ok }}>
+        <Collapsible.Trigger class="testflow-status-card__header" title="展开/收起">
+          <span class="testflow-status-card__badge">{props.badge}</span>
+          <span class="testflow-status-card__name">{props.title}</span>
+          <span class="testflow-status-card__meta">该命令操作不涉及上下文对话</span>
+          <Collapsible.Arrow class="testflow-status-card__toggle" />
+        </Collapsible.Trigger>
+        <Collapsible.Content>
+          <div class="testflow-status-card__body">{props.children}</div>
+        </Collapsible.Content>
+      </article>
+    </Collapsible>
+  )
+}
+
+// 框架日志卡：直接复用校验卡的排版（头部一行 + 正文一行），不折叠，只替换文案与语义色；
+// 行首的 "!" / "ℹ" 等标记已在 bridge 侧剥掉
+const TestflowLogCard: Component<{ text: string }> = (props) => (
+  <article class="testflow-status-card testflow-status-card--warn">
+    <header class="testflow-status-card__header">
+      <span class="testflow-status-card__badge">○ 运行中</span>
+      <span class="testflow-status-card__name">[SDT]执行日志</span>
+      <span class="testflow-status-card__meta">该文本来自于阶段执行日志</span>
+    </header>
+    <div class="testflow-status-card__body">
+      <div class="testflow-status-card__summary testflow-log">{props.text}</div>
+    </div>
+  </article>
+)
+
+const TestflowValidateCard: Component<{ input: TestflowResultInput }> = (props) => {
+  const passed = () => props.input.passed === true
+  const config = () => String(props.input.configFile ?? "")
+  const errors = () => (Array.isArray(props.input.errors) ? (props.input.errors as string[]) : [])
+
+  return (
+    <TestflowStatusCard
+      ok={passed()}
+      badge={passed() ? "✓ 校验通过" : "❌校验失败"}
+      title="[SDT]校验流程配置"
+      defaultOpen={false}
+    >
+      <div class="testflow-status-card__summary">
+        任务 <strong>{String(props.input.taskName ?? "")}</strong> 的流程配置校验{passed() ? "通过" : "失败"}。
+      </div>
+      <Show when={config() || errors().length > 0}>
+        <div class="testflow-status-card__row">
+          <span class="testflow-status-card__label">配置</span>
+          <Show when={config()}>
+            <code class="testflow-status-card__code">{config()}</code>
+          </Show>
+          <Show when={!passed()}>
+            <div class="testflow-status-card__errors">
+              <For each={errors()}>{(error) => <div class="testflow-status-card__error">{error}</div>}</For>
+            </div>
+          </Show>
+        </div>
+      </Show>
+    </TestflowStatusCard>
+  )
+}
+
+// 命令执行失败卡：失败信息不再是大段原始 stderr——validate 只给文档指引
+//（具体出错内容在上方 validate 卡的配置行里）；run 系命令的门禁详情保留多段换行，
+// 其余一锤子命令压成一段单行文案。
+const TestflowErrorCard: Component<{ input: TestflowResultInput }> = (props) => {
+  const command = () => String(props.input.command ?? "命令")
+  // run / yolo-run / next / continue 的失败详情是「阶段 → 规则 → 文件」多段结构
+  const multiline = () => ["run", "yolo-run", "next", "continue"].includes(command())
+  const detail = () => {
+    if (command() === "validate") return "流程配置文件不符合要求，具体格式参考SDT框架用户文档"
+    const raw = String(props.input.error ?? "").replace(/`/g, "'").trim()
+    return multiline() ? raw : raw.replace(/\s+/g, " ")
+  }
+
+  return (
+    <TestflowStatusCard ok={false} badge="✕ 执行失败" title="[SDT]命令执行失败">
+      <div class="testflow-status-card__summary">
+        命令 <strong>{command()}</strong> 执行失败
+      </div>
+      <Show when={detail()}>
+        <div class="testflow-status-card__row">
+          <span class="testflow-status-card__label">失败信息</span>
+          <span class="testflow-status-card__text">{detail()}</span>
+        </div>
+      </Show>
+    </TestflowStatusCard>
+  )
 }
 
 const TestflowResultCard: Component<{ input: TestflowResultInput; output: string }> = (props) => {
@@ -362,9 +447,7 @@ const TestflowResultCard: Component<{ input: TestflowResultInput; output: string
       case "switch": return "切换默认任务"
       case "branch": return "执行分支"
       case "stages": return "阶段列表"
-      case "validate": return "校验流程配置"
       case "config-update": return "更新项目配置"
-      case "error": return "命令执行失败"
       case "help": return "命令帮助"
       default: return "命令结果"
     }
@@ -378,7 +461,7 @@ const TestflowResultCard: Component<{ input: TestflowResultInput; output: string
       defaultOpen={true}
       trigger={{
         title: title(),
-        titleClass: `testflow-result-title ${buildResultStatusClass(kind())}`,
+        titleClass: "testflow-result-title testflow-result-success",
         subtitle: "该命令操作不涉及上下文对话",
         subtitleClass: "testflow-result-subtitle",
       }}
@@ -564,7 +647,7 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
                   <TestflowToolCard part={part as unknown as ToolPart} />
                 </Show>
               }>
-                <pre class="testflow-log">{(part as SDKPart & { text: string }).text}</pre>
+                <TestflowLogCard text={(part as SDKPart & { text: string }).text} />
               </Show>
               {/* testagent_change end */}
             </Show>

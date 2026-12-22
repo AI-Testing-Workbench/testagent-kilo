@@ -25,6 +25,8 @@ export interface InteractiveRunContext {
   sdtBranch: string
   /** 取本 session 最近一条 assistant 消息 ID：阶段失败信息挂到该消息结尾 */
   anchor?: () => string | null
+  /** 取本 session 最近一条 user 消息 ID：框架日志跟随最新一轮对话落位 */
+  lastUser?: () => string | null
   postMessage(msg: unknown): void
   showErrorMessage(message: string): void
 }
@@ -103,6 +105,7 @@ export async function handleInteractiveRun(
       userMessageID: meta.messageID,
       unattended: cmd === "yolo-run",
       anchor: ctx.anchor,
+      lastUser: ctx.lastUser,
       post: (msg) => ctx.postMessage(msg),
     })
     return
@@ -204,6 +207,7 @@ export async function handleInteractiveRun(
     userMessageID: userMsgID,
     unattended: cmd === "yolo-run",
     anchor: ctx.anchor,
+    lastUser: ctx.lastUser,
     post: (msg) => ctx.postMessage(msg),
   })
 }
