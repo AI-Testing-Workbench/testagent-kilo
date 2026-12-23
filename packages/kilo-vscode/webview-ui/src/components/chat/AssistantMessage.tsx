@@ -26,6 +26,7 @@ import { useVSCode } from "../../context/vscode"
 import { useWorktreeMode } from "../../context/worktree-mode"
 import { QuestionDock } from "./QuestionDock"
 import { SuggestBar } from "./SuggestBar"
+import { AutoAnsweredCard } from "./AutoAnsweredCard"
 
 // Tools that the upstream message-part renderer suppresses (returns null for).
 // We render these ourselves via ToolRegistry when they complete,
@@ -494,6 +495,15 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
             props.readonly ? undefined : matchToolRequest(part, "question", session.questions()),
           )
 
+          // 自动应答的 question part（无人值守）：框架已代答，渲染只读卡片。
+          // 判定靠 metadata.autoAnswered === true —— 交互模式工具不返回该标记，分支不命中。
+          // 有意不受 readonly 限制（归档回看时仍要能看到「当时框架答了什么」）。
+          const autoAnswered = createMemo(() => {
+            const state = (part as unknown as ToolPart).state as { metadata?: Record<string, unknown> } | undefined
+            if (state?.metadata?.autoAnswered !== true) return undefined
+            return part as unknown as ToolPart
+          })
+
           // Active suggestion tool parts render the interactive SuggestBar inline
           const activeSuggestion = createMemo(() =>
             props.readonly ? undefined : matchToolRequest(part, "suggest", session.suggestions()),
@@ -507,13 +517,16 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
           })
 
           return (
-            <Show when={isTestflow || isTestflowLog || isUpstreamSuppressed || activeQuestion() || activeSuggestion() || PART_MAPPING[part.type]}>
+            <Show when={isTestflow || isTestflowLog || isUpstreamSuppressed || autoAnswered() || activeQuestion() || activeSuggestion() || PART_MAPPING[part.type]}>
               {/* testagent_change start - testflow tools render outside tool-part-wrapper */}
               <Show when={isTestflowLog} fallback={
                 <Show when={isTestflow} fallback={
                   <Show
-                    when={activeQuestion()}
+                    when={autoAnswered()}
                     fallback={
+                      <Show
+                        when={activeQuestion()}
+                        fallback={
                       <div
                         data-component="tool-part-wrapper"
                         data-part-type={part.type}
@@ -565,11 +578,14 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
                     {(req) => <QuestionDock request={req()} />}
                   </Show>
                 }>
-                  <TestflowToolCard part={part as unknown as ToolPart} />
+                  <AutoAnsweredCard part={part as unknown as ToolPart} />
                 </Show>
               }>
-                <pre class="testflow-log">{(part as SDKPart & { text: string }).text}</pre>
+                <TestflowToolCard part={part as unknown as ToolPart} />
               </Show>
+            }>
+              <pre class="testflow-log">{(part as SDKPart & { text: string }).text}</pre>
+            </Show>
               {/* testagent_change end */}
             </Show>
           )
