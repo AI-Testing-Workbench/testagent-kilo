@@ -160,7 +160,7 @@ export interface Message {
   content?: string
   parts?: Part[]
   createdAt: string
-  time?: { created: number; completed?: number; llm?: number }
+  time?: { created: number; completed?: number; llm?: number; permissionWait?: number }
   agent?: string
   model?: { providerID: string; modelID: string }
   providerID?: string
@@ -238,6 +238,7 @@ export interface PermissionRequest {
   }
   message?: string
   tool?: { messageID: string; callID: string }
+  userMessageID?: string
 }
 
 // Todo item
@@ -278,6 +279,7 @@ export interface QuestionRequest {
     messageID: string
     callID: string
   }
+  userMessageID?: string
 }
 
 export interface SuggestionAction {
@@ -2004,6 +2006,7 @@ export interface PermissionResponseRequest {
   response: "once" | "always" | "reject"
   approvedAlways: string[]
   deniedAlways: string[]
+  messageID?: string
 }
 
 export interface CreateSessionRequest {
@@ -2020,6 +2023,9 @@ export interface LoadMessagesRequest {
   mode?: MessageLoadMode
   before?: string
   limit?: number
+  /** First load of this session: the webview shows a spinner until the
+   * response arrives, so the extension must not throttle-drop it. */
+  firstLoad?: boolean
 }
 
 export interface LoadSessionsRequest {
@@ -2243,6 +2249,7 @@ export interface QuestionReplyRequest {
   requestID: string
   sessionID?: string
   answers: string[][]
+  messageID?: string
 }
 
 export interface QuestionRejectRequest {

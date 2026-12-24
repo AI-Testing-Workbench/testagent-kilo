@@ -95,6 +95,7 @@ export const dict = {
   "revert.banner.hint": "Send a new message to make this permanent",
   "revert.disabled.agentBusy": "Wait for agent to finish",
   "revert.confirm.warning": "Resetting this checkpoint will also revert file changes. Please proceed with caution!",
+  "revert.confirm.warning.conversationOnly": "Checkpoint snapshots are disabled, so resetting this checkpoint will only revert the conversation. File changes will not be undone.",
   "revert.confirm.confirm": "Confirm",
   "revert.confirm.cancel": "Cancel",
   "command.session.compact": "Compact session",

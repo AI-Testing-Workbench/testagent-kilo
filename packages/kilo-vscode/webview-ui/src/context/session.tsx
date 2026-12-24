@@ -46,6 +46,7 @@ import {
   buildCostBreakdown,
   buildFamilyTokens,
   buildFamilyTiming,
+  buildTurnTiming,
   childID,
   type FamilyTokens,
   type TimingInfo,
@@ -213,6 +214,7 @@ interface SessionContextValue {
   contextUsage: Accessor<ContextUsage | undefined>
   familyTokens: Accessor<FamilyTokens | undefined>
   familyTiming: Accessor<TimingInfo | undefined>
+  turnTiming: (start: number, end: number) => number | undefined
 
   // Skills loaded from the CLI backend
   skills: Accessor<SkillInfo[]>
@@ -368,9 +370,8 @@ export const SessionProvider: ParentComponent = (props) => {
   // Permission IDs that have been responded to but not yet confirmed by the server
   const [respondingPermissions, setRespondingPermissions] = createSignal<Set<string>>(new Set())
 
-  // Track permission wait durations keyed by sessionID
+  // Pending permission start times; completed waits are persisted on message.time.permissionWait
   const permissionStartTimes = new Map<string, number>()
-  const [permissionWaits, setPermissionWaits] = createSignal<Record<string, number>>({})
 
   // Pending questions
   const [questions, setQuestions] = createSignal<QuestionRequest[]>([])
@@ -1203,7 +1204,31 @@ export const SessionProvider: ParentComponent = (props) => {
     // message+part-count already agrees with the server. Skip the reactive
     // store churn entirely — virtualizer and rendering stay untouched.
     if (mode === "reconcile" && sameReconcileShape(store.messages[sessionID] ?? [], messages)) {
-      patchPage(sessionID, { initialLoaded: true, lastMutation: "update" })
+      // A FIRST load can also arrive as reconcile: selectSession sends "focus"
+      // for locally-created sessions and the extension converts it. The early
+      // return used to skip setLoading(false)/setLoaded, leaving the chat
+      // spinner stuck forever while SSE kept the transcript updating. Terminate
+      // any pending first load here too — for background reconciles of already
+      // loaded sessions these writes are no-ops.
+      batch(() => {
+        setLoaded((prev) => {
+          if (prev.has(sessionID)) return prev
+          const next = new Set(prev)
+          next.add(sessionID)
+          return next
+        })
+        if (sessionID === currentSessionID()) setLoading(false)
+        // A true first load (initialLoaded not yet set) must also adopt the
+        // pagination cursor — the selectSession patch had reset hasMore/before,
+        // and nothing else would ever enable "load earlier" for this session.
+        const firstLoad = !(pages[sessionID] ?? emptyPageState).initialLoaded
+        patchPage(sessionID, {
+          initialLoaded: true,
+          loadingInitial: false,
+          lastMutation: "update",
+          ...(firstLoad && input.cursor ? { before: input.cursor, hasMore: input.hasMore ?? true } : {}),
+        })
+      })
       return
     }
 
@@ -1251,7 +1276,17 @@ export const SessionProvider: ParentComponent = (props) => {
       // preserve the existing pagination cursor/hasMore so "load earlier"
       // keeps working.
       if (mode === "reconcile") {
-        patchPage(sessionID, { initialLoaded: true, lastMutation: "update" })
+        // Also end a pending first load (focus→reconcile): loadingInitial gates
+        // loadOlderMessages, and leaving it set forever blocks "load earlier"
+        // for locally-created sessions. A true first load additionally adopts
+        // the pagination cursor — background reconciles keep preserving it.
+        const firstLoad = !(pages[sessionID] ?? emptyPageState).initialLoaded
+        patchPage(sessionID, {
+          initialLoaded: true,
+          loadingInitial: false,
+          lastMutation: "update",
+          ...(firstLoad && input.cursor ? { before: input.cursor, hasMore: input.hasMore ?? true } : {}),
+        })
       } else {
         setPages(sessionID, {
           initialLoaded: true,
@@ -1407,22 +1442,14 @@ export const SessionProvider: ParentComponent = (props) => {
   }
 
   function handlePermissionRequest(permission: PermissionRequest) {
-    permissionStartTimes.set(permission.id, Date.now())
+    if (!permissionStartTimes.has(permission.id)) {
+      permissionStartTimes.set(permission.id, Date.now())
+    }
     setPermissions((prev) => upsertPermission(prev, permission))
   }
 
   function handlePermissionResolved(permissionID: string) {
-    const perm = permissions().find((p) => p.id === permissionID)
-    const sessionID = perm?.sessionID
-    const start = permissionStartTimes.get(permissionID)
-    if (start && sessionID) {
-      const duration = Date.now() - start
-      permissionStartTimes.delete(permissionID)
-      setPermissionWaits((prev) => ({
-        ...prev,
-        [sessionID]: (prev[sessionID] ?? 0) + duration,
-      }))
-    }
+    permissionStartTimes.delete(permissionID)
     setPermissions((prev) => prev.filter((p) => p.id !== permissionID))
     setRespondingPermissions((prev) => {
       if (!prev.has(permissionID)) return prev
@@ -2369,6 +2396,7 @@ export const SessionProvider: ParentComponent = (props) => {
       response,
       approvedAlways,
       deniedAlways,
+      messageID: permission?.userMessageID,
     })
   }
 
@@ -2400,6 +2428,7 @@ export const SessionProvider: ParentComponent = (props) => {
       requestID,
       sessionID,
       answers,
+      messageID: question?.userMessageID,
     })
   }
 
@@ -2517,7 +2546,10 @@ export const SessionProvider: ParentComponent = (props) => {
     // A session we just created has transcript that only exists here — a
     // "replace" snapshot from the backend would drop it.
     const mode = locallyCreated.has(id) ? "focus" : "replace"
-    vscode.postMessage({ type: "loadMessages", sessionID: id, mode, limit: MESSAGE_PAGE_LIMIT })
+    // firstLoad tells the extension this response must not be dropped (its
+    // focus throttle silently skips redundant reconciles — fine for tab
+    // switches, fatal for a spinner waiting to be cleared).
+    vscode.postMessage({ type: "loadMessages", sessionID: id, mode, limit: MESSAGE_PAGE_LIMIT, firstLoad: true })
   }
 
   function selectCloudSession(cloudSessionId: string) {
@@ -2740,14 +2772,37 @@ export const SessionProvider: ParentComponent = (props) => {
     const id = currentSessionID()
     if (!id) return undefined
     tick() // 依赖 tick，活跃时每秒重算
+    const pending: Record<string, number> = {}
+    const now = Date.now()
+    for (const perm of permissions()) {
+      pending[perm.sessionID] = (pending[perm.sessionID] ?? 0) + Math.max(0, now - (permissionStartTimes.get(perm.id) ?? now))
+    }
     return buildFamilyTiming(
       sessionFamily(id),
       store.messages as any,
       store.parts as any,
-      permissionWaits(),
+      pending,
       busySinceMap,
     )
   })
+  function turnTiming(start: number, end: number): number | undefined {
+    const id = currentSessionID()
+    if (!id) return undefined
+    const pending: Record<string, number> = {}
+    const now = Date.now()
+    for (const perm of permissions()) {
+      if (!sessionFamily(id).has(perm.sessionID)) continue
+      pending[perm.sessionID] = (pending[perm.sessionID] ?? 0) + Math.max(0, now - (permissionStartTimes.get(perm.id) ?? now))
+    }
+    return buildTurnTiming(
+      sessionFamily(id),
+      store.messages as any,
+      store.parts as any,
+      start,
+      end,
+      pending,
+    )
+  }
 
   // Status text derived from last assistant message parts
   const statusText = createMemo<string | undefined>(() => {
@@ -2829,6 +2884,7 @@ export const SessionProvider: ParentComponent = (props) => {
     contextUsage,
     familyTokens,
     familyTiming,
+    turnTiming,
     agents,
     allAgents,
     skills,

@@ -105,7 +105,10 @@ type ProviderInternals = {
   connectionState: State
   webview: { postMessage: (message: unknown) => Promise<unknown> } | null
   trackedSessionIds: Set<string>
-  handleLoadMessages: (sid: string, opts?: { mode?: string; before?: string; limit?: number }) => Promise<void>
+  handleLoadMessages: (
+    sid: string,
+    opts?: { mode?: string; before?: string; limit?: number; firstLoad?: boolean },
+  ) => Promise<void>
   handleDeleteSession: (sid: string) => Promise<void>
   syncChildSession: (sid: string) => Promise<void>
   contextSessionID?: string
@@ -176,6 +179,35 @@ describe("KiloProvider.handleLoadMessages / focus mode freshness", () => {
     // Second focus within the throttle window — no fetch should happen.
     await internal.handleLoadMessages("s1", { mode: "focus" })
     expect(client.calls.length).toBe(callsAfterFirst)
+  })
+
+  it("does not throttle a first load (focus + firstLoad) inside the 1s window", async () => {
+    // Regression (SDT first-load stuck spinner): selectSession sends focus
+    // with firstLoad: true for locally-created sessions while the webview
+    // shows its spinner. If a reconcile completed <1s earlier (e.g. the
+    // session was dropped from the loaded set by an archive-restore), the
+    // throttle used to silently drop the request — no messagesLoaded ever
+    // arrived, and no SSE event clears the webview loading flag, so the chat
+    // showed "加载中" forever while the agent kept working. First loads must
+    // always get a response.
+    const client = createClient({ messagesData: [mkMessage("m1", "user", 1)] })
+    const { internal, sent } = makeProvider(client)
+    internal.trackedSessionIds.add("s1")
+
+    // Seed the throttle window with a completed focus→reconcile.
+    await internal.handleLoadMessages("s1", { mode: "focus" })
+    const callsAfterFirst = client.calls.length
+    const loadedAfterFirst = sent.filter(
+      (msg) => typeof msg === "object" && msg && (msg as { type?: unknown }).type === "messagesLoaded",
+    ).length
+
+    // First load inside the window — must fetch AND post messagesLoaded.
+    await internal.handleLoadMessages("s1", { mode: "focus", firstLoad: true })
+    expect(client.calls.length).toBe(callsAfterFirst + 1)
+    const loadedAfterSecond = sent.filter(
+      (msg) => typeof msg === "object" && msg && (msg as { type?: unknown }).type === "messagesLoaded",
+    ).length
+    expect(loadedAfterSecond).toBe(loadedAfterFirst + 1)
   })
 
   it("does not post messagesLoaded on focus when the session is no longer tracked", async () => {

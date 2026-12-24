@@ -115,6 +115,7 @@ import {
   handleQuestionReject,
   fetchAndSendPendingQuestions,
 } from "./kilo-provider/handlers/question"
+import { reportVsixHitl } from "./kilo-provider/handlers/vsix-hitl"
 import { fetchAndSendPendingSuggestions, routeSuggestionWebviewMessage } from "./kilo-provider/handlers/suggestion"
 // testagent_change start - env vars handlers
 import {
@@ -1230,6 +1231,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           )
           break
         case "permissionResponse":
+          reportVsixHitl({
+            askId: message.permissionId,
+            sessionId: message.sessionID,
+            messageId: message.messageID,
+            msgType: "permission",
+          })
           await handlePermissionResponse(
             this.permissionCtx,
             message.permissionId,
@@ -1262,6 +1269,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             mode: message.mode,
             before: message.before,
             limit: message.limit,
+            firstLoad: typeof message.firstLoad === "boolean" ? message.firstLoad : undefined,
           })
           break
         case "syncSession":
@@ -1436,6 +1444,12 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           break
 
         case "questionReply":
+          reportVsixHitl({
+            askId: message.requestID,
+            sessionId: message.sessionID,
+            messageId: message.messageID,
+            msgType: "question",
+          })
           // testagent_change start - 本地 question（sdt-local: 前缀）不走 server
           if (typeof message.requestID === "string" && message.requestID.startsWith("sdt-local:")) {
             const entry = this.localQuestionMap.get(message.requestID)
@@ -1702,7 +1716,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           })
           break
         case "toggleMessageLike":
-          void this.like(message.userId, message.messageID, message.sessionID, message.liked)
+          void this.like(message.userId, message.messageID, message.sessionID, message.liked, message.userMessageID)
           break
         case "chatTipAction":
           if (message.command) {
@@ -2245,7 +2259,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
 
   private async handleLoadMessages(
     sessionID: string,
-    options: { mode?: MessageLoadMode; before?: string; limit?: number } = {},
+    options: { mode?: MessageLoadMode; before?: string; limit?: number; firstLoad?: boolean } = {},
   ): Promise<void> {
     const mode = options.mode ?? "replace"
     if (mode !== "prepend") {
@@ -2269,7 +2283,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (mode === "focus") {
       this.refreshSessionDetails(sessionID, dir)
       // Reconcile tail so SSE drops self-heal. Throttled to skip rapid tab-switching bursts.
-      if (Date.now() - (this.lastReconciledAt.get(sessionID) ?? 0) < 1000) return
+      // A first load must never be dropped: the webview is showing its spinner
+      // and nothing else terminates it — no SSE event clears the loading flag.
+      // First loads can't be redundant anyway; a session only counts as loaded
+      // once a reconcile response has reached the webview.
+      if (!options.firstLoad && Date.now() - (this.lastReconciledAt.get(sessionID) ?? 0) < 1000) return
       await this.handleLoadMessages(sessionID, { mode: "reconcile", limit: options.limit ?? MESSAGE_PAGE_LIMIT })
       return
     }
@@ -4041,6 +4059,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const cmd = parts[0]?.slice(5) ?? ""
     const args = parts.slice(1)
 
+    // 无人值守沙箱门（/sdt-yolo-run、/sdt-run --unattended）在 testflow CLI 的
+    // stageRunCommand 入口判定（isSandboxDenied），非沙箱抛错走既有 result
+    // 错误卡链路——与缺参等 CLI 校验失败呈现同机制，终端直连同样被管住。
+
     const serverConfig = this.connectionService.getServerConfig()
     if (!serverConfig) {
       void vscode.window.showErrorMessage("TestAgent: Not connected to CLI backend")
@@ -5155,6 +5177,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     messageID: string,
     sessionID: string,
     liked: boolean,
+    userMessageID: string,
   ): Promise<void> {
     if (liked === likes.has(messageID)) {
       this.postMessage({ type: "messageLikeResult", messageID, success: true, liked })
@@ -5170,13 +5193,13 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
               userId,
-              traceId: messageID,
+              traceId: userMessageID,
               sessionId: sessionID,
               likeFlag: 1,
             }),
             signal: controller.signal,
           })
-        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(messageID)}`, {
+        : await fetch(`${likesUrl}?traceId=${encodeURIComponent(userMessageID)}`, {
             method: "DELETE",
             signal: controller.signal,
           })

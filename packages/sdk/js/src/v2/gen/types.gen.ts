@@ -171,6 +171,7 @@ export type PermissionRequest = {
     messageID: string
     callID: string
   }
+  userMessageID?: string
 }
 
 export type SnapshotFileDiff = {
@@ -283,6 +284,7 @@ export type QuestionRequest = {
    */
   questions: Array<QuestionInfo>
   tool?: QuestionTool
+  userMessageID?: string
 }
 
 export type QuestionAnswer = Array<string>

@@ -741,6 +741,12 @@ export function UserMessageDisplay(props: {
   const [expanded, setExpanded] = createSignal(false)
   const EXPAND_THRESHOLD = 800
 
+  // testagent_change start - 续跑消息：metadata.kind === "recovery" 即为续跑
+  const recovered = createMemo(
+    () => props.parts?.find((p) => p.type === "text" && (p as TextPart).metadata?.kind === "recovery") as TextPart | undefined,
+  )
+  // testagent_change end
+
   const textPart = createMemo(
     () => props.parts?.find((p) => p.type === "text" && !(p as TextPart).synthetic) as TextPart | undefined,
   )
@@ -814,8 +820,12 @@ export function UserMessageDisplay(props: {
     }
   }
 
+  // testagent_change start - 续跑消息用压缩会话同款折叠条，不走用户气泡
   return (
-    <GrowBox animate={!!props.animate} fade class="w-full min-w-0 self-stretch max-w-full">
+    <Show
+      when={recovered()}
+      fallback={
+        <GrowBox animate={!!props.animate} fade class="w-full min-w-0 self-stretch max-w-full">
       <div data-component="user-message" data-interrupted={props.interrupted ? "" : undefined}>
         <Show when={attachments().length > 0}>
           <div data-slot="user-message-attachments">
@@ -957,8 +967,13 @@ export function UserMessageDisplay(props: {
           </>
         </Show>
       </div>
-    </GrowBox>
+        </GrowBox>
+      }
+    >
+      {(part) => <CompactionSummary text={part().text} label={(part().metadata?.label as string | undefined) ?? "续跑"} />}
+    </Show>
   )
+  // testagent_change end
 }
 
 type HighlightSegment = { text: string; type?: "file" | "agent"; filePath?: string; startLine?: number; endLine?: number }

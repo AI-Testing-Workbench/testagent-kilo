@@ -5,7 +5,7 @@ type Rec = Record<string, unknown>
 type Msg = {
   id: string
   role: string
-  time?: { created?: number; completed?: number; llm?: number }
+  time?: { created?: number; completed?: number; llm?: number; permissionWait?: number }
   tokens?: {
     input: number
     output: number
@@ -74,6 +74,7 @@ function timing(
 
   for (const sid of family) {
     const list = messages.get(sid) ?? []
+    let stored = 0
     for (const message of list) {
       if (message.role !== "assistant" || seenMessages.has(message.id)) continue
       seenMessages.add(message.id)
@@ -84,6 +85,7 @@ function timing(
         llmSpans.push([created, end])
       }
       if (created && message.time?.completed) intervals.push([created, message.time.completed])
+      stored += message.time?.permissionWait ?? 0
       has = true
       for (let index = 0; index < message.parts.length; index += 1) {
         const part = message.parts[index]
@@ -104,7 +106,7 @@ function timing(
         toolSpans.push([value.start, end])
       }
     }
-    wait += waits[sid] ?? 0
+    wait += stored || (waits[sid] ?? 0)
   }
 
   if (!has) return undefined
@@ -169,7 +171,7 @@ function normalize(value: unknown): Msg[] {
     return [{
       id,
       role,
-      time: time ? { created: num(time.created), completed: num(time.completed), llm: num(time.llm) } : undefined,
+      time: time ? { created: num(time.created), completed: num(time.completed), llm: num(time.llm), permissionWait: num(time.permissionWait) } : undefined,
       tokens,
       parts,
     }]

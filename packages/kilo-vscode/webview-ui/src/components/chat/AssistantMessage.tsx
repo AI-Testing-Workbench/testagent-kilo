@@ -23,6 +23,7 @@ import { useData } from "@kilocode/kilo-ui/context/data"
 import { useSession } from "../../context/session"
 import { useServer } from "../../context/server"
 import { useVSCode } from "../../context/vscode"
+import { useWorktreeMode } from "../../context/worktree-mode"
 import { QuestionDock } from "./QuestionDock"
 import { SuggestBar } from "./SuggestBar"
 import { AutoAnsweredCard } from "./AutoAnsweredCard"
@@ -70,6 +71,7 @@ interface AssistantMessageProps {
   message: SDKAssistantMessage
   readonly?: boolean
   showAssistantCopyPartID?: string | null
+  userMessageID?: string
 }
 
 function TodoToolCard(props: { part: ToolPart }) {
@@ -398,6 +400,7 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
   const session = useSession()
   const server = useServer()
   const vscode = useVSCode()
+  const worktreeMode = useWorktreeMode()
   const [liked, setLiked] = createSignal(false)
   const [loaded, setLoaded] = createSignal(false)
   const [pending, setPending] = createSignal(false)
@@ -429,13 +432,14 @@ export const AssistantMessage: Component<AssistantMessageProps> = (props) => {
       type: "toggleMessageLike",
       userId,
       messageID: props.message.id,
+      userMessageID: props.userMessageID ?? "",
       sessionID: props.message.sessionID,
       liked: next,
     })
   }
 
   const assistantActions = () => (
-    <Show when={props.message.time?.completed}>
+    <Show when={props.message.time?.completed && !props.readonly && !worktreeMode}>
       <Tooltip value={err() ?? (liked() ? "取消点赞" : "点赞")} placement="right" gutter={4}>
         <button
           data-component="icon-button"
