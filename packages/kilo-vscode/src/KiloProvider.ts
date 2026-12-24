@@ -4053,6 +4053,10 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     const cmd = parts[0]?.slice(5) ?? ""
     const args = parts.slice(1)
 
+    // 无人值守沙箱门（/sdt-yolo-run、/sdt-run --unattended）在 testflow CLI 的
+    // stageRunCommand 入口判定（isSandboxDenied），非沙箱抛错走既有 result
+    // 错误卡链路——与缺参等 CLI 校验失败呈现同机制，终端直连同样被管住。
+
     const serverConfig = this.connectionService.getServerConfig()
     if (!serverConfig) {
       void vscode.window.showErrorMessage("TestAgent: Not connected to CLI backend")
