@@ -342,6 +342,13 @@
   opacity: 0.8;
 }
 
+.model-selector-item-desc {
+  font-size: 10px;
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
 .model-selector-star {
   all: unset;
   flex-shrink: 0;
