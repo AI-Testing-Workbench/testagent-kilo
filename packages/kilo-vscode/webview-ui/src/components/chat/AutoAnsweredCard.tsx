@@ -55,7 +55,7 @@ export const AutoAnsweredCard: Component<{ part: ToolPart }> = (props) => {
 
   const subtitle = () => {
     if (allAnswered()) return "应答依据来自 question-answers.yaml"
-    if (noneAnswered()) return "未命中题请基于合理假设继续，假设已写进产物"
+    if (noneAnswered()) return "未命中题将基于合理假设继续，假设会写进产物"
     return "未命中题已按无依据处理"
   }
 
