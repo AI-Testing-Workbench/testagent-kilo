@@ -105,9 +105,10 @@ function TestflowToolCard(props: { part: ToolPart }) {
   // testflow-result
   if (props.part.tool === "testflow-result") {
     const payload = input() as TestflowResultInput
-    // validate / error 走独立状态卡（成功绿 / 失败红），其余 kind 仍用通用结果卡
+    // validate / error / 沙箱拦截走独立状态卡，其余 kind 仍用通用结果卡
     if (payload.kind === "validate") return <TestflowValidateCard input={payload} />
     if (payload.kind === "error") return <TestflowErrorCard input={payload} />
+    if (payload.kind === "sandbox-blocked") return <TestflowSandboxBlockedCard input={payload} />
     return <TestflowResultCard input={payload} output={String(state?.output ?? "")} />
   }
 
@@ -202,7 +203,7 @@ function TestflowToolCard(props: { part: ToolPart }) {
 // ---------------------------------------------------------------------------
 
 type TestflowResultInput = {
-  kind: "init" | "new" | "list" | "switch" | "validate" | "config-update" | "branch" | "stages" | "error" | "help"
+  kind: "init" | "new" | "list" | "switch" | "validate" | "config-update" | "branch" | "stages" | "sandbox-blocked" | "error" | "help"
   [k: string]: unknown
 }
 
@@ -436,6 +437,28 @@ const TestflowErrorCard: Component<{ input: TestflowResultInput }> = (props) => 
           <span class="testflow-status-card__text">{detail()}</span>
         </div>
       </Show>
+    </TestflowStatusCard>
+  )
+}
+
+// 无人值守沙箱拦截卡：与命令执行失败同壳同语义红，但语义是「策略性拦截」——
+// badge 用 🛡 区分，正文给原因与建议（新卡片体系的状态卡排版，无新增 CSS）
+const TestflowSandboxBlockedCard: Component<{ input: TestflowResultInput }> = (props) => {
+  const command = () => String(props.input.command ?? "命令")
+
+  return (
+    <TestflowStatusCard ok={false} badge="🛡 已拦截" title="[SDT]无人值守已拦截">
+      <div class="testflow-status-card__summary">
+        命令 <strong>{command()}</strong> 未执行：当前环境不是沙箱。
+      </div>
+      <div class="testflow-status-card__row">
+        <span class="testflow-status-card__label">原因</span>
+        <span class="testflow-status-card__text">无人值守会授予全部操作权限自动执行，仅在沙箱（TESTAGENT_CLOUD_MODE=1）内开放</span>
+      </div>
+      <div class="testflow-status-card__row">
+        <span class="testflow-status-card__label">建议</span>
+        <span class="testflow-status-card__text">使用 /sdt-run 有值守执行；沙箱内可继续使用 /sdt-yolo-run</span>
+      </div>
     </TestflowStatusCard>
   )
 }

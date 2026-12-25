@@ -395,6 +395,7 @@ export class TestflowMessageBridge {
       stages: "阶段列表",
       validate: "校验流程配置",
       "config-update": "更新项目配置",
+      "sandbox-blocked": "无人值守已拦截",
       error: "命令执行失败",
       help: "命令帮助",
     }
