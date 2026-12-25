@@ -453,11 +453,11 @@ const TestflowSandboxBlockedCard: Component<{ input: TestflowResultInput }> = (p
       </div>
       <div class="testflow-status-card__row">
         <span class="testflow-status-card__label">原因</span>
-        <span class="testflow-status-card__text">无人值守会授予全部操作权限自动执行，仅在沙箱（TESTAGENT_CLOUD_MODE=1）内开放</span>
+        <span class="testflow-status-card__text">无人值守会授予全部操作权限自动执行，仅在沙箱内开放</span>
       </div>
       <div class="testflow-status-card__row">
         <span class="testflow-status-card__label">建议</span>
-        <span class="testflow-status-card__text">使用 /sdt-run 有值守执行；沙箱内可继续使用 /sdt-yolo-run</span>
+        <span class="testflow-status-card__text">使用 /sdt-run 普通模式执行；沙箱内可继续使用 /sdt-yolo-run</span>
       </div>
     </TestflowStatusCard>
   )
