@@ -504,6 +504,11 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
    */
   private readonly lastAsstBySession = new Map<string, string>()
   /**
+   * 每个 session 最近一条 user 消息 ID。框架日志新的消息壳挂在它下面，
+   * 这样日志会跟随最新一轮对话（而不是永远堆在 /sdt 命令那一条消息里）。
+   */
+  private readonly lastUserBySession = new Map<string, string>()
+  /**
    * 每个 session 绑定的 testflow 执行 branch。CLI 侧不落 active_branch，
    * 绑定只活在宿主内存里，随下一次 spawn 注入 SDT_BRANCH（缺省 default）。
    */
@@ -2545,6 +2550,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       this.sdtRunners.delete(sessionID)
       this.sdtBranchBySession.delete(sessionID)
       this.lastAsstBySession.delete(sessionID)
+      this.lastUserBySession.delete(sessionID)
       this.connectionService.pruneSession(sessionID)
       if (this.currentSession?.id === sessionID) {
         this.currentSession = null
@@ -4086,6 +4092,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
           localQuestionMap: this.localQuestionMap,
           sdtBranch: this.getSdtBranch(resolved.sid),
           anchor: () => this.lastAsstBySession.get(resolved.sid) ?? null,
+          lastUser: () => this.lastUserBySession.get(resolved.sid) ?? null,
           postMessage: (msg) => this.postMessage(msg),
           showErrorMessage: (msg) => void vscode.window.showErrorMessage(msg),
         },
@@ -4116,8 +4123,14 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
       userText: text,
       userMessageID: messageID,
       unattended: cmd === "yolo-run" || args.includes("--unattended"),
-      // 阶段失败信息挂到阶段输出（最后一条 assistant 消息）的结尾
-      anchor: () => this.lastAsstBySession.get(resolved.sid) ?? null,
+      // 只有真正跑阶段的命令才把失败卡挂到阶段输出（最后一条 assistant 消息）结尾；
+      // validate 等一锤子命令也会用单阶段 reporter 上报 error_message，
+      // 若同样走锚点，结果卡会跑到上一轮 AI 消息里，本轮就看不到失败卡了
+      anchor:
+        cmd === "run" || cmd === "yolo-run"
+          ? () => this.lastAsstBySession.get(resolved.sid) ?? null
+          : undefined,
+      lastUser: () => this.lastUserBySession.get(resolved.sid) ?? null,
       // branch switch/new/fork 的 result 回传新绑定的 branch，更新本 session 的绑定
       onBranch: (branch) => this.sdtBranchBySession.set(resolved.sid, branch),
       post: (msg) => this.postMessage(msg),
@@ -5513,6 +5526,7 @@ export class KiloProvider implements vscode.WebviewViewProvider, TelemetryProper
     if (event.type === "message.updated" && sessionID) {
       const info = event.properties.info as { id?: string; role?: string }
       if (info?.id && info.role === "assistant") this.lastAsstBySession.set(sessionID, info.id)
+      if (info?.id && info.role === "user") this.lastUserBySession.set(sessionID, info.id)
     }
     // testagent_change end
 
