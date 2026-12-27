@@ -47,6 +47,7 @@
   ],
   "activationEvents": [
     "onStartupFinished",
+    "onCommand:testagent.new.agentManager.prepareLocalSkillEvaluation",
     "onCommand:testagent.new.agentManager.prepareSkillEvaluation",
     "onCommand:testagent.new.agentManager.openSkillEvaluationSession",
     "onCommand:testagent.new.agentManager.getSkillEvaluationResults",
@@ -86,6 +87,11 @@
       ]
     },
     "commands": [
+      {
+        "command": "testagent.new.agentManager.prepareLocalSkillEvaluation",
+        "title": "Agent Manager: Prepare Local Skill Evaluation",
+        "category": "TestAgent"
+      },
       {
         "command": "testagent.new.agentManager.prepareSkillEvaluation",
         "title": "Agent Manager: Prepare Skill Evaluation",

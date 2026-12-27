@@ -444,6 +444,25 @@ async function skillContent(root: string): Promise<string> {
   return content
 }
 
+/** Copy a local Skill into a verified artifact without interpreting its directory layout. */
+export async function snapshot(source: string, target: string): Promise<string> {
+  if (!path.isAbsolute(source)) throw new SkillArtifactError("skill_artifact_invalid", "Skill directory must be absolute")
+  await checkParents(source)
+  const stat = await fsp.lstat(source)
+  if (!stat.isDirectory() || stat.isSymbolicLink()) {
+    throw new SkillArtifactError("skill_artifact_invalid", "Skill path must be a directory")
+  }
+  await skillContent(source)
+  const before = await digest(source)
+  const payload = path.join(target, "payload")
+  const snapshot = path.join(payload, "skills", "item")
+  await copy(source, snapshot)
+  if ((await digest(source)) !== before || (await digest(snapshot)) !== before) {
+    throw new SkillArtifactError("skill_artifact_invalid", "Skill directory changed while creating its snapshot")
+  }
+  return "sha256:" + (await digest(payload))
+}
+
 /** Verify an immutable Skill artifact and atomically install it in the worktree. */
 export async function installSkillVersion(input: MaterializeInput): Promise<InstallSkillResult> {
   const payload = await artifact(input)
