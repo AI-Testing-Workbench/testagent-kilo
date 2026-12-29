@@ -790,10 +790,8 @@ export function UserMessageDisplay(props: {
     const created = props.message.time?.created
     if (typeof created !== "number") return ""
     const date = new Date(created)
-    const hours = date.getHours()
-    const hour12 = hours % 12 || 12
-    const minute = String(date.getMinutes()).padStart(2, "0")
-    return `${hour12}:${minute} ${hours < 12 ? "AM" : "PM"}`
+    // testagent_change - display the local date and time in YYYY-MM-DD HH:mm:ss format
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("sv-SE")
   })
 
   const metaHead = createMemo(() => {
@@ -908,7 +906,12 @@ export function UserMessageDisplay(props: {
                   </Show>
                 </span>
               </Show>
-            
+              {/* testagent_change start - display local send time outside the hidden metadata */}
+              <Show when={stamp()}>
+                <time data-slot="user-message-meta-tail" class="text-12-regular text-text-weak cursor-default">
+                  {stamp()}
+                </time>
+              </Show>
               {/* testagent_change end */}
               {/* testagent_change  注释掉原来的 Fork 按钮 */}
               {/* <Show when={props.onFork}>
@@ -970,7 +973,11 @@ export function UserMessageDisplay(props: {
         </GrowBox>
       }
     >
-      {(part) => <CompactionSummary text={part().text} label={(part().metadata?.label as string | undefined) ?? "续跑"} />}
+      {(part) => {
+        const meta = part().metadata as { label?: string; reason?: string; evidence?: string } | undefined
+        const content = `## Reason\n- ${meta?.reason ?? "(none)"}\n\n## Evidence\n- ${meta?.evidence ?? "(none)"}\n\n## Action\n- ${part().text}`
+        return <CompactionSummary text={content} label={meta?.label ?? "续跑"} />
+      }}
     </Show>
   )
   // testagent_change end
