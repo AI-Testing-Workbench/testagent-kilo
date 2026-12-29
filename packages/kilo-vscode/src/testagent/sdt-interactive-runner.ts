@@ -201,6 +201,7 @@ export async function handleInteractiveRun(
       OPENCODE_MODEL_ID: meta.modelID || '',
       OPENCODE_AGENT: meta.agent,
       SDT_USER_TEXT: `/sdt-${cmd} ${selectedStageId}`,
+      SDT_BRANCH: ctx.sdtBranch,
     },
     sessionID: resolved.sid,
     userText: `/sdt-${cmd} ${selectedStageId}`,

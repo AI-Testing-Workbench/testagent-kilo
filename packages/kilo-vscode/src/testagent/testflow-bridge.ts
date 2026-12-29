@@ -49,7 +49,10 @@ export class TestflowMessageBridge {
   private asstMsgID = ""
   private logPartID = ""
   private logText = ""
-  /** 缓冲的框架日志（stderr 的 "!" 行），阶段结束时统一追加到阶段输出结尾 */
+  /** 缓冲的非 error 框架日志，flush() 时统一追加到阶段输出结尾。
+   *  注意：当前 runner 只把 stderr 以 onLog("error") 喂入，非 error 分支
+   *  （JSON log 事件）尚未接线，该缓冲是预留路径；接线后日志将变为
+   *  「收尾时统一出现」，届时请同步改 onLog 上方「即时落」的注释 */
   private pending: string[] = []
   private runID = ""
   private sequence = 0
@@ -329,6 +332,10 @@ export class TestflowMessageBridge {
   onResponsePart(sessionID: string, messageID: string, sequence: number, part: any): void {
     void sessionID
     void messageID
+    // 阶段首个事件可能直接是 response_part（此前无 progress/log/text）：
+    // 惰性壳还没开时 asstMsgID 为空串，直接 post 会在 webview 被静默丢弃
+    // （handlePartUpdated 的 no-messageID 分支只打 warn）。先校准/开壳再转发。
+    this.sync()
     // Check if this is a task tool part - trigger child session sync if so
     if (part.type === 'tool' && part.tool === 'task') {
       const childSessionId = part.state?.metadata?.sessionId
@@ -356,8 +363,8 @@ export class TestflowMessageBridge {
 
   onLog(level: string, message: string): void {
     if (!message.trim()) return
-    // 框架日志（进程 stderr）即时落在当前位置，不再缓冲到阶段输出结尾：
-    // 结尾只保留结果卡（错误卡 / 阶段失败红字）
+    // error 级（stderr）即时落在当前位置；非 error 级（预留路径，见 pending 字段注释）
+    // 进缓冲、收尾统一追加。结尾只保留结果卡（错误卡 / 阶段失败红字）
     if (level === "error") {
       this.lastError = message
       this.appendLog(message)
