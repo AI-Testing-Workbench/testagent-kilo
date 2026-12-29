@@ -970,7 +970,11 @@ export function UserMessageDisplay(props: {
         </GrowBox>
       }
     >
-      {(part) => <CompactionSummary text={part().text} label={(part().metadata?.label as string | undefined) ?? "续跑"} />}
+      {(part) => {
+        const meta = part().metadata as { label?: string; reason?: string; evidence?: string } | undefined
+        const content = `## Reason\n- ${meta?.reason ?? "(none)"}\n\n## Evidence\n- ${meta?.evidence ?? "(none)"}\n\n## Action\n- ${part().text}`
+        return <CompactionSummary text={content} label={meta?.label ?? "续跑"} />
+      }}
     </Show>
   )
   // testagent_change end
