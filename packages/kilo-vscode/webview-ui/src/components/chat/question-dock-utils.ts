@@ -11,7 +11,7 @@ import type { QuestionOption } from "../../types/messages"
  *
  * Edge case: if a translator ever writes a value identical to the dotted key string, this
  * helper would falsely fall back to the English label. Namespaced keys (`plan.followup.*`)
- * make this practically impossible, but keep it in mind before picking ambiguous key names.
+ * make this practically impossible, but keep this in mind before picking ambiguous key names.
  */
 export function tr(translate: (key: string) => string, key: string | undefined, fallback: string): string {
   if (!key) return fallback
@@ -37,30 +37,24 @@ export function pickOutcome(input: { single: boolean; multi: boolean; custom: bo
   return { kind: "advance" }
 }
 
-export function toggleAnswer(existing: string[], answer: string): string[] {
+export function toggleIndex(existing: number[], index: number): number[] {
   const next = [...existing]
-  const index = next.indexOf(answer)
-  if (index === -1) next.push(answer)
-  if (index !== -1) next.splice(index, 1)
+  const at = next.indexOf(index)
+  if (at === -1) next.push(index)
+  if (at !== -1) next.splice(at, 1)
   return next
-}
-
-export function resolveQuestionMode(options: QuestionOption[], answer: string): string | undefined {
-  return options.find((item) => item.label === answer)?.mode
 }
 
 export function resolveSelectedQuestionMode(
   questions: Array<{ options?: QuestionOption[] }>,
-  answers: string[][],
-  kinds: Record<string, "option" | "custom">[] = [],
+  sel: number[][],
 ): string | undefined {
   let mode: string | undefined
 
-  for (const [i, list] of answers.entries()) {
+  for (const [i, list] of sel.entries()) {
     const options = questions[i]?.options ?? []
-    for (const answer of list) {
-      if (kinds[i]?.[answer] === "custom") continue
-      const next = resolveQuestionMode(options, answer)
+    for (const index of list) {
+      const next = options[index]?.mode
       if (next) mode = next
     }
   }

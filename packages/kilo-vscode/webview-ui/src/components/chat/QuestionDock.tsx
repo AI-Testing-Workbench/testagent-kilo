@@ -20,7 +20,7 @@ import {
   pickOutcome,
   resolveOptimisticQuestionAgent,
   resolveSelectedQuestionMode,
-  toggleAnswer,
+  toggleIndex,
   tr,
 } from "./question-dock-utils"
 
@@ -35,9 +35,9 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
 
   const [store, setStore] = createStore({
     tab: 0,
-    answers: [] as string[][],
+    sel: [] as number[][],
+    customs: [] as string[][],
     custom: [] as string[],
-    kinds: [] as Record<string, "option" | "custom">[],
     editing: false,
     sending: false,
     collapsed: false,
@@ -66,8 +66,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
     if (!multi() && store.editing) return true
     const value = input()
     if (!value) return false
-    if (store.kinds[store.tab]?.[value] !== "custom") return false
-    return store.answers[store.tab]?.includes(value) ?? false
+    return (store.customs[store.tab] ?? []).includes(value)
   })
 
   // testagent_change start
@@ -102,6 +101,16 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
 
   const total = createMemo(() => questions().length)
   const last = createMemo(() => store.tab >= total() - 1)
+
+  // Wire-format labels for a question: selected option indices mapped back to labels,
+  // followed by submitted custom answers. Selection is tracked by index so duplicate
+  // labels stay independent; the reply wire keeps the canonical label strings.
+  const labels = (i: number): string[] => {
+    const opts = questions()[i]?.options ?? []
+    return [...(store.sel[i] ?? []).map((index) => opts[index]?.label ?? ""), ...(store.customs[i] ?? [])]
+  }
+
+  const answered = (i: number) => labels(i).length > 0
 
   const summary = createMemo(() => {
     const n = Math.min(store.tab + 1, total())
@@ -146,7 +155,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
   }
 
   const submit = () => {
-    reply(questions().map((_, i) => [...(store.answers[i] ?? [])]))
+    reply(questions().map((_, i) => labels(i)))
   }
 
   const back = () => {
@@ -155,8 +164,8 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
     setStore("editing", false)
   }
 
-  const syncAgent = (answers: string[][], kinds: Record<string, "option" | "custom">[] = store.kinds) => {
-    const mode = resolveSelectedQuestionMode(questions(), answers, kinds)
+  const syncAgent = () => {
+    const mode = resolveSelectedQuestionMode(questions(), store.sel)
     const next = resolveOptimisticQuestionAgent(prevAgent, session.selectedAgent(), mode)
 
     prevAgent = next.base
@@ -165,24 +174,18 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
     session.selectAgent(next.agent)
   }
 
-  const pick = (answer: string, custom = false) => {
-    const answers = [...store.answers]
-    answers[store.tab] = [answer]
-    setStore("answers", answers)
+  const pick = (index: number) => {
+    const sel = [...store.sel]
+    sel[store.tab] = [index]
+    setStore("sel", sel)
 
-    const kinds = [...store.kinds]
-    kinds[store.tab] = { [answer]: custom ? "custom" : "option" }
-    setStore("kinds", kinds)
+    const customs = [...store.customs]
+    customs[store.tab] = []
+    setStore("customs", customs)
 
-    if (custom) {
-      const inputs = [...store.custom]
-      inputs[store.tab] = answer
-      setStore("custom", inputs)
-    }
+    syncAgent()
 
-    syncAgent(answers, kinds)
-
-    const outcome = pickOutcome({ single: single(), multi: multi(), custom })
+    const outcome = pickOutcome({ single: single(), multi: multi(), custom: false })
     if (outcome.kind === "submit") {
       // Mirror TUI behaviour: a single-question single-select option pick submits immediately.
       // handleCustomSubmit covers the custom-input path via its own submit() call.
@@ -191,7 +194,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
       // the plan follow-up. If a future caller needs the user to review before submitting, set
       // `multiple: true` on the question (that path stays on the current tab and waits for the
       // footer Submit button).
-      reply([[answer]])
+      reply([[options()[index]?.label ?? ""]])
       return
     }
     if (outcome.kind === "advance") {
@@ -199,18 +202,12 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
     }
   }
 
-  const toggle = (answer: string) => {
-    const next = toggleAnswer(store.answers[store.tab] ?? [], answer)
-    const answers = [...store.answers]
-    answers[store.tab] = next
-    setStore("answers", answers)
-    const kinds = [...store.kinds]
-    const current = { ...(kinds[store.tab] ?? {}) }
-    if (next.includes(answer)) current[answer] = "option"
-    else delete current[answer]
-    kinds[store.tab] = current
-    setStore("kinds", kinds)
-    syncAgent(answers, kinds)
+  const toggle = (index: number) => {
+    const next = toggleIndex(store.sel[store.tab] ?? [], index)
+    const sel = [...store.sel]
+    sel[store.tab] = next
+    setStore("sel", sel)
+    syncAgent()
   }
 
   const selectTab = (index: number) => {
@@ -220,18 +217,11 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
 
   const selectCustom = () => {
     if (store.sending) return
-    if (!multi()) {
-      const answer = store.answers[store.tab]?.[0]
-      if (answer && store.kinds[store.tab]?.[answer] !== "custom") {
-        const answers = [...store.answers]
-        answers[store.tab] = []
-        setStore("answers", answers)
-
-        const kinds = [...store.kinds]
-        kinds[store.tab] = {}
-        setStore("kinds", kinds)
-        syncAgent(answers, kinds)
-      }
+    if (!multi() && (store.sel[store.tab]?.length ?? 0) > 0) {
+      const sel = [...store.sel]
+      sel[store.tab] = []
+      setStore("sel", sel)
+      syncAgent()
     }
     setStore("editing", true)
   }
@@ -243,15 +233,12 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
       selectCustom()
       return
     }
-
-    const opt = options()[optIndex]
-    if (!opt) return
     if (multi()) {
-      toggle(opt.label)
+      toggle(optIndex)
       return
     }
     setStore("editing", false)
-    pick(opt.label)
+    pick(optIndex)
   }
 
   const onKey = (e: KeyboardEvent) => {
@@ -286,24 +273,25 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
     }
 
     if (multi()) {
-      const existing = store.answers[store.tab] ?? []
-      const next = [...existing]
-      if (!next.includes(value)) next.push(value)
-
-      const answers = [...store.answers]
-      answers[store.tab] = next
-      setStore("answers", answers)
-      const kinds = [...store.kinds]
-      const current = { ...(kinds[store.tab] ?? {}) }
-      current[value] = "custom"
-      kinds[store.tab] = current
-      setStore("kinds", kinds)
-      syncAgent(answers, kinds)
+      const existing = store.customs[store.tab] ?? []
+      if (!existing.includes(value)) {
+        const customs = [...store.customs]
+        customs[store.tab] = [...existing, value]
+        setStore("customs", customs)
+      }
       setStore("editing", false)
       return
     }
 
-    pick(value, true)
+    const sel = [...store.sel]
+    sel[store.tab] = []
+    setStore("sel", sel)
+
+    const customs = [...store.customs]
+    customs[store.tab] = [value]
+    setStore("customs", customs)
+
+    syncAgent()
     setStore("editing", false)
     if (single()) submit()
   }
@@ -333,7 +321,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
       e.preventDefault()
       e.stopPropagation()
       if (store.sending) return
-      if (!confirm() && (store.answers[store.tab]?.length ?? 0) === 0) return
+      if (!confirm() && !answered(store.tab)) return
       submit()
       return
     }
@@ -387,7 +375,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
                 disabled={
                   store.sending ||
                   store.tab >= questions().length ||
-                  (!confirm() && (store.answers[store.tab]?.length ?? 0) === 0)
+                  (!confirm() && !answered(store.tab))
                 }
                 onClick={() => selectTab(store.tab + 1)}
               >
@@ -425,7 +413,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
             <div data-slot="question-options" onKeyDown={onKey}>
               <For each={options()}>
                 {(opt, i) => {
-                  const picked = () => store.answers[store.tab]?.includes(opt.label) ?? false
+                  const picked = () => store.sel[store.tab]?.includes(i()) ?? false
                   const localized = translateOption(opt)
                   return (
                     <button
@@ -527,7 +515,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
               <div data-slot="review-title">{language.t("ui.messagePart.review.title")}</div>
               <For each={questions()}>
                 {(q, index) => {
-                  const value = () => store.answers[index()]?.join(", ") ?? ""
+                  const value = () => labels(index()).join(", ")
                   const answered = () => Boolean(value())
                   return (
                     <div data-slot="review-item">
@@ -561,7 +549,7 @@ export const QuestionDock: Component<{ request: QuestionRequest }> = (props) => 
                     variant={last() && single() ? "primary" : "secondary"}
                     size="small"
                     onClick={last() && single() ? submit : () => selectTab(store.tab + 1)}
-                    disabled={store.sending || (!confirm() && (store.answers[store.tab]?.length ?? 0) === 0)}
+                    disabled={store.sending || (!confirm() && !answered(store.tab))}
                   >
                     {last() && single()
                       ? language.t("ui.common.submit")
