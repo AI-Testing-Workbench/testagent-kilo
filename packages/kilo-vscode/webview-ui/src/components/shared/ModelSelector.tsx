@@ -662,6 +662,9 @@ export const ModelSelectorBase: Component<ModelSelectorBaseProps> = (props) => {
                                   )
                                 })()}
                               </span>
+                              <Show when={model.options?.description}>
+                                <span class="model-selector-item-desc">{model.options!.description}</span>
+                              </Show>
                               <Show when={isFree(model)}>
                                 <Tag data-variant="member">{language.t("model.tag.free")}</Tag>
                               </Show>
