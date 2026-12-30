@@ -1263,7 +1263,12 @@ export const SessionProvider: ParentComponent = (props) => {
           // write parts directly so visible turns pick up the server-
           // authoritative state immediately instead of waiting for the
           // virtualizer to re-render.
-          setStore("parts", msg.id, reconcile(msg.parts, { key: "id" }))
+          // setStore("parts", msg.id, reconcile(msg.parts, { key: "id" }))
+          // 整体覆盖会把锚定在真实 assistant 消息上的失败卡抹掉；只保留本地独有的卡片
+          const local = store.parts[msg.id]
+          const seen = new Set(msg.parts.map((p) => p.id))
+          const toReplace = local.filter((p) => !seen.has(p.id) && p.type === "tool" && p.tool.startsWith("testflow-"))
+          setStore("parts", msg.id, reconcile(toReplace.length > 0 ? [...msg.parts, ...toReplace] : msg.parts, { key: "id" }))
           stash.remove(msg.id)
         } else {
           // Stash parts outside the reactive store — they'll be hydrated

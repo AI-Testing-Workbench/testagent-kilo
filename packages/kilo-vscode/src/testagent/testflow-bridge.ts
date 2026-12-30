@@ -49,8 +49,6 @@ export class TestflowMessageBridge {
   private asstMsgID = ""
   private logPartID = ""
   private logText = ""
-  /** 缓冲的框架日志（stderr 的 "!" 行），阶段结束时统一追加到阶段输出结尾 */
-  private pending: string[] = []
   private runID = ""
   private sequence = 0
   private startedAt = 0
@@ -87,7 +85,6 @@ export class TestflowMessageBridge {
     this.post = opts.post
     this.logPartID = ""
     this.logText = ""
-    this.pending = []
     this.runID = uid()
     this.sequence = 0
     this.startedAt = Date.now()
@@ -320,9 +317,7 @@ export class TestflowMessageBridge {
 
   onNewAssistant(): void {
     // 阶段收尾：封存本阶段的消息壳，下一阶段的内容在真正写入时才另起一条
-    this.flush()
     this.seal()
-    this.pending = []
     this.realKey = this.key()
   }
 
@@ -356,14 +351,10 @@ export class TestflowMessageBridge {
 
   onLog(level: string, message: string): void {
     if (!message.trim()) return
-    // 框架日志（进程 stderr）即时落在当前位置，不再缓冲到阶段输出结尾：
-    // 结尾只保留结果卡（错误卡 / 阶段失败红字）
-    if (level === "error") {
-      this.lastError = message
-      this.appendLog(message)
-      return
-    }
-    this.pending.push(message)
+    // 框架日志（进程 stderr）一律即时落在当前位置，不缓冲到阶段结尾；
+    // 目前 CLI 只发 error 级，其余级别同样按到达顺序展示
+    if (level === "error") this.lastError = message
+    this.appendLog(message)
   }
 
   onText(text: string): void {
@@ -405,14 +396,8 @@ export class TestflowMessageBridge {
     // 不要单独开一条位于 /sdt 命令下的消息
     const stageFailure = kind === "error" && !!this.latestProgress?.errorMessage
     const anchor = stageFailure ? this.anchor?.() ?? null : null
-    if (anchor) {
-      // 顺序：本阶段框架日志 → 结果卡，全部落在阶段输出结尾；
-      // 错误详情已完整展示在「命令执行失败」卡片里，不再重复输出红字行
-      this.flush(anchor)
-    } else {
-      // 有真实 AI 输出在前时另起一条消息，保证卡片落在当前时间点
-      this.sync()
-    }
+    // 非阶段失败：有真实 AI 输出在前时另起一条消息，保证卡片落在当前时间点
+    if (!anchor) this.sync()
     const target = anchor ?? this.asstMsgID
     this.post?.({
       type: "partUpdated",
@@ -438,8 +423,6 @@ export class TestflowMessageBridge {
   }
 
   onDone(exitCode: number, summary?: string): void {
-    // 收尾前把剩余框架日志统一追加到阶段输出结尾
-    this.flush()
     if (summary) this.appendLog(summary)
     // 失败且无显式摘要时，把此前记录的错误文本交给 sdt.finished：
     // 配置解析等早失败不会发 sdt_progress，卡片只能从这里拿到红色错误内容
@@ -450,40 +433,6 @@ export class TestflowMessageBridge {
     this.seal(exitCode === 0 ? "stop" : "error")
     // Mark session idle
     this.post?.({ type: "sessionStatus", sessionID: this.sessionID, status: "idle" })
-  }
-
-  /**
-   * 把缓冲的 "!" 框架日志统一追加到阶段输出（最后一条 assistant 消息）的结尾；
-   * 没有锚点（如配置校验等未产生 AI 输出的命令）时回退到命令消息。
-   */
-  private flush(messageID?: string | null): void {
-    if (this.pending.length === 0) return
-    const text = this.pending.join("\n")
-    this.pending = []
-    const target = messageID ?? this.anchor?.() ?? null
-    if (target) {
-      this.appendText(target, text)
-      return
-    }
-    this.appendLog(text)
-  }
-
-  /** 向指定消息末尾追加一段 testflow 文本（用于把阶段失败红字挂到阶段输出结尾） */
-  private appendText(messageID: string, text: string): void {
-    const body = strip(text)
-    if (!body.trim()) return
-    this.post?.({
-      type: "partUpdated",
-      sessionID: this.sessionID,
-      messageID,
-      part: {
-        type: "text",
-        id: uid(),
-        messageID,
-        text: body,
-        testflow: true,
-      },
-    })
   }
 
   private appendLog(text: string): void {
