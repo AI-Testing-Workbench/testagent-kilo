@@ -40,6 +40,10 @@
   background: var(--vscode-progressBar-background);
   animation: sdt-progress-pulse 1.2s ease-in-out infinite;
 }
+/* 无人值守运行中：标题前的指示点改为主题图表绿（跟随主题），与普通运行的蓝色区分 */
+.sdt-progress-card__indicator--running.sdt-progress-card__indicator--unattended {
+  background: var(--vscode-charts-green, var(--vscode-terminal-ansiGreen));
+}
 
 .sdt-progress-card__indicator--completed {
   background: var(--vscode-testing-iconPassed, var(--vscode-terminal-ansiGreen));
@@ -60,8 +64,80 @@
 .sdt-progress-card__title {
   grid-column: 2;
   grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
+  overflow: visible;
+}
+.sdt-progress-card__title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 无人值守徽标：运行中呼吸描边 + 流光扫过 */
+.sdt-progress-card__unattended {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 17px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--vscode-badge-background) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vscode-badge-background) 14%, transparent);
+  color: var(--vscode-foreground);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    border-color 0.3s ease,
+    opacity 0.3s ease;
+}
+.sdt-progress-card__unattended--active {
+  animation: sdt-unattended-breathe 2.8s ease-in-out infinite;
+}
+.sdt-progress-card__unattended--active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    color-mix(in srgb, var(--vscode-badge-foreground, #ffffff) 30%, transparent) 50%,
+    transparent 75%
+  );
+  transform: translateX(-130%);
+  pointer-events: none;
+  animation: sdt-unattended-sheen 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes sdt-unattended-breathe {
+  0%,
+  100% {
+    border-color: color-mix(in srgb, var(--vscode-badge-background) 38%, transparent);
+  }
+  50% {
+    border-color: color-mix(in srgb, var(--vscode-badge-background) 78%, transparent);
+  }
+}
+@keyframes sdt-unattended-sheen {
+  0%,
+  52% {
+    transform: translateX(-130%);
+  }
+  88%,
+  100% {
+    transform: translateX(130%);
+  }
 }
 .sdt-progress-card__metrics,
 .sdt-progress-card__stage-summary,
@@ -335,7 +411,9 @@
   }
 
   .sdt-progress-card__indicator--running,
-  .sdt-progress-card__stage-icon--running {
+  .sdt-progress-card__stage-icon--running,
+  .sdt-progress-card__unattended--active,
+  .sdt-progress-card__unattended--active::after {
     animation: none;
   }
 

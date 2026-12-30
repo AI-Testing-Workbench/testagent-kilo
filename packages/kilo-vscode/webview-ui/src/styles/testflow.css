@@ -2,17 +2,10 @@
 
 /* ── testflow-log ──────────────────────────────────────────────── */
 
-pre.testflow-log {
-  margin: 4px 0;
-  padding: 0;
-  font-family: var(--vscode-editor-font-family, monospace);
-  font-size: 12px;
-  line-height: 1.6;
+/* 日志正文复用状态卡正文排版（13px / 1.6），只保留换行 */
+.testflow-log {
   white-space: pre-wrap;
   word-break: break-word;
-  color: var(--vscode-foreground);
-  background: transparent;
-  border: none;
 }
 
 /* ── testflow-progress ─────────────────────────────────────────── */
@@ -120,14 +113,6 @@ pre.testflow-log {
 
 [data-slot="basic-tool-tool-title"].testflow-result-success {
   color: var(--vscode-testing-iconPassed, #73c991);
-}
-
-[data-slot="basic-tool-tool-title"].testflow-result-warning {
-  color: var(--vscode-editorWarning-foreground, #cca700);
-}
-
-[data-slot="basic-tool-tool-title"].testflow-result-error {
-  color: var(--vscode-errorForeground, #f48771);
 }
 
 [data-slot="basic-tool-tool-subtitle"].testflow-result-subtitle {
@@ -245,4 +230,146 @@ pre.testflow-log {
   font-size: 11px;
 }
 
+/* ── testflow-status-card（validate 结果卡）────────────────────── */
+/* 骨架/文字/背景/边框全部走 VS Code 主题变量；语义状态色只保留一个可继承的
+   --tf-status（成功绿 / 失败红），胶囊底、胶囊边框、错误文案都由它透明混合派生，
+   子元素继承该变量，无需再按状态重写规则。 */
 
+.testflow-status-card {
+  --tf-status: var(--vscode-testing-iconPassed, var(--vscode-charts-green));
+  margin: 6px 0;
+  border: 1px solid var(--vscode-panel-border);
+  border-left: 3px solid var(--tf-status);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+.testflow-status-card--danger {
+  --tf-status: var(--vscode-errorForeground, var(--vscode-charts-red));
+}
+
+/* 执行日志卡 */
+.testflow-status-card--warn {
+  --tf-status: var(--vscode-charts-orange, #f59e0b);
+}
+
+.testflow-status-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+/* 折叠卡的头部由 Kobalte Collapsible.Trigger 渲染成 button，
+   这里覆盖 collapsible 默认的 32px 高度与按钮外观，保持上面同样的间距排版 */
+.testflow-status-card .testflow-status-card__header[data-slot="collapsible-trigger"] {
+  width: 100%;
+  height: auto;
+  border: none;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.testflow-status-card .testflow-status-card__header[data-slot="collapsible-trigger"][aria-expanded="false"] {
+  border-bottom-color: transparent;
+}
+
+/* 折叠箭头：与工具卡同款 chevron，常驻可见（默认悬停才显示会让人不知道能展开） */
+.testflow-status-card .testflow-status-card__header .testflow-status-card__toggle {
+  margin-left: auto;
+  opacity: 1;
+}
+
+.testflow-status-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tf-status) 35%, transparent);
+  background: color-mix(in srgb, var(--tf-status) 12%, transparent);
+  color: var(--tf-status);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.testflow-status-card__name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.testflow-status-card__meta {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+
+.testflow-status-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.testflow-status-card__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.testflow-status-card__label {
+  color: var(--vscode-descriptionForeground);
+}
+
+.testflow-status-card__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.testflow-status-card__code {
+  flex: 1 1 0; /* 与「配置」同处一行，宽度不足时省略而不是整块换行 */
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 6px;
+  background: var(--vscode-textCodeBlock-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 错误内容限高 4 行（font-size 12px × line-height 1.5 × 4 = 6em），超出后内部竖向滚动，
+   避免一次校验失败把所有 schema 报错都铺开占满整块 */
+.testflow-status-card__errors {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 6em;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.testflow-status-card__error {
+  color: var(--tf-status);
+  font-family: var(--vscode-editor-font-family, monospace);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
