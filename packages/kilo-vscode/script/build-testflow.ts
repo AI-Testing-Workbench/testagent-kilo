@@ -61,7 +61,8 @@ await $`bun run ${buildScript}`.cwd(testflowDir)
 
 // 2. compile standalone binary
 log(`Compiling testflow binary (${target})...`)
-await $`bun build src/cli-entry.ts --compile --target=${target} --outfile ${testflowBin}`.cwd(testflowDir)
+// testagent_change - --minify 压缩并改写标识符，防止源码被直接读取。
+await $`bun build src/cli-entry.ts --compile --target=${target} --minify --outfile ${testflowBin}`.cwd(testflowDir)
 
 // 3. copy resource files (templates + config) next to the binary
 log("Copying testflow resources...")
