@@ -23,6 +23,10 @@ export interface InteractiveRunContext {
   localQuestionMap: Map<string, DeferredEntry>
   /** 本 session 绑定的执行 branch（缺省 default），随 spawn 注入 SDT_BRANCH */
   sdtBranch: string
+  /** 取本 session 最近一条 assistant 消息 ID：阶段失败信息挂到该消息结尾 */
+  anchor?: () => string | null
+  /** 取本 session 最近一条 user 消息 ID：框架日志跟随最新一轮对话落位 */
+  lastUser?: () => string | null
   postMessage(msg: unknown): void
   showErrorMessage(message: string): void
 }
@@ -99,6 +103,9 @@ export async function handleInteractiveRun(
       sessionID: resolved.sid,
       userText: `/sdt-${cmd} ${stages[0].stage_id}`,
       userMessageID: meta.messageID,
+      unattended: cmd === "yolo-run",
+      anchor: ctx.anchor,
+      lastUser: ctx.lastUser,
       post: (msg) => ctx.postMessage(msg),
     })
     return
@@ -194,10 +201,14 @@ export async function handleInteractiveRun(
       OPENCODE_MODEL_ID: meta.modelID || '',
       OPENCODE_AGENT: meta.agent,
       SDT_USER_TEXT: `/sdt-${cmd} ${selectedStageId}`,
+      SDT_BRANCH: ctx.sdtBranch,
     },
     sessionID: resolved.sid,
     userText: `/sdt-${cmd} ${selectedStageId}`,
     userMessageID: userMsgID,
+    unattended: cmd === "yolo-run",
+    anchor: ctx.anchor,
+    lastUser: ctx.lastUser,
     post: (msg) => ctx.postMessage(msg),
   })
 }
