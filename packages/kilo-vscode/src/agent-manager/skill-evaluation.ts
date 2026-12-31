@@ -31,6 +31,7 @@ export interface SkillEvaluationRequest {
   versions: SkillEvaluationVersion[]
   prompt?: string
   model?: SkillEvaluationModel
+  cleanup?: () => Promise<void>
 }
 
 export interface SkillEvaluationError {

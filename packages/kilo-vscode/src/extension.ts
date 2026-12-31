@@ -35,6 +35,7 @@ import { registerHeapSnapshot } from "./commands/heap-snapshot"
 import { RemoteStatusService } from "./services/RemoteStatusService"
 import { PythonInterpreterService } from "./services/python-interpreter" // testagent_change
 import { registerDesktopPetBridge } from "./services/desktop-pet/desktop-pet-bridge" // testagent_change
+import { registerLocalSkillEvaluation } from "./commands/local-skill-evaluation"
 import {
   parseSkillEvaluation,
   parseSkillEvaluationResultCleanup,
@@ -265,6 +266,7 @@ export function activate(context: vscode.ExtensionContext) {
     context.globalStorageUri.fsPath,
   )
   context.subscriptions.push(agentManagerProvider)
+  registerLocalSkillEvaluation(context, agentManagerProvider)
 
   // Wire "Continue in Worktree" from sidebar → Agent Manager
   provider.setContinueInWorktreeHandler((sessionId, progress) =>
@@ -485,12 +487,12 @@ export function activate(context: vscode.ExtensionContext) {
       const parsed = parseSkillEvaluation(input)
       if (!parsed.ok) return { accepted: false, error: parsed.error }
 
-      const existing = await agentManagerProvider.openSkillEvaluationSession(parsed.value.skillId)
+      const existing = await agentManagerProvider.openSkillEvaluationSession(parsed.value.skillId, false)
       if (!existing.success) return { accepted: false, error: existing.error }
       if (existing.running) {
         return {
           accepted: false,
-          error: { code: "evaluation_in_progress", message: "Agent Manager 当前已有 worktree，已打开当前会话。" },
+          error: { code: "evaluation_in_progress", message: "当前评测正在准备，请稍后重试。" },
         }
       }
       let models
@@ -544,11 +546,11 @@ export function activate(context: vscode.ExtensionContext) {
         },
       })
       if (!accepted) {
-        const current = await agentManagerProvider.openSkillEvaluationSession(parsed.value.skillId)
+        const current = await agentManagerProvider.openSkillEvaluationSession(parsed.value.skillId, false)
         return {
           accepted: false,
           error: current.running
-            ? { code: "evaluation_in_progress", message: "Agent Manager 当前已有 worktree，已打开当前会话。" }
+            ? { code: "evaluation_in_progress", message: "当前评测正在准备，请稍后重试。" }
             : { code: "agent_manager_unavailable", message: "无法打开 Agent Manager。" },
         }
       }

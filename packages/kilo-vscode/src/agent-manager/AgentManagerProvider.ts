@@ -42,8 +42,7 @@ import { GitRepositoryProbe } from "./GitRepositoryProbe"
 import { SkillEvaluationStore, type SkillEvaluationResult } from "./SkillEvaluationStore"
 import { collectSessionEvaluationMetrics } from "./SessionEvaluationMetrics"
 import { fetchSessionEvaluationMetrics } from "./SkillEvaluationMetricsClient"
-
-
+import { list as models } from "./skill-evaluation-models"
 type SkillEvaluationResource = {
   worktreeId?: string
   worktreeExists: boolean
@@ -251,7 +250,7 @@ export class AgentManagerProvider implements Disposable {
         this.diffs.stop()
         this.panel = undefined
         this.ready = false
-        this.evaluations = []
+        for (const item of this.evaluations.splice(0)) void item.cleanup?.().catch((err) => this.log(String(err)))
       }
       ctx.sessions.dispose()
     })
@@ -1637,8 +1636,7 @@ export class AgentManagerProvider implements Disposable {
   }> {
     const info = await this.evaluationState()
     const hasWorktrees = info.worktrees.length > 0
-    const running =
-      hasWorktrees || this.evaluationRuns > 0 || this.evaluations.length > 0 || this.evaluationPreparing
+    const running = this.evaluationRuns > 0 || this.evaluations.length > 0 || this.evaluationPreparing
     const base = {
       success: true,
       running,
@@ -1650,7 +1648,7 @@ export class AgentManagerProvider implements Disposable {
 
     const state = this.getStateManager()
     const session = info.worktrees.flatMap((item) => state?.getSessions(item.id) ?? [])[0]
-    if (!running) return base
+    if (!running && !hasWorktrees) return base
     this.openPanel()
     if (!session) return base
     this.evaluationFocus = { sessionId: session.id, worktreeId: session.worktreeId ?? undefined }
@@ -1810,7 +1808,6 @@ export class AgentManagerProvider implements Disposable {
     const errors = [localError, remoteError].filter(Boolean)
     return { metrics, error: errors.length ? errors.join("; ") : undefined }
   }
-
   private clearEvaluationTracking(sessionId: string): void {
     this.evaluationWaits.delete(sessionId)
     this.evaluationHitl.delete(sessionId)
@@ -1818,13 +1815,11 @@ export class AgentManagerProvider implements Disposable {
       if (pending.sessionId === sessionId) this.evaluationPermissionStarts.delete(id)
     }
   }
-
   public async prepareSkillEvaluation(input: SkillEvaluationRequest): Promise<boolean> {
     if (!this.panel || this.evaluationPreparing || this.evaluationRuns > 0 || this.evaluations.length > 0) return false
     this.evaluationPreparing = true
     try {
       await this.ensureEvaluationState("prepareSkillEvaluation")
-      if (this.getExistingWorktrees().length > 0) return false
       this.evaluations.push(input)
       this.flushEvaluations()
       return true
@@ -1832,54 +1827,22 @@ export class AgentManagerProvider implements Disposable {
       this.evaluationPreparing = false
     }
   }
-
   public async listSkillEvaluationModels(): Promise<SkillEvaluationModelOption[]> {
     const directory = this.getRoot()
     if (!directory) return []
-    const client = await this.connectionService.getClientAsync(directory)
-    const response = await client.provider.list({ directory }, { throwOnError: true })
-    const defaults = response.data.default ?? {}
-    const seen = new Set<string>()
-    const models = response.data.all
-      .flatMap((provider) =>
-        Object.values(provider.models).flatMap((model) => {
-          const providerID = model.providerID || provider.id
-          const modelID = model.id
-          const key = `${providerID}/${modelID}`
-          if (seen.has(key)) return []
-          seen.add(key)
-          return [
-            {
-              providerID,
-              modelID,
-              name: model.name || modelID,
-              providerName: provider.name || providerID,
-              isDefault: defaults[providerID] === modelID,
-            },
-          ]
-        }),
-      )
-    for (const [providerID, modelID] of Object.entries(defaults)) {
-      const key = `${providerID}/${modelID}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      models.push({ providerID, modelID, name: modelID, providerName: providerID, isDefault: true })
-    }
-    return models.sort(
-      (left, right) => Number(right.isDefault) - Number(left.isDefault) || left.name!.localeCompare(right.name!),
-    )
+    return models(await this.connectionService.getClientAsync(directory), directory)
   }
   private flushEvaluations(): void {
     if (!this.panel || !this.ready) return
     const items = this.evaluations.splice(0)
     for (const item of items) {
       this.evaluationRuns += 1
-      void this.runEvaluation(item).finally(() => {
+      void this.runEvaluation(item).catch((err) => this.log(String(err))).finally(() => {
         this.evaluationRuns = Math.max(0, this.evaluationRuns - 1)
+        void item.cleanup?.().catch((err) => this.log(String(err)))
       })
     }
   }
-
   private async ensureEvaluationRepository(): Promise<boolean> {
     const root = this.getRoot()
     if (!root) {
@@ -1910,7 +1873,6 @@ export class AgentManagerProvider implements Disposable {
       return false
     }
   }
-
   private async runEvaluation(input: SkillEvaluationRequest): Promise<void> {
     await this.waitForStateReady("runEvaluation")
     if (!(await this.ensureEvaluationRepository())) return
